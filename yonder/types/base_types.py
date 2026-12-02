@@ -369,12 +369,22 @@ class PropRangedModifier:
     min: float | None = 0.0
     max: float | None = 0.0
 
+    def to_dict(self) -> dict:
+        d = {"prop_type": self.prop_type}
+
+        # Some soundbanks only define one value, although it's rare
+        if self.min is not None:
+            d["min"] = self.min
+
+        if self.max is not None:
+            d["max"] = self.max
+
+        return d
 
 @dataclass(slots=True)
 class PropRangedModifiers:
     count: int = 0
     entries: list[PropRangedModifier] = field(default_factory=list)
-
 
 @dataclass(slots=True)
 class PathVertex:
