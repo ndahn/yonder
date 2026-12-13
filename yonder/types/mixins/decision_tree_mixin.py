@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from yonder.hash import Hash, calc_hash, lookup_name
 from yonder.enums import DecisionTreeMode, GroupType
@@ -12,6 +12,9 @@ from yonder.types.base_types import (
 
 if TYPE_CHECKING:
     from yonder.types.hirc_node import HIRCNode
+
+
+_undefined = object()
 
 
 class DecisionTreeMixin:
@@ -245,7 +248,7 @@ class DecisionTreeMixin:
         parent.child_count = len(parent.children)
         return branch
 
-    def get_parent(self, node: DecisionTreeNode) -> DecisionTreeNode:
+    def get_parent(self, node: DecisionTreeNode, default: Any = _undefined) -> DecisionTreeNode:
         todo = [self.tree]
 
         while todo:
@@ -256,7 +259,10 @@ class DecisionTreeMixin:
 
             todo.extend(parent.children)
 
-        raise KeyError(f"Could not find parent of decision tree node {node.key} ({node.name})")
+        if default is _undefined:
+            raise KeyError(f"Could not find parent of decision tree node {node.key} ({node.name})")
+
+        return default
 
     def select_child(self, values: list[int | str]) -> DecisionTreeNode:
         if len(values) != len(self.arguments):
