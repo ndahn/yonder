@@ -304,6 +304,7 @@ class add_decision_tree_editor(DpgItem):
         row, tree_node, level = branch
         new_key = info[0]
 
+        # 
         for sibling in self.owner.get_tree_nodes_at_depth(level):
             if sibling is not tree_node and sibling.key == new_key:
                 logger.error(f"A node with key {info} already exists in level {level}")
@@ -443,9 +444,11 @@ class add_decision_tree_editor(DpgItem):
             on_close=lambda: dpg.delete_item(context_menu),
         ) as context_menu:
             dpg.add_text(self._argument_name(level))
+
             add_hash_widget(
                 branch.key,
                 self._on_key_changed,
+                overrides={0: "*"},
                 horizontal=False,
                 initial_string=self.get_value_name(branch),
                 string_label=µ("Value"),

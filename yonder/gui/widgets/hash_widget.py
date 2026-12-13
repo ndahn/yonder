@@ -49,6 +49,7 @@ class add_hash_widget(DpgItem):
         on_hash_changed: Callable[[str, tuple[Hash, str], Any], None] = None,
         *,
         initial_string: str = None,
+        overrides: dict[int, str] = None,
         horizontal: bool = True,
         allow_edit_hash: bool = True,
         allow_edit_name: bool = True,
@@ -64,6 +65,7 @@ class add_hash_widget(DpgItem):
 
         self._on_hash_changed = on_hash_changed
         self._user_data = user_data
+        self._overrides = overrides or {}
 
         if not isinstance(default_value, int):
             default_value = calc_hash(default_value)
@@ -161,15 +163,25 @@ class add_hash_widget(DpgItem):
             hash_val = int(new_value, 16) if self.is_hex() else int(new_value)
         except ValueError:
             return
-            
-        label = lookup_name(hash_val, None)
+        
+        if hash_val in self._overrides:
+            label = self._overrides[hash_val]
+        else:
+            label = lookup_name(hash_val, None)
+        
         dpg.set_value(self._t("string"), label or "<?>")
 
         if self._on_hash_changed:
             self._on_hash_changed(self._tag, (hash_val, label), self._user_data)
 
     def _on_string_update(self, sender: str, label: str, cb_user_data: Any) -> None:
-        h = calc_hash(label)
+        for key, val in self._overrides:
+            if label == val:
+                h = key
+                break
+        else:
+            h = calc_hash(label)
+
         hash_val = hex(h)[2:] if self.is_hex() else str(h)
         dpg.set_value(self._t("hash"), hash_val)
 
