@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Callable
 import atexit
+import time
 
 # If there is no official wheel yet:
 # pip install -i https://test.pypi.org/simple/ pyo
@@ -60,10 +61,21 @@ class HIRCPlayer:
             return
 
         self._closed = True
-
         self.stop()
-        # TODO when the player is quickly created and disposed this attribute may not exist yet
-        self._master.stop()
+
+        # When the player is quickly created and disposed this attribute may 
+        # not exist yet. This may also happen if the pyo server fails to start, 
+        # e.g. due to a missing backend.
+        deadline = time.time() + 1.0
+        while not hasattr(self, "_master"):
+            if time.monotonic() > deadline:
+                logger.warning("Player object failed to initialize and may linger")
+                break
+
+            time.sleep(0.01)
+        
+        if hasattr(self, "_master"):
+            self._master.stop()
 
         # The server keeps running, so the nodes always have to wait their
         # grace period out
