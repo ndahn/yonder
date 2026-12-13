@@ -62,6 +62,7 @@ class HIRCPlayer:
         self._closed = True
 
         self.stop()
+        # TODO when the player is quickly created and disposed this attribute may not exist yet
         self._master.stop()
 
         # The server keeps running, so the nodes always have to wait their

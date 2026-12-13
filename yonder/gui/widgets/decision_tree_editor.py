@@ -304,11 +304,16 @@ class add_decision_tree_editor(DpgItem):
         row, tree_node, level = branch
         new_key = info[0]
 
-        # 
-        for sibling in self.owner.get_tree_nodes_at_depth(level):
-            if sibling is not tree_node and sibling.key == new_key:
-                logger.error(f"A node with key {info} already exists in level {level}")
-                return
+        try:
+            parent = self.owner.get_parent(tree_node)
+            
+            # Verify no siblings share the new key
+            for child in parent.children:
+                if child is not tree_node and child.key == new_key:
+                    logger.error(f"A node with key {info} already exists in level {level}")
+                    return
+        except KeyError:
+            pass
 
         tree_node.key = new_key
         self._update_row_label(row, tree_node, level)

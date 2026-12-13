@@ -245,6 +245,19 @@ class DecisionTreeMixin:
         parent.child_count = len(parent.children)
         return branch
 
+    def get_parent(self, node: DecisionTreeNode) -> DecisionTreeNode:
+        todo = [self.tree]
+
+        while todo:
+            parent = todo.pop(0)
+
+            if node in parent.children:
+                return parent
+
+            todo.extend(parent.children)
+
+        raise KeyError(f"Could not find parent of decision tree node {node.key} ({node.name})")
+
     def select_child(self, values: list[int | str]) -> DecisionTreeNode:
         if len(values) != len(self.arguments):
             raise ValueError(

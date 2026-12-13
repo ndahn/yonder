@@ -175,7 +175,7 @@ class add_hash_widget(DpgItem):
             self._on_hash_changed(self._tag, (hash_val, label), self._user_data)
 
     def _on_string_update(self, sender: str, label: str, cb_user_data: Any) -> None:
-        for key, val in self._overrides:
+        for key, val in self._overrides.items():
             if label == val:
                 h = key
                 break
