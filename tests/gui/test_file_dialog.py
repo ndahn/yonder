@@ -18,10 +18,6 @@ def test_dialog_returns_native_result(monkeypatch, native, func, kwargs):
     assert func(**kwargs) == "/some/path"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: a failing native dialog keeps all later file dialogs blocked",
-)
 @pytest.mark.parametrize("native,func,kwargs", DIALOGS, ids=[d[0] for d in DIALOGS])
 def test_dialog_recovers_from_errors(monkeypatch, native, func, kwargs):
     def fail(*args, **kwargs):
