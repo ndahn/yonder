@@ -6,6 +6,7 @@ import pytest
 
 from yonder.enums import CurveInterpolation, CurveScaling, PropID, SoundType
 from yonder.types import (
+    Action,
     HIRCNode,
     Section,
     Sound,
@@ -247,3 +248,19 @@ def test_duplicate_nodes_are_skipped(bank_dir):
 
     bnk = Soundbank.from_dict(bank_dir / "soundbank.json", data)
     assert len(bnk) == len(objects) - 1
+
+
+@pytest.mark.parametrize(
+    "node",
+    [Sound.new(1234), Action.new_play(1235, 1234)],
+    ids=lambda n: type(n).__name__,
+)
+def test_node_from_dict_keeps_data(node: HIRCNode):
+    data = json_roundtrip(node.to_dict())
+    expected = json_roundtrip(data)
+
+    first = HIRCNode.from_dict(data)
+    assert data == expected
+    # The same data can be loaded again, e.g. when pasting a node twice
+    second = HIRCNode.from_dict(data)
+    assert first.to_dict() == second.to_dict()

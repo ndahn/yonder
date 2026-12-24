@@ -636,8 +636,7 @@ class ActionParams:
         if not param_cls:
             raise KeyError(f"Action type {action_type} is not supported yet")
 
-        param_data = data[action_type.name]
-        param_data["action_type"] = action_type
+        param_data = {**data[action_type.name], "action_type": action_type}
         return _deserialize_fields(param_cls, param_data)
 
 

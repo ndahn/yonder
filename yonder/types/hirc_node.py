@@ -112,9 +112,9 @@ class HIRCNode(DataNode, metaclass=_FieldMeta):
     def from_dict(cls, data: dict) -> HIRCNode:
         node_type = next(iter(data["body"].keys()))
         header = {
-            "body_type": data.pop("body_type"),
-            "size": data.pop("size"),
-            "id": data.pop("id"),
+            "body_type": data["body_type"],
+            "size": data["size"],
+            "id": data["id"],
         }
 
         # It's much more convenient to store all the header data in a nested dataclass

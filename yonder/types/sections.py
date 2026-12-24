@@ -51,8 +51,8 @@ class Section(DataNode):
     def from_dict(cls, data: dict) -> Section:
         section_type = next(iter(data["body"].keys()))
         header = {
-            "magic": data.pop("magic"),
-            "size": data.pop("size"),
+            "magic": data["magic"],
+            "size": data["size"],
         }
         trans = {
             "_header": header,
