@@ -411,3 +411,34 @@ def test_attenuation_curve_param(demo: Soundbank, attenuation, dpg_ctx):
     trigger(f"{panel.tag}/attenuation/curve_param_1", "-")
     assert attenuation.curves_to_use[1] == -1
 
+
+# === Events ===
+
+
+def test_event_add_action(demo: Soundbank, dpg_ctx):
+    evt = demo.get(calc_hash("Play_s123456789"))
+    before = list(evt.actions)
+
+    panel = NodePanel(demo, evt)
+    click(f"{panel.tag}/event/actions/table", "+ Add Action")
+
+    assert len(evt.actions) == len(before) + 1
+    new_action = demo[evt.actions[-1]]
+    assert new_action.type_name == "Action"
+
+
+def test_event_remove_action(demo: Soundbank, dpg_ctx):
+    from dpg_helpers import click_remove
+
+    evt = demo.get(calc_hash("Play_s123456789"))
+    panel = NodePanel(demo, evt)
+    click_remove(f"{panel.tag}/event/actions/table", 0)
+    assert evt.actions == []
+
+
+def test_event_action_target(demo: Soundbank, dpg_ctx):
+    evt = demo.get(calc_hash("Play_s123456789"))
+    action = demo[evt.actions[0]]
+    panel = NodePanel(demo, evt)
+    pick_node(f"{panel.tag}/event/actions/table", 1020)
+    assert action.external_id == 1020

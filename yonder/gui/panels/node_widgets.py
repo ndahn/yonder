@@ -211,27 +211,13 @@ def create_node_widgets(
                             )
 
                 if isinstance(node, Action):
-
-                    def on_target_changed(
-                        sender: str, target: HIRCNode | int, cb_user_data: Any
-                    ) -> None:
-                        try:
-                            node.attach(target)
-                        except ValueError as e:
-                            logger.error(str(e))
-
-                        # Also shows the previous target again if this failed
-                        on_structure_changed()
-
                     with dpg.group(horizontal=True):
                         dpg.add_text(µ("Target: "), bullet=True)
-                        add_select_node(
+                        add_action_target(
                             bnk,
-                            None,
-                            on_target_changed,
-                            default=bnk.get(node.external_id, node.external_id),
-                            jump_to=on_node_selected,
-                            textbox_width=240,
+                            node,
+                            on_structure_changed,
+                            on_node_selected,
                             user_data=user_data,
                         )
                 else:
@@ -459,6 +445,37 @@ def add_node_link(
     )
 
     return tag
+
+
+def add_action_target(
+    bnk: Soundbank,
+    action: Action,
+    on_structure_changed: Callable[[], None],
+    on_node_selected: Callable[[str, HIRCNode, Any], None],
+    *,
+    width: int = 240,
+    user_data: Any = None,
+) -> None:
+    def on_target_changed(
+        sender: str, target: HIRCNode | int, cb_user_data: Any
+    ) -> None:
+        try:
+            action.attach(target)
+        except ValueError as e:
+            logger.error(str(e))
+
+        # Also shows the previous target again if this failed
+        on_structure_changed()
+
+    add_select_node(
+        bnk,
+        None,
+        on_target_changed,
+        default=bnk.get(action.external_id, action.external_id),
+        jump_to=on_node_selected,
+        textbox_width=width,
+        user_data=user_data,
+    )
 
 
 def add_change_source_type(
@@ -1173,10 +1190,9 @@ def _create_attributes_event(
                     user_data=aid,
                 )
                 dpg.add_text("=")
-                target = bnk.get(action.external_id)
-                add_node_link(
+                add_action_target(
                     bnk,
-                    target,
+                    action,
                     on_structure_changed,
                     on_node_selected,
                     user_data=user_data,
