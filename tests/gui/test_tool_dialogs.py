@@ -112,8 +112,8 @@ def wavs(tmp_path: Path) -> list[Path]:
 def test_convert_wavs(convert_dialog, file_dialogs, wavs, tmp_path: Path):
     dlg = convert_dialog
     add_wavs(dlg, file_dialogs, wavs)
-    # Defaults to the folder of the first wav
-    assert dlg.output_dir == wavs[0].parent
+    # Defaults to a subfolder of the first wav's folder
+    assert dlg.output_dir == wavs[0].parent / "converted"
 
     out_dir = tmp_path / "out"
     out_dir.mkdir()
@@ -161,6 +161,37 @@ def test_convert_wavs_prefetch_snippet(
     (out,) = dlg.converted[0]
     assert abs(wav_duration(out) - 0.5) < 0.01
 
+
+def test_convert_wavs_default_dir(convert_dialog, file_dialogs, wavs):
+    dlg = convert_dialog
+    add_wavs(dlg, file_dialogs, wavs[:1])
+    original = wavs[0].read_bytes()
+    dpg.set_value(dlg._t("convert_to_wem"), False)
+    dpg.set_value(dlg._t("adjust_volume"), True)
+    click(dlg.tag, "Beat it!")
+
+    (out,) = dlg.converted[0]
+    assert out == wavs[0].parent / "converted" / wavs[0].name
+    assert wavs[0].read_bytes() == original
+
+
+def test_convert_wavs_keeps_originals(convert_dialog, file_dialogs, wavs):
+    dlg = convert_dialog
+    add_wavs(dlg, file_dialogs, wavs[:1])
+    pick_path(dlg.tag, "Output dir", file_dialogs, wavs[0].parent)
+
+    # Only converting is fine, the wems are written next to the wavs
+    click(dlg.tag, "Beat it!")
+    assert dlg.converted
+
+    dlg = type(dlg)(dlg.converted.append)
+    add_wavs(dlg, file_dialogs, wavs[:1])
+    pick_path(dlg.tag, "Output dir", file_dialogs, wavs[0].parent)
+    dpg.set_value(dlg._t("trim_silence"), True)
+    click(dlg.tag, "Beat it!")
+    assert message(dlg) == (
+        "This would overwrite the original wave files, choose another output directory"
+    )
 
 def test_convert_wavs_validation(convert_dialog, file_dialogs, wavs):
     dlg = convert_dialog

@@ -40,7 +40,8 @@ class convert_wavs_dialog(DpgItem):
         self.wav_paths.extend(paths)
 
         if paths and self.output_dir is None:
-            self.output_dir = paths[0].parent
+            # A separate folder, so processing does not overwrite the originals
+            self.output_dir = paths[0].parent / "converted"
             dpg.set_value(self._t("output_dir"), shorten_path(self.output_dir))
 
     def _on_outputdir_selected(self, sender: str, path: Path, user_data: Any) -> None:
@@ -51,7 +52,29 @@ class convert_wavs_dialog(DpgItem):
             self.show_message(µ("No wave files selected", "msg"))
             return
 
-        if not self.output_dir or not self.output_dir.is_dir():
+        if not self.output_dir:
+            self.show_message(µ("Invalid output directory", "msg"))
+            return
+
+        processing = any(
+            dpg.get_value(self._t(option))
+            for option in ("trim_silence", "create_prefetch_snippet", "adjust_volume")
+        )
+        if processing and any(
+            (self.output_dir / wav.name).resolve() == wav.resolve()
+            for wav in self.wav_paths
+        ):
+            self.show_message(
+                µ(
+                    "This would overwrite the original wave files, choose another output directory",
+                    "msg",
+                )
+            )
+            return
+
+        try:
+            self.output_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
             self.show_message(µ("Invalid output directory", "msg"))
             return
 
