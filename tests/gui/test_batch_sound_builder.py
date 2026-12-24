@@ -235,10 +235,6 @@ def test_remove_sound_keeps_layers_valid(builder, file_dialogs, wems):
     assert layers[0] != layers[1]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: clearing the sound files only removes the first one from the group",
-)
 def test_clear_sounds(builder, file_dialogs, wems):
     dlg = builder
     add_sounds(dlg, file_dialogs, wems)

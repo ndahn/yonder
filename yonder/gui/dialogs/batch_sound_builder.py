@@ -161,8 +161,16 @@ class create_batch_sound_builder_dialog(DpgItem):
         self._w_groups.refresh()
         self._refresh_layers_table()
 
-    def _on_track_removed(self, idx: int) -> None:
+    def _on_track_removed(self, idx: int, path: Path) -> None:
         g = self._groups[self._selected_group]
+        if path is None:
+            # The table was cleared
+            g.soundfiles.clear()
+            g.layers.clear()
+            self._w_groups.refresh()
+            self._refresh_layers_table()
+            return
+
         del g.soundfiles[idx]
         del g.layers[idx]
 
@@ -615,7 +623,9 @@ class create_batch_sound_builder_dialog(DpgItem):
                             [],
                             label=µ("Sound Files"),
                             on_add=lambda s, a, u: self._on_track_added(a[1]),
-                            on_remove=lambda s, a, u: self._on_track_removed(a[0]),
+                            on_remove=lambda s, a, u: self._on_track_removed(
+                                a[0], a[1]
+                            ),
                             on_select=lambda s, a, u: self._on_track_selected(a[0]),
                             add_item_label=µ("+ Add Sounds"),
                             selected_row_color=style.muted_purple,
