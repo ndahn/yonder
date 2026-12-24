@@ -73,11 +73,12 @@ class SoundNode(GraphDesignerNode):
         if wem.suffix == ".wav":
             wem = wav2wem(get_config().locate_wwise(), wem, get_temp_dir())[0]
 
-        bnk.add_wem(wem, SourceType.Embedded)
+        # Wems are renamed to their source ID when added
+        wem = bnk.add_wem(wem, SourceType.Embedded)
 
         return Sound.new(
             self.node_id(),
-            self.wem_path,
+            wem,
             SourceType.Embedded,
             props=self.properties,
             parent=parent,

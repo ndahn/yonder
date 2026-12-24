@@ -56,9 +56,12 @@ class MTNode(GraphDesignerNode):
     def validate(
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
     ) -> str:
+        if not self.wem_path:
+            return µ("No wem selected")
+
         if "Playback" not in input_map:
             return µ("Playback not connected")
-        
+
         return super().validate(bnk, input_map, output_map)
 
     def make_node(
@@ -71,11 +74,12 @@ class MTNode(GraphDesignerNode):
         if wem.suffix == ".wav":
             wem = wav2wem(get_config().locate_wwise(), wem, get_temp_dir())[0]
 
-        bnk.add_wem(wem, SourceType.Streaming)
+        # Wems are renamed to their source ID when added
+        wem = bnk.add_wem(wem, SourceType.Streaming)
 
         return MusicTrack.new(
             self.node_id(),
-            self.wem_path,
+            wem,
             source_type=SourceType.Streaming,
             props=self.properties,
             parent=parent,
