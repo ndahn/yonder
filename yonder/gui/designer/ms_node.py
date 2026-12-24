@@ -111,15 +111,12 @@ class MSNode(GraphDesignerNode):
     ) -> MusicSegment:
         parent = input_map.get("Playback", 0)
         tracks = [track for key, track in output_map.items() if key.startswith("Track")]
-        markers = {m.id: m.position for m in self._segment.markers}
 
         segment = MusicSegment.new(
-            self.node_id(),
-            tracks,
-            markers=markers,
-            props=self.properties,
-            parent=parent,
+            self.node_id(), tracks, props=self.properties, parent=parent
         )
+        # Copied as they are, so they keep their names
+        segment.markers = deepcopy(self._segment.markers)
         # The tracks don't exist yet, so this can't be taken from them
         segment.duration = self.duration * 1000
         return segment

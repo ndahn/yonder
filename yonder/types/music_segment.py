@@ -148,9 +148,15 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         return marker
 
     def set_markers(self, markers: dict[Hash, float]) -> None:
+        """Replace all markers. Markers that existed before keep their names."""
+        names = {m.id: m.string for m in self.markers if m.string}
         self.markers.clear()
+
         for mid, pos in markers.items():
-            self.set_marker(mid, pos)
+            marker = self.set_marker(mid, pos)
+            if not marker.string and marker.id in names:
+                marker.string = names[marker.id]
+                marker.string_length = len(marker.string) + 1
 
     def get_marker_pos(self, mid: Hash | MarkerId, default: float = 0.0) -> float:
         if isinstance(mid, str):

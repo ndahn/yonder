@@ -384,6 +384,13 @@ def test_music_segment_set_markers():
     seg.set_markers({1: 0.0, 2: 1000.0})
     assert [(m.id, m.position) for m in seg.markers] == [(1, 0.0), (2, 1000.0)]
 
+    # Moving named markers keeps their names
+    cue = seg.set_marker("yonder_cue", 500.0)
+    seg.set_markers({1: 0.0, cue.id: 700.0})
+    assert seg.markers[1].string == "yonder_cue"
+    assert seg.markers[1].string_length == len("yonder_cue") + 1
+    assert seg.get_marker_pos("yonder_cue") == 700.0
+
 
 def test_music_segment_new_with_markers():
     seg = MusicSegment.new(1, tracks=[12, 11], markers={1: 0.0, 2: 1000.0})

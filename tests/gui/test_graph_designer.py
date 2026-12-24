@@ -418,6 +418,7 @@ def test_designer_load_music_event(designer):
     from yonder.gui.designer import AMXNode, MRSCNode, MSCNode, MSNode, MTNode
 
     bnk = designer._bnk
+    bnk[2012].set_marker("yonder_cue", 500.0)
     designer.load_hierarchy(bnk["Play_m123456789"])
 
     for cls in (MSCNode, MRSCNode, MSNode, MTNode):
@@ -437,6 +438,7 @@ def test_designer_load_music_event(designer):
     assert [p.segment_id for p in mrsc.playlist_items if p.segment_id] == [seg.id]
     assert list(seg.children) == [track.id]
     assert seg.get_marker_pos(MarkerId.LoopEnd) == 1000.0
+    assert "yonder_cue" in [m.string for m in seg.markers]
     assert seg.duration == pytest.approx(2000.0, abs=1.0)
     assert track.sources[0].media_information.source_id == 2013 + 100000
 
