@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 07:05+0100\n"
+"POT-Creation-Date: 2026-12-24 11:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -276,6 +276,10 @@ msgctxt "filetypes"
 msgid "WEM (.wem)"
 msgstr ""
 
+#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
+msgid "No wem selected"
+msgstr ""
+
 #: ../../yonder/gui/designer/reference_node.py
 msgid ""
 "Warning: most nodes can only have one parent - this can change the "
@@ -307,10 +311,6 @@ msgstr ""
 
 #: ../../yonder/gui/designer/sc_node.py
 msgid "No switches connected"
-msgstr ""
-
-#: ../../yonder/gui/designer/sound_node.py
-msgid "No wem selected"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/about_dialog.py
@@ -936,14 +936,14 @@ msgid "A node cannot be linked to itself"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/graph_designer.py
-msgctxt "msg"
-msgid "Link would create a cycle"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/graph_designer.py
 #, python-brace-format
 msgctxt "msg"
 msgid "{source}:{output} cannot be linked to {target}:{input}"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "msg"
+msgid "Link would create a cycle"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/graph_designer.py
@@ -2250,6 +2250,10 @@ msgctxt "menu"
 msgid "Bank"
 msgstr ""
 
+#: ../../yonder/gui/yonder.py
+msgid "Paste Clipboard"
+msgstr ""
+
 #: ../../yonder/gui/panels/node_widgets.py
 #: ../../yonder/gui/panels/section_widgets.py ../../yonder/gui/yonder.py
 msgid "Rename"
@@ -2273,6 +2277,11 @@ msgstr ""
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
 msgid "Pin Orphans"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+msgctxt "menu"
+msgid "Clear Events"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
@@ -2762,6 +2771,12 @@ msgstr ""
 msgid "Working..."
 msgstr ""
 
+#: ../../yonder/gui/yonder.py
+#, python-brace-format
+msgctxt "log"
+msgid "Deleted {num} nodes"
+msgstr ""
+
 #: ../../yonder/gui/dialogs/compare_nodes_dialog.py ../../yonder/gui/yonder.py
 #, python-brace-format
 msgid "Copied node {node} to clipboard"
@@ -2790,7 +2805,23 @@ msgstr ""
 
 #: ../../yonder/gui/yonder.py
 #, python-brace-format
+msgid "Pasted {node} and {num} descendants"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+#, python-brace-format
 msgid "Moved {node} to new parent {parent}"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+#, python-brace-format
+msgid "Deleted {node} and exclusive children"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+#, python-brace-format
+msgctxt "log"
+msgid "Deleted {node}"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
@@ -2804,17 +2835,6 @@ msgstr ""
 #: ../../yonder/gui/panels/node_widgets.py
 #: ../../yonder/gui/widgets/states_table.py ../../yonder/gui/yonder.py
 msgid "No"
-msgstr ""
-
-#: ../../yonder/gui/yonder.py
-#, python-brace-format
-msgctxt "log"
-msgid "Deleted {node}"
-msgstr ""
-
-#: ../../yonder/gui/yonder.py
-#, python-brace-format
-msgid "Deleted {node} and exclusive children"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py

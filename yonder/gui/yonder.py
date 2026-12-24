@@ -17,6 +17,8 @@ from yonder import Soundbank, HIRCNode, Game
 from yonder.types import (
     Action,
     ActorMixer,
+    AuxiliaryBus,
+    Bus,
     Event,
     Section,
     HIRCSection,
@@ -235,6 +237,11 @@ class BanksOfYonder(DpgItem):
 
             with dpg.menu(label=µ("Bank", "menu"), tag=self._t("menu/bank")):
                 dpg.add_menu_item(
+                    label=µ("Paste Clipboard"),
+                    callback=self._bank_paste_clipboard,
+                    tag=self._t("menu/paste_clipboard"),
+                )
+                dpg.add_menu_item(
                     label=µ("Rename"),
                     callback=self._open_bank_rename_dialog,
                     tag=self._t("menu/rename_bank"),
@@ -260,6 +267,11 @@ class BanksOfYonder(DpgItem):
                         label=µ("Pin Orphans", "menu"),
                         callback=self.pin_lost_objects,
                         tag=self._t("menu/pin_orphans"),
+                    )
+                    dpg.add_menu_item(
+                        label=µ("Clear Events", "menu"),
+                        callback=self._bank_clear_events,
+                        tag=self._t("menu/clear_events"),
                     )
                     dpg.add_menu_item(
                         label=µ("Delete unused wems", "menu"),
@@ -1959,6 +1971,30 @@ class BanksOfYonder(DpgItem):
         with loading_indicator(µ("Verifying...", "loading")):
             self.bnk.verify()
 
+    def _bank_paste_clipboard(self) -> None:
+        # The pasted nodes are pinned so they can be found again
+        self._paste_node_from_clipboard()
+
+    def _bank_clear_events(self) -> None:
+        with loading_indicator(µ("Working...")):
+            # Actions also target actor mixers and busses, which other nodes still need
+            keep = (ActorMixer, Bus, AuxiliaryBus)
+            nodes = set()
+
+            for evt in self.bnk.query(node_type=Event):
+                g = self.bnk.get_subtree(evt)
+                g.remove_nodes_from([n for n in g if isinstance(self.bnk[n], keep)])
+                nodes.update(nx.descendants(g, evt.id), [evt.id])
+
+            self._hirc_player.release_current_player()
+            self.bnk.delete_nodes(*nodes)
+
+        logger.info(µ("Deleted {num} nodes", "log").format(num=len(nodes)))
+        if self._selected_node and self._selected_node.id not in self.bnk:
+            self._on_node_selected(None, True, None)
+
+        self.regenerate()
+
     def _bank_remove_unused_wems(self) -> None:
         with loading_indicator(µ("Working...")):
             self.bnk.delete_unused_wems()
@@ -2019,6 +2055,9 @@ class BanksOfYonder(DpgItem):
         if not self._selected_node:
             return
 
+        self._paste_node_from_clipboard(self._selected_node)
+
+    def _paste_node_from_clipboard(self, parent: HIRCNode = None) -> HIRCNode:
         with loading_indicator(µ("Working...")):
             try:
                 data = json.loads(pyperclip.paste())
@@ -2044,22 +2083,27 @@ class BanksOfYonder(DpgItem):
                     if ref in id_map:
                         n.set_value(path, id_map[ref])
 
-                if not isinstance(n, Action) and n.parent in id_map:
+                if hasattr(n, "parent") and n.parent in id_map:
                     n.parent = id_map[n.parent]
 
             self.bnk.add_nodes(*nodes)
             for n in nodes:
                 self.add_pinned_objects(n)
 
-            nodes[0].parent = self._selected_node
-            self._selected_node.attach(nodes[0])
+            if parent:
+                nodes[0].parent = parent
+                parent.attach(nodes[0])
+                msg = µ("Attached {node} and {num} descendants to {parent}")
+            else:
+                # Parents in other banks are fine, but one in this bank would not
+                # list the copy as its child
+                if hasattr(nodes[0], "parent") and nodes[0].parent in self.bnk:
+                    nodes[0].parent = 0
+                msg = µ("Pasted {node} and {num} descendants")
 
-        logger.info(
-            µ("Attached {node} and {num} descendants to {parent}").format(
-                node=nodes[0], num=len(nodes) - 1, parent=self._selected_node
-            )
-        )
+        logger.info(msg.format(node=nodes[0], num=len(nodes) - 1, parent=parent))
         self.regenerate()
+        return nodes[0]
 
     def node_move(self) -> None:
         if not self._selected_node:

@@ -399,6 +399,13 @@ class add_graph_widget(DpgItem):
             # Bank or root missing, can't work yet
             return
 
+        if self._root not in self._bnk:
+            # The root has been deleted
+            self._root = None
+            self._g = None
+            self.clear()
+            return
+
         # The tree itself may have changed, e.g. after a child was added
         g = self._bnk.get_subtree(self._root, self._children_only, True)
         if unchanged and self._g is not None and nx.utils.graphs_equal(g, self._g):

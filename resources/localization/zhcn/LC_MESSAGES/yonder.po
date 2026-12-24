@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 07:05+0100\n"
+"POT-Creation-Date: 2026-12-24 11:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: zh_CN\n"
@@ -62,28 +62,6 @@ msgstr "跳转到最近的标记"
 #: ../../yonder/gui/designer/action_node.py
 msgid "Group"
 msgstr "组"
-
-#: ../../yonder/gui/designer/action_node.py
-#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
-msgid "Switch"
-msgstr "开关"
-
-#: ../../yonder/gui/designer/action_node.py
-#: ../../yonder/gui/widgets/states_table.py
-msgid "State"
-msgstr "状态"
-
-#: ../../yonder/gui/designer/action_node.py
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "RTPC"
-msgstr "RTPC"
-
-#: ../../yonder/gui/designer/action_node.py
-#: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/decision_tree_editor.py
-#: ../../yonder/gui/widgets/properties_table.py
-msgid "Value"
-msgstr "值"
 
 #: ../../yonder/gui/designer/action_node.py
 msgid "Min"
@@ -143,10 +121,27 @@ msgstr "未设置状态组或状态值"
 msgid "No game parameter set"
 msgstr "未设置游戏参数"
 
-#: ../../yonder/gui/designer/amx_node.py
-#: ../../yonder/gui/widgets/equalizer_widget.py
-msgid "Custom"
-msgstr "自定义"
+#: ../../yonder/gui/designer/action_node.py
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+msgid "Switch"
+msgstr "开关"
+
+#: ../../yonder/gui/designer/action_node.py
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "RTPC"
+msgstr "RTPC"
+
+#: ../../yonder/gui/designer/action_node.py
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+#: ../../yonder/gui/widgets/properties_table.py
+msgid "Value"
+msgstr "值"
+
+#: ../../yonder/gui/designer/action_node.py
+#: ../../yonder/gui/widgets/states_table.py
+msgid "State"
+msgstr "状态"
 
 #: ../../yonder/gui/designer/amx_node.py
 msgid "No ActorMixer selected"
@@ -155,6 +150,11 @@ msgstr "未选择 ActorMixer"
 #: ../../yonder/gui/designer/amx_node.py
 msgid "Child not connected"
 msgstr "未连接子项"
+
+#: ../../yonder/gui/designer/amx_node.py
+#: ../../yonder/gui/widgets/equalizer_widget.py
+msgid "Custom"
+msgstr "自定义"
 
 #: ../../yonder/gui/designer/bus_node.py
 msgid "is aux"
@@ -170,12 +170,10 @@ msgid "Play/Stop not connected"
 msgstr "未连接播放/停止"
 
 #: ../../yonder/gui/designer/graph_designer_node.py
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
-#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
-#: ../../yonder/gui/dialogs/new_soundbank_dialog.py
-#: ../../yonder/gui/widgets/rtpc_table.py
-msgid "Name"
-msgstr "名称"
+#, python-brace-format
+msgctxt "msg"
+msgid "{node} cannot be created"
+msgstr "无法创建 {node}"
 
 #: ../../yonder/gui/designer/graph_designer_node.py
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
@@ -187,10 +185,12 @@ msgid "Properties"
 msgstr "属性"
 
 #: ../../yonder/gui/designer/graph_designer_node.py
-#, python-brace-format
-msgctxt "msg"
-msgid "{node} cannot be created"
-msgstr "无法创建 {node}"
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+#: ../../yonder/gui/dialogs/new_soundbank_dialog.py
+#: ../../yonder/gui/widgets/rtpc_table.py
+msgid "Name"
+msgstr "名称"
 
 #: ../../yonder/gui/designer/graph_designer_node.py
 #: ../../yonder/gui/dialogs/graph_designer.py
@@ -217,13 +217,13 @@ msgstr "播放列表"
 msgid "Playlist root cannot have mode 'Inherit'"
 msgstr "播放列表根节点不能使用 'Inherit' 模式"
 
-#: ../../yonder/gui/designer/mrsc_node.py ../../yonder/gui/designer/msc_node.py
-msgid "Not connected to a parent or an event"
-msgstr "未连接到父节点或事件"
-
 #: ../../yonder/gui/designer/mrsc_node.py
 msgid "No segments connected"
 msgstr "未连接任何片段"
+
+#: ../../yonder/gui/designer/mrsc_node.py ../../yonder/gui/designer/msc_node.py
+msgid "Not connected to a parent or an event"
+msgstr "未连接到父节点或事件"
 
 #: ../../yonder/gui/designer/ms_node.py
 msgid "Markers"
@@ -232,11 +232,6 @@ msgstr "标记"
 #: ../../yonder/gui/designer/ms_node.py
 msgid "No tracks connected"
 msgstr "未连接任何音轨"
-
-#: ../../yonder/gui/designer/msc_node.py
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Decision Tree"
-msgstr "决策树"
 
 #: ../../yonder/gui/designer/msc_node.py
 msgid "Decision tree has no decisions"
@@ -255,6 +250,23 @@ msgstr "未设置 {path} 的分支键"
 msgid "No branches connected"
 msgstr "未连接任何分支"
 
+#: ../../yonder/gui/designer/msc_node.py
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "Decision Tree"
+msgstr "决策树"
+
+#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
+msgid "No wem selected"
+msgstr "未选择 wem"
+
+#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/dialogs/convert_wav_dialog.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "filetypes"
+msgid "Wave (.wav)"
+msgstr "Wave 文件 (.wav)"
+
 #: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
@@ -264,14 +276,6 @@ msgstr "未连接任何分支"
 msgctxt "filetypes"
 msgid "Audio Files (.wav, .wem)"
 msgstr "音频文件 (.wav, .wem)"
-
-#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
-#: ../../yonder/gui/dialogs/convert_wav_dialog.py
-#: ../../yonder/gui/widgets/track_arranger.py
-msgctxt "filetypes"
-msgid "Wave (.wav)"
-msgstr "Wave 文件 (.wav)"
 
 #: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
@@ -291,14 +295,14 @@ msgid "No node selected"
 msgstr "未选择节点"
 
 #: ../../yonder/gui/designer/rsc_node.py
-#: ../../yonder/gui/widgets/music_playlist_editor.py
-msgid "Loops"
-msgstr "循环"
-
-#: ../../yonder/gui/designer/rsc_node.py
 msgctxt "tips"
 msgid "0 means infinite"
 msgstr "0 表示无限"
+
+#: ../../yonder/gui/designer/rsc_node.py
+#: ../../yonder/gui/widgets/music_playlist_editor.py
+msgid "Loops"
+msgstr "循环"
 
 #: ../../yonder/gui/designer/sc_node.py
 msgid "Switch group not set"
@@ -312,10 +316,6 @@ msgstr "未设置 {terminal} 的开关"
 #: ../../yonder/gui/designer/sc_node.py
 msgid "No switches connected"
 msgstr "未连接任何开关"
-
-#: ../../yonder/gui/designer/sound_node.py
-msgid "No wem selected"
-msgstr "未选择 wem"
 
 #: ../../yonder/gui/dialogs/about_dialog.py
 msgid "About"
@@ -385,13 +385,6 @@ msgid "Duplicate group {name}"
 msgstr "组 {name} 重复"
 
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
-#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
-#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
-#: ../../yonder/gui/dialogs/new_soundbank_dialog.py
-msgid "Working"
-msgstr "处理中"
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
 msgid "Groups"
 msgstr "组"
 
@@ -402,11 +395,6 @@ msgstr "添加组"
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
 msgid "Files"
 msgstr "文件"
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Type"
-msgstr "类型"
 
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
 msgid "Start"
@@ -434,6 +422,26 @@ msgid "Leave empty to generate from first audio file"
 msgstr "留空则根据第一个音频文件自动生成"
 
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
+msgid "Layers"
+msgstr "层"
+
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+msgid "Sound Files"
+msgstr "声音文件"
+
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+msgctxt "button"
+msgid "For the Horde!"
+msgstr "为了部落！"
+
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+#: ../../yonder/gui/dialogs/new_soundbank_dialog.py
+msgid "Working"
+msgstr "处理中"
+
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
 msgid "Playback Mode"
 msgstr "播放模式"
@@ -444,22 +452,18 @@ msgid "Random Mode"
 msgstr "随机模式"
 
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
-msgid "Layers"
-msgstr "层"
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
-msgid "Sound Files"
-msgstr "声音文件"
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
 msgid "+ Add Sounds"
 msgstr "+ 添加声音"
 
+#: ../../yonder/gui/dialogs/batch_sound_builder.py ../../yonder/gui/helpers.py
+msgid "Yay!"
+msgstr "太好了！"
+
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
-msgctxt "button"
-msgid "For the Horde!"
-msgstr "为了部落！"
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "Type"
+msgstr "类型"
 
 #: ../../yonder/gui/dialogs/calc_hash_dialog.py
 msgid "decimal"
@@ -474,15 +478,15 @@ msgid "Calculates an FNV-1a 32bit hash"
 msgstr "计算 FNV-1a 32 位哈希值"
 
 #: ../../yonder/gui/dialogs/choice_dialog.py
+msgid "Okay"
+msgstr "确定"
+
+#: ../../yonder/gui/dialogs/choice_dialog.py
 #: ../../yonder/gui/dialogs/edit_state_path_dialog.py
 #: ../../yonder/gui/dialogs/edit_transition_dialog.py
 #: ../../yonder/gui/dialogs/select_nodes_dialog.py
 #: ../../yonder/gui/widgets/decision_tree_editor.py
 msgctxt "button"
-msgid "Okay"
-msgstr "确定"
-
-#: ../../yonder/gui/dialogs/choice_dialog.py
 msgid "Okay"
 msgstr "确定"
 
@@ -518,16 +522,15 @@ msgstr "跳转到"
 msgid "Copy"
 msgstr "复制"
 
+#: ../../yonder/gui/dialogs/compare_nodes_dialog.py ../../yonder/gui/yonder.py
+#, python-brace-format
+msgid "Copied node {node} to clipboard"
+msgstr "已将节点 {node} 复制到剪贴板"
+
 #: ../../yonder/gui/dialogs/convert_wav_dialog.py
 msgctxt "msg"
 msgid "No wave files selected"
 msgstr "未选择任何 Wave 文件"
-
-#: ../../yonder/gui/dialogs/convert_wav_dialog.py
-#: ../../yonder/gui/dialogs/export_sounds_dialog.py
-msgctxt "msg"
-msgid "Invalid output directory"
-msgstr "输出目录无效"
 
 #: ../../yonder/gui/dialogs/convert_wav_dialog.py
 msgctxt "msg"
@@ -580,6 +583,12 @@ msgctxt "button"
 msgid "Beat it!"
 msgstr "开干！"
 
+#: ../../yonder/gui/dialogs/convert_wav_dialog.py
+#: ../../yonder/gui/dialogs/export_sounds_dialog.py
+msgctxt "msg"
+msgid "Invalid output directory"
+msgstr "输出目录无效"
+
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 msgid "<nothing to see here>"
 msgstr "<这里什么都没有>"
@@ -589,19 +598,8 @@ msgid "State path"
 msgstr "状态路径"
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
-#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
-#: ../../yonder/gui/widgets/transition_matrix.py
-msgid "Track "
-msgstr "音轨 "
-
-#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 msgid "Intro"
 msgstr "前奏"
-
-#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
-#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
-msgid "Play intro based on regular track's loop_start"
-msgstr "根据常规音轨的 loop_start 播放前奏"
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 msgid "Fade-in"
@@ -626,18 +624,6 @@ msgstr "战斗"
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 msgid "Battle"
 msgstr "战斗"
-
-#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
-#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
-msgctxt "msg"
-msgid "Select MusicSwitchContainer first"
-msgstr "请先选择 MusicSwitchContainer"
-
-#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
-#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
-msgctxt "msg"
-msgid "No tracks added"
-msgstr "未添加任何音轨"
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 #, python-brace-format
@@ -677,11 +663,6 @@ msgid "Custom transition"
 msgstr "自定义过渡"
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Edit"
-msgstr "编辑"
-
-#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 msgid "Local Tree"
 msgstr "本地树"
 
@@ -690,17 +671,45 @@ msgid "+ Add State"
 msgstr "+ 添加状态"
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
-#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
-msgid "Tracks"
-msgstr "音轨"
-
-#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 msgid "+ Add Branch"
 msgstr "+ 添加分支"
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 msgid "Summary"
 msgstr "摘要"
+
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+msgid "Play intro based on regular track's loop_start"
+msgstr "根据常规音轨的 loop_start 播放前奏"
+
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+msgctxt "msg"
+msgid "Select MusicSwitchContainer first"
+msgstr "请先选择 MusicSwitchContainer"
+
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+msgctxt "msg"
+msgid "No tracks added"
+msgstr "未添加任何音轨"
+
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+msgid "Tracks"
+msgstr "音轨"
+
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+#: ../../yonder/gui/widgets/transition_matrix.py
+msgid "Track "
+msgstr "音轨 "
+
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "Edit"
+msgstr "编辑"
 
 #: ../../yonder/gui/dialogs/create_boss_track_dialog.py
 msgid "Play intro"
@@ -727,17 +736,17 @@ msgid "State Path"
 msgstr "状态路径"
 
 #: ../../yonder/gui/dialogs/create_boss_track_dialog.py
-#: ../../yonder/gui/panels/hirc_player_panel.py
-msgid "Settings"
-msgstr "设置"
-
-#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
 msgid "Add a track first to adjust per-track settings"
 msgstr "请先添加音轨，然后再调整各音轨的设置"
 
 #: ../../yonder/gui/dialogs/create_boss_track_dialog.py
 msgid "Phase Transitions"
 msgstr "阶段过渡"
+
+#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+#: ../../yonder/gui/panels/hirc_player_panel.py
+msgid "Settings"
+msgstr "设置"
 
 #: ../../yonder/gui/dialogs/create_node_dialog.py
 msgctxt "button"
@@ -813,6 +822,13 @@ msgctxt "msg"
 msgid "No switch assigned to source #{idx}"
 msgstr "音源 #{idx} 未分配开关"
 
+#: ../../yonder/gui/dialogs/edit_markers_dialog.py
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+#: ../../yonder/gui/yonder.py
+msgctxt "button"
+msgid "Apply"
+msgstr "应用"
+
 #: ../../yonder/gui/dialogs/edit_state_path_dialog.py
 msgctxt "msg"
 msgid "Leaf node ID not set"
@@ -822,11 +838,6 @@ msgstr "未设置叶节点 ID"
 msgctxt "msg"
 msgid "Keys must not be empty"
 msgstr "键不能为空"
-
-#: ../../yonder/gui/dialogs/edit_transition_dialog.py
-#: ../../yonder/gui/dialogs/replace_music_dialog.py
-msgid "File"
-msgstr "文件"
 
 #: ../../yonder/gui/dialogs/edit_transition_dialog.py
 msgid "Edit Transition"
@@ -856,6 +867,11 @@ msgstr "同步类型"
 msgid "Play pre-entry"
 msgstr "进入前播放"
 
+#: ../../yonder/gui/dialogs/edit_transition_dialog.py
+#: ../../yonder/gui/dialogs/replace_music_dialog.py
+msgid "File"
+msgstr "文件"
+
 #: ../../yonder/gui/dialogs/export_sounds_dialog.py
 msgctxt "msg"
 msgid "No soundbank loaded"
@@ -873,12 +889,6 @@ msgid "Exported {okay}, {missing} failed"
 msgstr "已导出 {okay} 个，{missing} 个失败"
 
 #: ../../yonder/gui/dialogs/export_sounds_dialog.py
-#: ../../yonder/gui/dialogs/mass_transfer_dialog.py
-msgctxt "filetypes"
-msgid "Soundbanks (.bnk, .json)"
-msgstr "音效库 (.bnk, .json)"
-
-#: ../../yonder/gui/dialogs/export_sounds_dialog.py
 msgid "Output folder"
 msgstr "输出文件夹"
 
@@ -894,6 +904,12 @@ msgstr "转换为 wav"
 msgctxt "button"
 msgid "Yoink!"
 msgstr "拿走！"
+
+#: ../../yonder/gui/dialogs/export_sounds_dialog.py
+#: ../../yonder/gui/dialogs/mass_transfer_dialog.py
+msgctxt "filetypes"
+msgid "Soundbanks (.bnk, .json)"
+msgstr "音效库 (.bnk, .json)"
 
 #: ../../yonder/gui/dialogs/graph_designer.py
 msgctxt "menu"
@@ -940,15 +956,15 @@ msgid "A node cannot be linked to itself"
 msgstr "节点不能连接到自身"
 
 #: ../../yonder/gui/dialogs/graph_designer.py
-msgctxt "msg"
-msgid "Link would create a cycle"
-msgstr "该连接会形成循环"
-
-#: ../../yonder/gui/dialogs/graph_designer.py
 #, python-brace-format
 msgctxt "msg"
 msgid "{source}:{output} cannot be linked to {target}:{input}"
 msgstr "{source}:{output} 无法连接到 {target}:{input}"
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "msg"
+msgid "Link would create a cycle"
+msgstr "该连接会形成循环"
 
 #: ../../yonder/gui/dialogs/graph_designer.py
 #, python-brace-format
@@ -1000,12 +1016,6 @@ msgid "{len:.0f} ms"
 msgstr "{len:.0f} 毫秒"
 
 #: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
-#: ../../yonder/gui/widgets/signal_preview.py
-#: ../../yonder/gui/widgets/track_arranger.py
-msgid "Loop Test"
-msgstr "循环测试"
-
-#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
 msgid "Refine"
 msgstr "细化"
 
@@ -1033,6 +1043,12 @@ msgstr "终点（毫秒）"
 msgctxt "table"
 msgid "Length"
 msgstr "长度"
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+#: ../../yonder/gui/widgets/signal_preview.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Loop Test"
+msgstr "循环测试"
 
 #: ../../yonder/gui/dialogs/mass_transfer_dialog.py
 msgid "Loading"
@@ -1237,11 +1253,6 @@ msgid "Delete original wems"
 msgstr "删除原始 wem 文件"
 
 #: ../../yonder/gui/dialogs/replace_music_dialog.py
-#: ../../yonder/gui/panels/hirc_player_panel.py
-msgid "Filter"
-msgstr "筛选"
-
-#: ../../yonder/gui/dialogs/replace_music_dialog.py
 msgid "Condition"
 msgstr "条件"
 
@@ -1249,6 +1260,15 @@ msgstr "条件"
 msgctxt "button"
 msgid "Let chaos reign!"
 msgstr "让混乱降临吧！"
+
+#: ../../yonder/gui/dialogs/replace_music_dialog.py
+#: ../../yonder/gui/panels/hirc_player_panel.py
+msgid "Filter"
+msgstr "筛选"
+
+#: ../../yonder/gui/dialogs/replace_music_dialog.py ../../yonder/gui/yonder.py
+msgid "Working..."
+msgstr "处理中…"
 
 #: ../../yonder/gui/dialogs/select_nodes_dialog.py
 msgid "Node (id)"
@@ -1404,10 +1424,6 @@ msgstr "重新打包"
 msgid "Unmangle!"
 msgstr "还原！"
 
-#: ../../yonder/gui/dialogs/batch_sound_builder.py ../../yonder/gui/helpers.py
-msgid "Yay!"
-msgstr "太好了！"
-
 #: ../../yonder/gui/panels/hirc_player_panel.py
 msgid "Info"
 msgstr "信息"
@@ -1453,19 +1469,13 @@ msgid "Read states and RTPCs from game (requires yonder_live_states.dll)"
 msgstr "从游戏中读取状态和 RTPC（需要 yonder_live_states.dll）"
 
 #: ../../yonder/gui/panels/hirc_player_panel.py
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "States"
-msgstr "状态"
-
-#: ../../yonder/gui/panels/hirc_player_panel.py
 msgid "RTPCs"
 msgstr "RTPC"
 
+#: ../../yonder/gui/panels/hirc_player_panel.py
 #: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/panels/section_widgets.py
-msgctxt "loading"
-msgid "loading..."
-msgstr "正在加载…"
+msgid "States"
+msgstr "状态"
 
 #: ../../yonder/gui/panels/node_widgets.py
 msgid "Relations"
@@ -1646,12 +1656,6 @@ msgid "Values"
 msgstr "值"
 
 #: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/properties_table.py
-#: ../../yonder/gui/widgets/states_table.py
-msgid "Property"
-msgstr "属性"
-
-#: ../../yonder/gui/panels/node_widgets.py
 msgid "Group Type"
 msgstr "组类型"
 
@@ -1671,6 +1675,32 @@ msgstr "开关"
 #: ../../yonder/gui/panels/node_widgets.py
 msgid "Show empty switches"
 msgstr "显示空开关"
+
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/panels/section_widgets.py
+msgctxt "loading"
+msgid "loading..."
+msgstr "正在加载…"
+
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/panels/section_widgets.py ../../yonder/gui/yonder.py
+msgid "Rename"
+msgstr "重命名"
+
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/widgets/properties_table.py
+#: ../../yonder/gui/widgets/states_table.py
+msgid "Property"
+msgstr "属性"
+
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/widgets/states_table.py ../../yonder/gui/yonder.py
+msgid "No"
+msgstr "否"
+
+#: ../../yonder/gui/panels/node_widgets.py ../../yonder/gui/yonder.py
+msgid "Yes"
+msgstr "是"
 
 #: ../../yonder/gui/panels/section_widgets.py
 msgid "See Events tab"
@@ -1699,11 +1729,6 @@ msgid "Transitions"
 msgstr "过渡"
 
 #: ../../yonder/gui/panels/section_widgets.py
-#: ../../yonder/gui/widgets/states_table.py
-msgid "State Groups"
-msgstr "状态组"
-
-#: ../../yonder/gui/panels/section_widgets.py
 msgid "Switch Groups"
 msgstr "开关组"
 
@@ -1714,6 +1739,11 @@ msgstr "渐变参数"
 #: ../../yonder/gui/panels/section_widgets.py
 msgid "Textures"
 msgstr "纹理"
+
+#: ../../yonder/gui/panels/section_widgets.py
+#: ../../yonder/gui/widgets/states_table.py
+msgid "State Groups"
+msgstr "状态组"
 
 #: ../../yonder/gui/widgets/attenuation_plot.py
 msgid "Reset"
@@ -1775,12 +1805,6 @@ msgid "+ Add Files"
 msgstr "+ 添加文件"
 
 #: ../../yonder/gui/widgets/editable_table.py
-#: ../../yonder/gui/widgets/marker_editor.py
-#, python-brace-format
-msgid "Track #{idx}"
-msgstr "音轨 #{idx}"
-
-#: ../../yonder/gui/widgets/editable_table.py
 msgid "Select Audio"
 msgstr "选择音频"
 
@@ -1792,6 +1816,12 @@ msgstr "音频 (.wem, .wav)"
 #: ../../yonder/gui/widgets/editable_table.py
 msgid "+ Add Node"
 msgstr "+ 添加节点"
+
+#: ../../yonder/gui/widgets/editable_table.py
+#: ../../yonder/gui/widgets/marker_editor.py
+#, python-brace-format
+msgid "Track #{idx}"
+msgstr "音轨 #{idx}"
 
 #: ../../yonder/gui/widgets/flags_widget.py
 #, python-brace-format
@@ -1824,16 +1854,6 @@ msgstr "移除"
 #: ../../yonder/gui/widgets/kofi.py
 msgid "Buy me a ko-fi?"
 msgstr "请我喝杯咖啡？"
-
-#: ../../yonder/gui/widgets/marker_editor.py
-#: ../../yonder/gui/widgets/track_arranger.py
-msgid "Position (ms)"
-msgstr "位置（毫秒）"
-
-#: ../../yonder/gui/widgets/marker_editor.py
-#: ../../yonder/gui/widgets/track_arranger.py
-msgid "Marker"
-msgstr "标记"
 
 #: ../../yonder/gui/widgets/marker_editor.py
 msgid "+ Add Marker"
@@ -1869,6 +1889,16 @@ msgstr "{track} 没有音源"
 msgctxt "log"
 msgid "No sound file found for {track}"
 msgstr "未找到 {track} 的声音文件"
+
+#: ../../yonder/gui/widgets/marker_editor.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Position (ms)"
+msgstr "位置（毫秒）"
+
+#: ../../yonder/gui/widgets/marker_editor.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Marker"
+msgstr "标记"
 
 #: ../../yonder/gui/widgets/music_playlist_editor.py
 msgid "Mode"
@@ -1940,17 +1970,22 @@ msgid "Create New"
 msgstr "新建"
 
 #: ../../yonder/gui/widgets/signal_preview.py
+#, python-brace-format
+msgctxt "plot"
+msgid "Ch{idx}"
+msgstr "声道{idx}"
+
+#: ../../yonder/gui/widgets/signal_preview.py
+msgctxt "button"
+msgid "Edit Markers"
+msgstr "编辑标记"
+
+#: ../../yonder/gui/widgets/signal_preview.py
 #: ../../yonder/gui/widgets/track_arranger.py
 #, python-brace-format
 msgctxt "log"
 msgid "Error reading file: {exc}"
 msgstr "读取文件出错：{exc}"
-
-#: ../../yonder/gui/widgets/signal_preview.py
-#, python-brace-format
-msgctxt "plot"
-msgid "Ch{idx}"
-msgstr "声道{idx}"
 
 #: ../../yonder/gui/widgets/signal_preview.py
 #: ../../yonder/gui/widgets/track_arranger.py
@@ -1981,11 +2016,6 @@ msgstr "begin_trim"
 msgctxt "marker"
 msgid "end_trim"
 msgstr "end_trim"
-
-#: ../../yonder/gui/widgets/signal_preview.py
-msgctxt "button"
-msgid "Edit Markers"
-msgstr "编辑标记"
 
 #: ../../yonder/gui/widgets/states_table.py
 msgid "Controlled Properties"
@@ -2254,10 +2284,9 @@ msgctxt "menu"
 msgid "Bank"
 msgstr "音效库"
 
-#: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/panels/section_widgets.py ../../yonder/gui/yonder.py
-msgid "Rename"
-msgstr "重命名"
+#: ../../yonder/gui/yonder.py
+msgid "Paste Clipboard"
+msgstr "粘贴剪贴板"
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
@@ -2278,6 +2307,11 @@ msgstr "高级"
 msgctxt "menu"
 msgid "Pin Orphans"
 msgstr "固定孤立节点"
+
+#: ../../yonder/gui/yonder.py
+msgctxt "menu"
+msgid "Clear Events"
+msgstr "清除事件"
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
@@ -2483,13 +2517,6 @@ msgstr "节点"
 #: ../../yonder/gui/yonder.py
 msgid "Section"
 msgstr "分区"
-
-#: ../../yonder/gui/dialogs/edit_markers_dialog.py
-#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
-#: ../../yonder/gui/yonder.py
-msgctxt "button"
-msgid "Apply"
-msgstr "应用"
 
 #: ../../yonder/gui/yonder.py
 msgctxt "button"
@@ -2762,14 +2789,11 @@ msgctxt "loading"
 msgid "Verifying..."
 msgstr "正在校验…"
 
-#: ../../yonder/gui/dialogs/replace_music_dialog.py ../../yonder/gui/yonder.py
-msgid "Working..."
-msgstr "处理中…"
-
-#: ../../yonder/gui/dialogs/compare_nodes_dialog.py ../../yonder/gui/yonder.py
+#: ../../yonder/gui/yonder.py
 #, python-brace-format
-msgid "Copied node {node} to clipboard"
-msgstr "已将节点 {node} 复制到剪贴板"
+msgctxt "log"
+msgid "Deleted {num} nodes"
+msgstr "已删除 {num} 个节点"
 
 #: ../../yonder/gui/yonder.py
 #, python-brace-format
@@ -2794,21 +2818,18 @@ msgstr "已将 {node} 及其 {num} 个子节点挂载到 {parent}"
 
 #: ../../yonder/gui/yonder.py
 #, python-brace-format
+msgid "Pasted {node} and {num} descendants"
+msgstr "已粘贴 {node} 及其 {num} 个子节点"
+
+#: ../../yonder/gui/yonder.py
+#, python-brace-format
 msgid "Moved {node} to new parent {parent}"
 msgstr "已将 {node} 移动到新的父节点 {parent}"
 
 #: ../../yonder/gui/yonder.py
-msgid "Delete related play/stop events?"
-msgstr "是否删除相关的播放/停止事件？"
-
-#: ../../yonder/gui/panels/node_widgets.py ../../yonder/gui/yonder.py
-msgid "Yes"
-msgstr "是"
-
-#: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/states_table.py ../../yonder/gui/yonder.py
-msgid "No"
-msgstr "否"
+#, python-brace-format
+msgid "Deleted {node} and exclusive children"
+msgstr "已删除 {node} 及其独占子节点"
 
 #: ../../yonder/gui/yonder.py
 #, python-brace-format
@@ -2817,9 +2838,8 @@ msgid "Deleted {node}"
 msgstr "已删除 {node}"
 
 #: ../../yonder/gui/yonder.py
-#, python-brace-format
-msgid "Deleted {node} and exclusive children"
-msgstr "已删除 {node} 及其独占子节点"
+msgid "Delete related play/stop events?"
+msgstr "是否删除相关的播放/停止事件？"
 
 #: ../../yonder/gui/yonder.py
 #, python-brace-format

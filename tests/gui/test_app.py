@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from dearpygui import dearpygui as dpg
 
-from yonder.types import Event, Sound, Soundbank
+from yonder.types import Action, Event, Sound, Soundbank
 
-from dpg_helpers import click, find_dialog, flush_frames, new_windows
+from dpg_helpers import click, find_dialog, flush_frames, new_windows, trigger
 from helpers import write_test_wem
 from yonder.gui.widgets import is_row_visible
 
@@ -163,6 +163,65 @@ def test_copy_paste_hierarchy(loaded, clipboard):
     for cid in new_rsc.children.items:
         assert cid not in (1002, 1003)
         assert app.bnk[cid].parent == new_rsc.id
+
+
+@pytest.mark.parametrize("source", [1001, "Play_s123456789"])
+def test_paste_into_bank(loaded, clipboard, source):
+    app = loaded
+    num_nodes = len(app.bnk)
+    num_pinned = len(app.get_pinned_objects())
+
+    app.jump_to_node(app.bnk[source])
+    app.node_copy_hierarchy()
+    app._on_node_selected(None, True, None)
+    trigger(app._t("menu/paste_clipboard"), set_value=False)
+
+    new = app.bnk.hirc.objects[num_nodes:]
+    # The event comes with its action and the structure it plays
+    assert len(new) == (3 if source == 1001 else 5)
+    root = new[0]
+    assert root.id != app.bnk[source].id
+    # Not attached anywhere, but easy to find
+    assert all(root.id not in getattr(n, "children", []) for n in app.bnk)
+    assert len(app.get_pinned_objects()) == num_pinned + len(new)
+    if source == 1001:
+        assert root.parent == 0
+        assert sorted(root.children) == sorted(n.id for n in new[1:])
+    else:
+        # The copied event plays the copied action
+        assert root.actions == [new[1].id]
+
+
+def test_paste_into_bank_keeps_external_parent(loaded, clipboard):
+    app = loaded
+    rsc = app.bnk[1001]
+    rsc.parent = 123  # e.g. an actor mixer in the game's main bank
+    app.jump_to_node(rsc)
+    app.node_copy_hierarchy()
+    app._bank_paste_clipboard()
+
+    assert app.bnk.hirc.objects[-3].parent == 123
+
+
+def test_clear_events(loaded):
+    app = loaded
+    bnk = app.bnk
+    amx = next(bnk.query(node_type="ActorMixer"))
+    # Actions may target actor mixers and busses, these stay
+    bnk.add_nodes(Action.new_stop(1040, amx), Action.new_stop(1041, bnk[2000]))
+    bnk.add_nodes(Event.new("Stop_all", [1040, 1041]))
+    app.jump_to_node(bnk[1002])
+
+    trigger(app._t("menu/clear_events"), set_value=False)
+
+    assert not list(bnk.query(node_type=Event))
+    for nid in (1001, 1002, 1003, 1030, 1031, 1040, 1041, 2010, 2011, 2012, 2013):
+        assert nid not in bnk
+    # Nodes not played by any event are kept
+    for nid in (amx.id, 1010, 1011, 1020, 1021, 2000, 2001):
+        assert nid in bnk
+    assert app._selected_node is None
+    assert not app.event_map
 
 
 def test_move_node(loaded, clipboard):
