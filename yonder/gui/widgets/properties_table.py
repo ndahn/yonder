@@ -215,14 +215,16 @@ class add_properties_table(DpgItem):
         self._sync_combos()
         if self._on_values_changed:
             self._on_values_changed(self.tag, dict(self._properties), self._user_data)
-        
+
         # Remove prop range if set
         self._prop_ranges.pop(old_prop, None)
         if self._prop_ranges_enabled:
             dpg.configure_item(self._t(f"range_{idx}"), tint_color=style.white)
 
         if self._on_prop_ranges_changed:
-            self._on_prop_ranges_changed(self.tag, dict(self._prop_ranges), self._user_data)
+            self._on_prop_ranges_changed(
+                self.tag, dict(self._prop_ranges), self._user_data
+            )
 
     def _on_prop_value_changed(self, sender: str, new_val: float, idx: int) -> None:
         prop = list(self._properties.keys())[idx]

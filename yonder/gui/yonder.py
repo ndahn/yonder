@@ -280,7 +280,6 @@ class BanksOfYonder(DpgItem):
                     )
 
             with dpg.menu(label=µ("Create", "menu"), tag=self._t("menu/create")):
-                
                 dpg.add_menu_item(
                     label=µ("Simple Sound", "menu"),
                     callback=self._open_simple_sound_dialog,
@@ -890,8 +889,8 @@ class BanksOfYonder(DpgItem):
                 else:
                     removed.append(idx)
             else:
-                # We need to add menu item stubs, otherwise the additional items will mess up
-                # the dearpygui layout
+                # We need to add menu item stubs, otherwise the additional items will
+                # mess up the dearpygui layout
                 dpg.add_menu_item(
                     parent=self._t("menu/recent_files"),
                     show=False,
@@ -1758,7 +1757,8 @@ class BanksOfYonder(DpgItem):
             )
 
     def _clear_attributes_panel(self) -> None:
-        # TODO regrettably, this can take a while for e.g. the main music switch container
+        # TODO regrettably, this can take a while for e.g. the main music switch
+        # container
         with loading_indicator("loading..."):
             DpgItem.destroy_container(self._t("attributes"))
             dpg.delete_item(self._t("attributes"), children_only=True, slot=1)
@@ -1782,9 +1782,7 @@ class BanksOfYonder(DpgItem):
             # A pin or a graph link can outlive the node it points at
             resolved = self.bnk.get(node)
             if not resolved:
-                logger.error(
-                    µ("Node {node} no longer exists", "log").format(node=node)
-                )
+                logger.error(µ("Node {node} no longer exists", "log").format(node=node))
                 return
 
             node = resolved
@@ -1814,7 +1812,8 @@ class BanksOfYonder(DpgItem):
                 selected_graph = None
 
                 if self._selected_node:
-                    # Try to find the node in the tree with the current selection if possible
+                    # Try to find the node in the tree with the current selection if
+                    # possible
                     evt = next(self.bnk.find_events_for(self._selected_node), None)
                     if evt:
                         current_graph = self.bnk.get_subtree(evt, False)
@@ -2158,7 +2157,9 @@ class BanksOfYonder(DpgItem):
                 for n in nodes:
                     logger.info(µ("Deleted {node}", "log").format(node=n))
 
-        def on_delete_related_choice(sender: str, choice: int, related: list[Event]) -> None:
+        def on_delete_related_choice(
+            sender: str, choice: int, related: list[Event]
+        ) -> None:
             if choice == 0:
                 do_delete([node] + related)
             else:
@@ -2168,7 +2169,7 @@ class BanksOfYonder(DpgItem):
 
         if isinstance(node, Event):
             related_events = self.bnk.find_related_events(node)
-            
+
             if related_events:
                 simple_choice_dialog(
                     µ("Delete related play/stop events?"),
@@ -2288,7 +2289,8 @@ class BanksOfYonder(DpgItem):
             return
 
         def on_soundbank_created(bnk: Soundbank) -> None:
-            # If the soundbank name's hash is unknown add an entry to its (new) lookup table
+            # If the soundbank name's hash is unknown add an entry to its (new)
+            # lookup table
             if not bnk.name:
                 add_lookup_name(get_bank_lookup_table_path(bnk), bnk.bnk_dir.name)
 
