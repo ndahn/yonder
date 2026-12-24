@@ -2142,7 +2142,10 @@ class add_track_arranger(DpgItem):
     def _add_trim_handle(self, row: _Row, which: str, pos: float) -> int:
         """Draggable line at one end of a clip that trims that end."""
         return dpg.add_drag_line(
-            label=µ("begin_trim" if which == "lo" else "end_trim", "marker"),
+            # Separate calls so both labels can be extracted for translation
+            label=(
+                µ("begin_trim", "marker") if which == "lo" else µ("end_trim", "marker")
+            ),
             color=style.red,
             default_value=pos,
             thickness=2,
@@ -2240,8 +2243,10 @@ class add_track_arranger(DpgItem):
 
             if self._on_track_moved:
                 row.offset_input = dpg.add_input_float(
-                    label=µ(
-                        "Offset (ms)" if self._markers_in_ms else "Offset (s)", "track"
+                    label=(
+                        µ("Offset (ms)", "track")
+                        if self._markers_in_ms
+                        else µ("Offset (s)", "track")
                     ),
                     default_value=self._out(row.offset),
                     step=self._step(),

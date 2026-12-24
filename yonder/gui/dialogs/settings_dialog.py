@@ -101,7 +101,7 @@ class settings_dialog(DpgItem):
                 )
                 with dpg.tooltip(w):
                     dpg.add_text(
-                        µ("For wonverting wav to wem"),
+                        µ("For converting wav to wem"),
                         color=style.light_blue,
                         tag=self._t("hint/wwise"),
                     )
