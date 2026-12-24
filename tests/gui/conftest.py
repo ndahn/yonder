@@ -52,6 +52,7 @@ def gui_config(tmp_path: Path, monkeypatch) -> config_module.Config:
     cfg = config_module.Config()
     cfg.vgmstream_exe = str(write_fake_vgmstream(tmp_path / "tools"))
     monkeypatch.setattr(config_module, "_config", cfg)
+    monkeypatch.setattr(config_module, "_loaded_hash_dicts", set())
 
     # Converted sounds are cached in the temp dir
     monkeypatch.setattr(util, "_tmp_dir", tmp_path / "cache")

@@ -6,7 +6,7 @@ import inspect
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 
-from yonder.hash import load_lookup_table
+from yonder.hash import load_lookup_table, unload_lookup_table
 from yonder.util import logger, set_max_temp_size, externals_dir
 from yonder.gui.localization import µ
 from yonder.gui.dialogs.file_dialog import open_file_dialog
@@ -115,12 +115,19 @@ class Config:
         return self.vgmstream_exe
 
     def load_hash_dicts(self) -> None:
-        for path in self.hash_dicts:
-            path = Path(path)
+        paths = [Path(p) for p in self.hash_dicts]
+
+        # Dictionaries removed in the settings would otherwise stay loaded
+        for path in _loaded_hash_dicts.difference(paths):
+            unload_lookup_table(path)
+        _loaded_hash_dicts.clear()
+
+        for path in paths:
             if not path.is_file():
                 logger.warning(f"Hash table not found: {path}")
             else:
                 load_lookup_table(path, False)
+                _loaded_hash_dicts.add(path)
 
     def find_external_sounds(
         self, source_id: int, bnk: Soundbank = None
@@ -158,6 +165,7 @@ class Config:
 
 
 _config: Config = None
+_loaded_hash_dicts: set[Path] = set()
 
 
 def get_default_config_path() -> str:

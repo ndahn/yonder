@@ -275,6 +275,25 @@ def test_settings_hash_dicts(settings, gui_config, file_dialogs, tmp_path):
     assert lookup_name(calc_hash("yonder_settings_test")) == "yonder_settings_test"
 
 
+def test_settings_remove_hash_dict(gui_config, dpg_ctx, file_dialogs, tmp_path):
+    from yonder.gui.dialogs.settings_dialog import settings_dialog
+    from yonder.hash import lookup_name, unload_lookup_table
+    from dpg_helpers import click_remove
+
+    names = tmp_path / "names.txt"
+    names.write_text("yonder_removed_test\n")
+    gui_config.hash_dicts = [str(names)]
+    gui_config.load_hash_dicts()
+    assert lookup_name(calc_hash("yonder_removed_test")) == "yonder_removed_test"
+
+    try:
+        dlg = settings_dialog()
+        click_remove(dlg._t("hash_dirs") + "/table", 0)
+        save_settings(dlg)
+        assert lookup_name(calc_hash("yonder_removed_test"), None) is None
+    finally:
+        unload_lookup_table(names)
+
 def test_settings_cache_size(settings, gui_config, monkeypatch):
     from yonder import util
     from yonder.util import get_max_temp_size
