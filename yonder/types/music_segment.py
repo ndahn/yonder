@@ -7,6 +7,7 @@ from yonder.hash import calc_hash, Hash
 from yonder.enums import PropID, MarkerId
 from yonder.util import logger
 from yonder.audio import PlayContext, PlaybackState
+from yonder.audio.audio_server import retire
 from .hirc_node import HIRCNode
 from .base_types import (
     MusicNodeParams,
@@ -293,8 +294,9 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
                 state = self.pyo_state()
                 storage = state.cache.get("triggers", {}) if state else {}
 
-                for obj in storage.pop(storage_key, []):
-                    obj.stop()
+                # Dropping the objects while the server processes them would
+                # skip other objects for a buffer, e.g. the next end trigger
+                retire(storage.pop(storage_key, []))
 
         # Trigger when this segment is only x seconds away from its end
         duration = self._get_play_duration(ctx)

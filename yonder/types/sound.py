@@ -9,6 +9,7 @@ from yonder.enums import SourceType, PropID
 from yonder.wem import get_wem_metadata
 from yonder.audio import PlayContext, PlaybackState
 from yonder.audio.multi_track_stream import MultiTrackStream
+from yonder.audio.audio_server import retire
 from .hirc_node import HIRCNode
 from .base_types import (
     NodeBaseParams,
@@ -205,8 +206,9 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
                 state = self.pyo_state()
                 storage = state.cache.get("triggers", {}) if state else {}
 
-                for obj in storage.pop(storage_key, []):
-                    obj.stop()
+                # Dropping the objects while the server processes them would
+                # skip other objects for a buffer, e.g. the next end trigger
+                retire(storage.pop(storage_key, []))
 
         if before == 0:
             trigger_signal = stream["trig"]
