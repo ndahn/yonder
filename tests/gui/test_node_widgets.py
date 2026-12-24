@@ -442,3 +442,57 @@ def test_event_action_target(demo: Soundbank, dpg_ctx):
     panel = NodePanel(demo, evt)
     pick_node(f"{panel.tag}/event/actions/table", 1020)
     assert action.external_id == 1020
+
+
+# === Music switch container ===
+
+
+def test_msc_change_leaf(demo: Soundbank, dpg_ctx):
+    from yonder.types import MusicRandomSequenceContainer
+
+    msc = demo[2010]
+    new_leaf = MusicRandomSequenceContainer.new(demo.new_id())
+    demo.add_nodes(new_leaf)
+
+    panel = NodePanel(demo, msc)
+    pick_node(f"{panel.tag}/musicswitchcontainer/decision_tree", new_leaf.id)
+
+    assert new_leaf.id in msc.get_flat_tree(string_keys=False).values()
+    assert new_leaf.id in msc.children
+    assert new_leaf.parent == msc.id
+    demo.solve()
+    assert demo.verify() <= 1
+
+
+def test_msc_change_leaf_detaches(demo: Soundbank, dpg_ctx):
+    msc = demo[2010]
+    mrsc = demo[2011]
+    seg = demo[2012]
+
+    panel = NodePanel(demo, msc)
+    pick_node(f"{panel.tag}/musicswitchcontainer/decision_tree", seg.id)
+
+    assert seg.parent == msc.id
+    assert seg.id in msc.children
+    assert seg.id not in mrsc.children
+
+
+# === Layer container ===
+
+
+def test_layer_container_layers(demo: Soundbank, dpg_ctx):
+    from dpg_helpers import click_remove
+
+    lc = demo[1020]
+    count = len(lc.layers)
+    panel = NodePanel(demo, lc)
+    (table,) = [
+        t
+        for t in find_items(panel.tag, type="mvTable")
+        if find_items(t, label="+ Layer", type="mvButton")
+    ]
+
+    click(table, "+ Layer")
+    assert len(lc.layers) == count + 1
+    click_remove(table, count)
+    assert len(lc.layers) == count

@@ -1350,7 +1350,18 @@ def _create_attributes_musicswitchcontainer(
     def on_leaf_changed(
         sender: str, selected: int | HIRCNode, branch: DecisionTreeNode
     ) -> None:
+        selected = bnk.get(selected, selected)
         if isinstance(selected, HIRCNode):
+            # Nodes selected by a branch are children of this container
+            prev_parent = bnk.get(selected.parent)
+            if (
+                prev_parent
+                and prev_parent is not node
+                and hasattr(prev_parent, "detach")
+            ):
+                prev_parent.detach(selected.id)
+
+            selected.parent = node.id
             branch.node_id = selected.id
         else:
             branch.node_id = int(selected or 0)
