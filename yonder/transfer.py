@@ -179,9 +179,9 @@ def copy_wwise_events(
 
         # Collect the structures attached to each action
         for action_id in evt.actions:
-            action: Action = src_bnk[action_id]
+            # The copy's bank id was translated from src_bnk to dst_bnk
+            action: Action = dst_bnk[action_id]
 
-            # NOTE action_bnk_id will already be translated from src_bnk to dst_bnk
             bnk_id = getattr(action.params, "bank_id", None)
             if bnk_id not in (None, 0, dst_bnk.bank_id):
                 logger.info(

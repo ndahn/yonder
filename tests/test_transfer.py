@@ -48,10 +48,6 @@ def test_copy_event(src: Soundbank, dst: Soundbank):
     assert src[1030].params.bank_id == src.bank_id
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: actions naming their own bank are treated as external when copying",
-)
 def test_copy_wwise_events(src: Soundbank, dst: Soundbank):
     copy_wwise_events(src, dst, {"Play_s123456789": "Play_s999999999"})
 
