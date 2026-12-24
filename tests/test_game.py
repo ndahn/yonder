@@ -57,9 +57,6 @@ def test_guess_game_unknown(tmp_path: Path):
     assert guess_game(tmp_path / "some" / "folder") is None
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: guess_game ignores the names of the given folders"
-)
 @pytest.mark.parametrize(
     "folder,game",
     [

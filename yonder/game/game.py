@@ -56,6 +56,9 @@ def get_game_objects(game: Game) -> type[GameObjects]:
 
 
 def guess_game(path: Path) -> Game:
+    # The path itself is checked for hints last
+    original_path = path
+
     # Search for more reliable clues first
     while True:
         regbin = path / "regulation.bin"
@@ -96,7 +99,7 @@ def guess_game(path: Path) -> Game:
             break
 
     # Check if the path can give us any hints
-    path_str = str(path).lower()
+    path_str = str(original_path).lower()
 
     if "nightreign" in path_str:
         return Game.Nightreign
