@@ -27,6 +27,14 @@ class rename_node_dialog(DpgItem):
                 return
 
             new_hash = hash_widget.known_value
+            if hash_widget.hash_value in bnk:
+                dpg.configure_item(
+                    self._t("notification"),
+                    default_value=µ("ID already exists in bank", "msg"),
+                    show=True,
+                )
+                return
+
             logger.info(
                 µ("Renaming node {old_id} to {new_id}").format(
                     old_id=node.id, new_id=new_hash
@@ -51,5 +59,6 @@ class rename_node_dialog(DpgItem):
             hash_widget = add_hash_widget(node.id, None, horizontal=False)
 
             dpg.add_separator()
+            dpg.add_text(show=False, tag=self._t("notification"), color=style.red)
             dpg.add_spacer(height=2)
             dpg.add_button(label=µ("Commence"), callback=on_okay)
