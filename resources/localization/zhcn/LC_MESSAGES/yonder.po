@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 11:20+0100\n"
+"POT-Creation-Date: 2026-12-24 11:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: zh_CN\n"
@@ -224,6 +224,11 @@ msgstr "未连接任何片段"
 #: ../../yonder/gui/designer/mrsc_node.py ../../yonder/gui/designer/msc_node.py
 msgid "Not connected to a parent or an event"
 msgstr "未连接到父节点或事件"
+
+#: ../../yonder/gui/designer/ms_node.py
+#, python-brace-format
+msgid "{seconds:.1f}s total"
+msgstr "共 {seconds:.1f} 秒"
 
 #: ../../yonder/gui/designer/ms_node.py
 msgid "Markers"
