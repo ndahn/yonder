@@ -48,7 +48,11 @@ class DialogueEvent(DecisionTreeMixin, PropertyMixin, HIRCNode):
 
     def validate(self) -> None:
         if len(self.group_types) != len(self.arguments):
-            raise ValueError(f"{self}: found mismatch between group_types and arguments")
+            raise ValueError(
+                f"{self}: found mismatch between group_types and arguments"
+            )
+
+        self.update_tree_size()
 
         # TODO verify all branches have the correct depth
 

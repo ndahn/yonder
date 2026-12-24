@@ -27,7 +27,6 @@ class DecisionTreeMixin:
     group_types: list[GroupType]
     children: Children
 
-    
     def get_tree_size(self) -> int:
         num_tree_nodes = 1
         todo = [self.tree]
@@ -37,6 +36,14 @@ class DecisionTreeMixin:
             todo.extend(item.children)
 
         return num_tree_nodes
+
+    def update_tree_size(self) -> None:
+        """Set `tree_size` to the tree's size in bytes, 12 per tree node.
+
+        The tree is read up to that size, and not every rewwise version
+        recalculates it, so an outdated value breaks the soundbank.
+        """
+        self.tree_size = self.get_tree_size() * 12
 
     def get_flat_tree(self, string_keys: bool = True) -> dict[tuple[str | int], int]:
         todo = [(c, []) for c in self.tree.children]
@@ -253,7 +260,9 @@ class DecisionTreeMixin:
         parent.child_count = len(parent.children)
         return branch
 
-    def get_parent(self, node: DecisionTreeNode, default: Any = _undefined) -> DecisionTreeNode:
+    def get_parent(
+        self, node: DecisionTreeNode, default: Any = _undefined
+    ) -> DecisionTreeNode:
         todo = [self.tree]
 
         while todo:
@@ -265,7 +274,9 @@ class DecisionTreeMixin:
             todo.extend(parent.children)
 
         if default is _undefined:
-            raise KeyError(f"Could not find parent of decision tree node {node.key} ({node.name})")
+            raise KeyError(
+                f"Could not find parent of decision tree node {node.key} ({node.name})"
+            )
 
         return default
 
@@ -293,7 +304,7 @@ class DecisionTreeMixin:
                     arg = self.arguments[idx].group_id
                     arg_name = lookup_name(arg, f"#{arg}")
                     val_name = lookup_name(val, f"#{val}")
-                    
+
                     raise ValueError(
                         f"Decision tree has no node at level {idx} ({arg_name}) to match {val} ({val_name})"
                     )

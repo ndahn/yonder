@@ -178,6 +178,23 @@ def test_tree_size_and_depth(msc: MusicSwitchContainer):
     assert len(msc.get_tree_nodes_at_depth(2)) == 4
 
 
+def test_tree_size_is_saved(msc: MusicSwitchContainer):
+    # Stale after editing the tree, rewwise may write it as it is
+    msc.tree_size = 0
+    data = msc.to_dict()
+    assert data["body"]["MusicSwitchContainer"]["tree_size"] == 8 * 12
+
+    msc.add_branch(["a2", "b3"], 14)
+    assert msc.to_dict()["body"]["MusicSwitchContainer"]["tree_size"] == 9 * 12
+
+
+def test_dialogue_event_tree_size_is_saved():
+    evt = DialogueEvent.new(1, None)
+    evt.insert_argument(0, "group_a")
+    evt.add_branch(["a1"], 10)
+    assert evt.to_dict()["body"]["DialogueEvent"]["tree_size"] == 2 * 12
+
+
 def test_tree_used_state_values(msc: MusicSwitchContainer):
     used = msc.get_used_state_values()
     assert sorted(used[calc_hash("group_a")]) == sorted(

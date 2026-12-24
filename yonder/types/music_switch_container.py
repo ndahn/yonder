@@ -142,6 +142,8 @@ class MusicSwitchContainer(
                 f"{self}: found mismatch between group_types and arguments"
             )
 
+        self.update_tree_size()
+
         def delve(branch: DecisionTreeNode, path: list) -> None:
             if len(path) == len(self.arguments) and branch.children:
                 raise ValueError(
