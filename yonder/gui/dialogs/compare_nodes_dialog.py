@@ -121,12 +121,12 @@ class compare_nodes_dialog(DpgItem):
             node = select()
             if node:
                 pyperclip.copy(node.json())
-                logger.info(µ("Copied node {node} to clipboard").format(node))
+                logger.info(µ("Copied node {node} to clipboard").format(node=node))
 
         with dpg.popup(
             parent,
             min_size=(100, 20),
-            tag=self._t("context_popup_" + "left" if is_left else "right"),
+            tag=self._t("context_popup_" + ("left" if is_left else "right")),
         ):
             if self._pin_callback:
                 dpg.add_menu_item(

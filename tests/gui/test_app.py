@@ -226,10 +226,6 @@ def test_delete_event_with_related(loaded, choice: str, deleted: bool):
     assert (stop_evt.id not in app.event_map) == deleted
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: the comparison dialog shares its tag with the create node dialog and cannot be built",
-)
 def test_comparison_and_create_node_dialogs(loaded):
     app = loaded
     app._open_create_node_dialog()

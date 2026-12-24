@@ -2220,7 +2220,7 @@ class BanksOfYonder(DpgItem):
         self._set_component_highlight(self._t("json_apply"), highlight)
 
     def _get_comparison_dialog(self, focus: bool = True) -> compare_nodes_dialog:
-        tag = self._t("create_node_dialog")
+        tag = self._t("compare_nodes_dialog")
 
         if not dpg.does_item_exist(tag):
             dlg = compare_nodes_dialog(
