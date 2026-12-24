@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from dearpygui import dearpygui as dpg
 
+from yonder.hash import calc_hash
 from yonder.types import Soundbank
 
 from dpg_helpers import click, find_items, trigger
@@ -371,3 +372,17 @@ def test_mass_transfer_editing(transfer_dialog, file_dialogs):
     src_before = dlg._src_bnk
     click(dlg.tag, "Swap Banks")
     assert dlg._dst_bnk is src_before
+    # The actor mixer override is picked from the destination bank
+    assert dlg._amx_override._bnk is src_before
+
+
+def test_mass_transfer_skip_invalid(transfer_dialog, file_dialogs):
+    dlg = transfer_dialog
+    src_path, dst_path = dlg.paths
+    pick_path(dlg.tag, "Source Soundbank", file_dialogs, str(src_path))
+    pick_path(dlg.tag, "Destination Soundbank", file_dialogs, str(dst_path))
+
+    # The mixed pair and the unbalanced line are dropped instead of refused
+    trigger(dlg._t("source_ids"), "Play_m123456789\ns123456789\nStop_s123456789")
+    trigger(dlg._t("dest_ids"), "Play_m1\nPlay_s1")
+    assert dlg._get_event_map(True) == {calc_hash("Play_m123456789"): "Play_m1"}

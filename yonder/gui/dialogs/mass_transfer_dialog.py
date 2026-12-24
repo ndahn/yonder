@@ -94,6 +94,7 @@ class mass_transfer_dialog(DpgItem):
             return
 
         self._src_bnk, self._dst_bnk = self._dst_bnk, self._src_bnk
+        self._amx_override.set_bank(self._dst_bnk)
 
         dpg.set_value(
             self._t("source_bnk"),
@@ -190,10 +191,10 @@ class mass_transfer_dialog(DpgItem):
             src_explicit = sid.startswith(("Play_", "Stop_", "#"))
             dst_explicit = did.startswith(("Play_", "Stop_", "#"))
             if src_explicit != dst_explicit:
-                if not skip_invalid:
-                    raise ValueError(
-                        µ("Cannot pair explicit with implicit event names")
-                    )
+                if skip_invalid:
+                    continue
+
+                raise ValueError(µ("Cannot pair explicit with implicit event names"))
 
             if src_explicit:
                 event_map[self._line_to_hash(sid)] = did
