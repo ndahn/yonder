@@ -254,3 +254,24 @@ def wave_open(path: Path):
     import wave
 
     return wave.open(str(path), "rb")
+
+
+def rms(signal) -> float:
+    import numpy as np
+
+    return float(np.sqrt(np.mean(np.square(signal)))) if len(signal) else 0.0
+
+
+def tone_level(signal, samplerate: float, freq: float) -> float:
+    """Amplitude of the sine at `freq` within a mono signal.
+
+    Correlates the signal with that one frequency, so unlike fft bins there is
+    no loss when the tone falls between two of them. A Hann window keeps other
+    tones from leaking in. Its gain of sum(window) / 2 is undone, so a full
+    scale sine reads 1.
+    """
+    import numpy as np
+
+    window = np.hanning(len(signal))
+    phase = np.exp(-2j * np.pi * freq * np.arange(len(signal)) / samplerate)
+    return float(abs(np.sum(signal * window * phase)) * 2 / window.sum())

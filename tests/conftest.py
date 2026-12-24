@@ -1,9 +1,12 @@
 import atexit
+import gc
+import math
 import os
 import threading
 import time
 from pathlib import Path
 
+import numpy as np
 import pyo
 import pytest
 
@@ -92,24 +95,78 @@ def pytest_generate_tests(metafunc):
         )
 
 
-@pytest.fixture(scope="session")
-def pyo_server():
-    """A pyo server that doesn't need an audio device."""
-    server = pyo.Server(audio="manual", duplex=0)
-    server.deactivateMidi()
-    server.boot()
-    server.start()
+class ManualAudio:
+    """Drives the pyo server of the tests, which doesn't need an audio device.
 
-    audio_server._server = server
-    # Players close themselves on exit, the server must outlive them. atexit runs
-    # in reverse, and the players register themselves later
-    atexit.register(audio_server._shutdown)
+    A background thread keeps it running, since players wait for callbacks from
+    the server. Tests that inspect signals pause it and process audio by hand,
+    which makes recordings exact and repeatable.
+    """
 
-    # Players wait for callbacks from the server, so it has to keep running
-    def run() -> None:
-        while server.getIsStarted():
-            server.process()
+    def __init__(self):
+        self.server = pyo.Server(audio="manual", duplex=0)
+        self.server.deactivateMidi()
+        self.server.boot()
+        self.server.start()
+        self.samplerate = self.server.getSamplingRate()
+        self.paused = False
+        self._lock = threading.Lock()
+
+        audio_server._server = self.server
+        # Players close themselves on exit, the server must outlive them. atexit
+        # runs in reverse, and the players register themselves later
+        atexit.register(audio_server._shutdown)
+
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def _loop(self) -> None:
+        while self.server.getIsStarted():
+            if not self.paused:
+                with self._lock:
+                    self.server.process()
             time.sleep(0.001)
 
-    threading.Thread(target=run, daemon=True).start()
-    return server
+    def pause(self, paused: bool) -> None:
+        with self._lock:
+            # Whatever a paused test left behind is dropped while nothing is
+            # processing, freeing pyo objects mid buffer crashes the interpreter
+            gc.collect()
+            self.paused = paused
+
+    def run(self, seconds: float) -> None:
+        """Process at least `seconds` of audio, in whole buffers."""
+        bufsize = self.server.getBufferSize()
+        with self._lock:
+            for _ in range(math.ceil(seconds * self.samplerate / bufsize)):
+                self.server.process()
+
+    def record(self, obj: pyo.PyoObject, seconds: float) -> np.ndarray:
+        """Process `seconds` of audio and return what `obj` put out during them,
+        shaped (frames, channels)."""
+        table = pyo.NewTable(seconds, chnls=len(obj))
+        rec = pyo.TableRec(obj, table).play()
+        # The recorder only starts with the next buffer
+        self.run(seconds + self.server.getBufferSize() / self.samplerate)
+        rec.stop()
+        return (
+            np.array(table.getTable(all=True), dtype=np.float32).reshape(len(obj), -1).T
+        )
+
+
+@pytest.fixture(scope="session")
+def _manual_audio() -> ManualAudio:
+    return ManualAudio()
+
+
+@pytest.fixture
+def pyo_server(_manual_audio: ManualAudio) -> pyo.Server:
+    """A pyo server that keeps running in the background."""
+    _manual_audio.pause(False)
+    return _manual_audio.server
+
+
+@pytest.fixture
+def audio(_manual_audio: ManualAudio) -> ManualAudio:
+    """The pyo server, paused so the test can process audio by hand."""
+    _manual_audio.pause(True)
+    return _manual_audio
