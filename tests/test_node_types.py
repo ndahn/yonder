@@ -544,19 +544,28 @@ def test_music_switch_container_validate_depth():
 
 
 def test_state_params():
-    state = State.new(1, {3: -10.0}, default=-5.0)
+    state = State.new(1, {PropID.LPF: -10.0, "HPF": 5.0})
 
-    assert state.get_param(3) == -10.0
-    assert state.get_default() == -5.0
-    assert state.has_param_for(3)
+    assert state.get_param(PropID.LPF) == -10.0
+    assert state.get_param(PropID.Volume) is None
+    assert state.get_param(PropID.Volume, 0.0) == 0.0
+    assert state.has_param_for(PropID.HPF)
+    assert state.get_params() == {PropID.LPF: -10.0, PropID.HPF: 5.0}
+    verify_values(state, True)
 
-    state.set_param(3, -20.0)
-    assert state.get_param(3) == -20.0
-    assert state.remove_param(3) == -20.0
-    assert not state.has_param_for(3)
+    state.set_param(PropID.LPF, -20.0)
+    assert state.get_param(PropID.LPF) == -20.0
+    assert state.remove_param(PropID.LPF) == -20.0
+    assert state.remove_param(PropID.LPF) is None
+    assert not state.has_param_for(PropID.LPF)
 
     state.clear_params()
     assert state.parameters == state.values == []
+
+
+def test_state_unknown_params():
+    state = State(1, parameters=[0, 99], values=[1.0, 2.0])
+    assert state.get_params() == {PropID.Volume: 1.0, 99: 2.0}
 
 
 def test_state_validate():

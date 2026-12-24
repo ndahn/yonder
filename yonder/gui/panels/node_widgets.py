@@ -1607,27 +1607,28 @@ def _create_attributes_state(
     base_tag: str = 0,
     user_data: Any = None,
 ) -> None:
+    def prop_name(prop: int) -> str:
+        return PropID(prop).name if prop in PropID else f"#{prop}"
+
     def ref_to_row(ref: int, idx: int) -> None:
         ref_node = bnk[ref]
         states: StateChunk = ref_node.states
-        properties = {i: p for i, p in enumerate(states.state_property_info)}
+        controlled = {p.property for p in states.state_property_info}
+        # Values for properties the referee doesn't control have no effect there
         params = [
-            properties[i - 1].property.name if 0 < i <= len(properties) else "?"
-            for i in node.parameters
-            if i > 0  # don't include the default here
+            prop_name(p) if p in controlled else f"({prop_name(p)})"
+            for p in node.parameters
         ]
 
         add_node_link(bnk, ref_node, on_structure_changed, on_node_selected)
         dpg.add_text(", ".join(params))
 
     def param_to_row(param: tuple[int, float], idx: int) -> None:
-        dpg.add_input_int(
-            default_value=param[0],
-            min_value=0,
-            min_clamped=True,
-            max_value=99,
-            max_clamped=True,
-            callback=on_prop_idx_changed,
+        dpg.add_combo(
+            [p.name for p in PropID],
+            default_value=prop_name(param[0]),
+            callback=on_prop_changed,
+            width=-1,
             user_data=idx,
         )
         dpg.add_input_float(
@@ -1635,11 +1636,11 @@ def _create_attributes_state(
             callback=on_param_value_changed,
             user_data=idx,
         )
-        dpg.add_text(µ("(default)") if idx == 0 else "")
 
     def create_param(done: Callable[[tuple[int, float]], None]) -> None:
-        next_idx = next((i for i in range(100) if i not in node.parameters), 0)
-        done((next_idx, 0.0))
+        prop = next((p for p in PropID if p not in node.parameters), None)
+        if prop is not None:
+            done((int(prop), 0.0))
 
     def on_param_added(
         sender: str,
@@ -1663,10 +1664,11 @@ def _create_attributes_state(
         ref_table.refresh()
         on_node_changed(base_tag, node, user_data)
 
-    def on_prop_idx_changed(sender: str, new_val: float, idx: int) -> None:
+    def on_prop_changed(sender: str, prop_name_new: str, idx: int) -> None:
+        new_val = int(PropID[prop_name_new])
         if new_val in node.parameters:
-            # Reject the change, indices must be unique
-            dpg.set_value(sender, node.parameters[idx])
+            # Reject the change, properties must be unique
+            dpg.set_value(sender, prop_name(node.parameters[idx]))
         else:
             node.parameters[idx] = new_val
             ref_table.refresh()
@@ -1685,16 +1687,17 @@ def _create_attributes_state(
         columns=[µ("Referee"), µ("Properties")],
     )
 
+    # Row indices must match the parameter indices, so don't sort
     add_widget_table(
-        sorted(zip(node.parameters, node.values)),
+        list(zip(node.parameters, node.values)),
         param_to_row,
         new_item=create_param,
         on_add=on_param_added,
         on_remove=on_param_removed,
         add_item_label=µ("+ Value"),
         label=µ("Values"),
-        columns=[µ("Parameter"), µ("Value"), ""],
-        column_weights=(100, 100, 30),
+        columns=[µ("Property"), µ("Value")],
+        column_weights=(100, 100),
         header_row=True,
     )
 

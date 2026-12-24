@@ -3,7 +3,6 @@ from typing import Any, Callable, Literal
 from pathlib import Path
 from copy import deepcopy
 from dataclasses import dataclass, field
-from collections import Counter
 import webbrowser
 from dearpygui import dearpygui as dpg
 
@@ -84,16 +83,6 @@ class _BgmInfo:
                 battle.modifiers.append(StateProperty(p.property, p.value, p.in_db))
             else:
                 raise ValueError(f"Unknown state property mode {p.mode}")
-
-        if normal.modifiers:
-            normal.default = Counter(m.value for m in normal.modifiers).most_common(1)[
-                0
-            ][0]
-
-        if battle.modifiers:
-            battle.default = Counter(m.value for m in battle.modifiers).most_common(1)[
-                0
-            ][0]
 
         return (default, normal, battle)
 

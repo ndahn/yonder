@@ -299,12 +299,6 @@ def test_set_state_ctrl_adds_property_info(empty_bank: Soundbank, amx: ActorMixe
     assert amx.get_free_properties().count(PropID.LPF) == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: StateMixin treats State.parameters as indices into "
-    "state_property_info (0 = default), but vanilla banks store PropIDs there "
-    "(e.g. 39 = FadeOutTime alongside 6 controlled properties)",
-)
 def test_set_state_ctrl_uses_prop_ids(empty_bank: Soundbank, amx: ActorMixer):
     amx.set_state_ctrl(
         empty_bank,
@@ -316,6 +310,63 @@ def test_set_state_ctrl_uses_prop_ids(empty_bank: Soundbank, amx: ActorMixer):
 
     assert state.get_param(PropID.Volume) == -6.0
     assert state.get_param(PropID.LPF) == -10.0
+    assert sorted(state.parameters) == [int(PropID.Volume), int(PropID.LPF)]
+    # Must be written as numbers, not enum names
+    assert sorted(state.to_dict()["body"]["State"]["parameters"]) == [0, 3]
+
+
+def test_set_state_ctrl_registers_property_without_value(
+    empty_bank: Soundbank, amx: ActorMixer
+):
+    state = amx.set_state_ctrl(
+        empty_bank, "group", "value", {PropID.HPF: (None, False)}
+    )
+
+    assert amx.get_controlled_properties() == [PropID.HPF]
+    assert not state.has_param_for(PropID.HPF)
+
+
+def test_set_state_ctrl_update(empty_bank: Soundbank, amx: ActorMixer):
+    amx.set_state_ctrl(empty_bank, "group", "value", {PropID.LPF: (-10.0, False)})
+    state = amx.set_state_ctrl(
+        empty_bank, "group", "value", {PropID.HPF: (5.0, False)}, update=True
+    )
+    assert state.get_params() == {PropID.LPF: -10.0, PropID.HPF: 5.0}
+
+    state = amx.set_state_ctrl(empty_bank, "group", "value", {PropID.HPF: (5.0, False)})
+    assert state.get_params() == {PropID.HPF: 5.0}
+
+
+def test_get_states_affecting_property(empty_bank: Soundbank, amx: ActorMixer):
+    amx.set_state_ctrl(empty_bank, "group", "v1", {PropID.LPF: (-10.0, False)})
+    amx.set_state_ctrl(empty_bank, "group", "v2", {PropID.HPF: (5.0, False)})
+
+    affecting = amx.get_states_affecting_property(empty_bank, PropID.LPF)
+    assert [s.state_id for s in affecting[calc_hash("group")]] == [calc_hash("v1")]
+    assert amx.get_states_affecting_property(empty_bank, PropID.Pitch) == {}
+
+
+def test_remove_ctrl_property(empty_bank: Soundbank, amx: ActorMixer):
+    lpf_only = amx.set_state_ctrl(
+        empty_bank, "group", "v1", {PropID.LPF: (-10.0, False)}
+    )
+    both = amx.set_state_ctrl(
+        empty_bank,
+        "group",
+        "v2",
+        {PropID.LPF: (-10.0, False), PropID.HPF: (5.0, False)},
+    )
+    empty_bank.regenerate_tree()
+
+    amx.remove_ctrl_property(empty_bank, PropID.LPF)
+
+    assert amx.get_controlled_properties() == [PropID.HPF]
+    assert both.get_params() == {PropID.HPF: 5.0}
+    # States without values left are removed
+    assert lpf_only not in empty_bank
+    assert [s.state_id for s in amx.states.get_state_group("group").states] == [
+        calc_hash("v2")
+    ]
 
 
 def test_remove_ctrl_state_single(empty_bank: Soundbank, amx: ActorMixer):
@@ -330,11 +381,6 @@ def test_remove_ctrl_state_single(empty_bank: Soundbank, amx: ActorMixer):
     assert state not in empty_bank
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: remove_ctrl_state pops from group.states while iterating over it "
-    "and skips every other state value",
-)
 def test_remove_ctrl_state_all(empty_bank: Soundbank, amx: ActorMixer):
     for value in ("v1", "v2", "v3"):
         amx.set_state_ctrl(empty_bank, "group", value, {PropID.LPF: (-10.0, False)})

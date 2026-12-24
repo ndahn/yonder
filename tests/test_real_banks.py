@@ -94,6 +94,23 @@ def test_state_params_are_prop_ids(real_bank_path: Path):
                     assert set(state.parameters) <= controlled, f"{node} -> {state}"
 
 
+def test_state_api_matches_data(real_bank_path: Path):
+    _, bnk = _load(real_bank_path)
+
+    for node in bnk:
+        if isinstance(node, State) or not hasattr(node, "states"):
+            continue
+
+        controlled = node.get_controlled_properties()
+        for group in node.states.state_group_chunks:
+            for value in group.states:
+                state = bnk.get(value.state_instance_id)
+                if state:
+                    for prop, val in state.get_params().items():
+                        assert prop in controlled
+                        assert state.get_param(prop) == val
+
+
 def test_solve_and_verify(real_bank_path: Path):
     bnk = Soundbank.load(real_bank_path)
     assert nx.is_directed_acyclic_graph(bnk.tree)

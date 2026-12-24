@@ -54,7 +54,6 @@ class StateCtrl:
     group: str = None
     state: str = None
     modifiers: list[StateProperty] = field(default_factory=list)
-    default: float = None
 
 
 @dataclass
@@ -555,13 +554,8 @@ def _setup_bgm(
 
             for ctrl in bgm.state_ctrl:
                 if ctrl and ctrl.modifiers:
-                    state_props = {
-                        p.prop: (p.value if p.value != ctrl.default else None, p.in_db)
-                        for p in ctrl.modifiers
-                    }
-                    mt.set_state_ctrl(
-                        bnk, ctrl.group, ctrl.state, state_props, ctrl.default
-                    )
+                    state_props = {p.prop: (p.value, p.in_db) for p in ctrl.modifiers}
+                    mt.set_state_ctrl(bnk, ctrl.group, ctrl.state, state_props)
 
             intro_seg.duration = intro_length
             intro_seg.attach(mt)
@@ -615,13 +609,8 @@ def _setup_bgm(
 
         for ctrl in bgm.state_ctrl:
             if ctrl and ctrl.modifiers:
-                state_props = {
-                    p.prop: (p.value if p.value != ctrl.default else None, p.in_db)
-                    for p in ctrl.modifiers
-                }
-                mt.set_state_ctrl(
-                    bnk, ctrl.group, ctrl.state, state_props, ctrl.default
-                )
+                state_props = {p.prop: (p.value, p.in_db) for p in ctrl.modifiers}
+                mt.set_state_ctrl(bnk, ctrl.group, ctrl.state, state_props)
 
         # Like in vanilla banks the segment is as long as the audible track
         begin_trim, end_trim = mt.get_trims()

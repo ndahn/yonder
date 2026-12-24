@@ -18,9 +18,6 @@ from .dpg_item import DpgItem
 from .select_node import add_select_node
 
 
-_default_prop = object()
-
-
 # Inherit the StateMixin so we can use its helpers
 class add_states_table(StateMixin, DpgItem):
     """Widget to give access to and edit state chunks. States work as global variables
@@ -163,9 +160,6 @@ class add_states_table(StateMixin, DpgItem):
 
     # === Properties ======================================================
 
-    def get_controlled_properties(self) -> dict[int, PropID]:
-        return {0: _default_prop} | super().get_controlled_properties()
-
     def _property_to_row(self, prop: StatePropertyInfo, idx: int) -> None:
         dpg.add_combo(
             [p.name for p in self.get_free_properties()],
@@ -221,19 +215,19 @@ class add_states_table(StateMixin, DpgItem):
 
         self.states.state_property_info.pop(info[0])
 
-        # Let the user decide what to do with states that now would refer to a different property
+        # Let the user decide what to do with states that still hold values for the property
         def choice_callback(sender: str, idx: int, cb_user_data: Any) -> None:
             if idx == 0:
                 # Update all affected states
-                self.update_states_on_property_removal(info[1].property, info[0], True)
+                self.update_states_on_property_removal(info[1].property, True)
                 self.refresh()
             elif idx == 1:
                 # Update affected non-shared states
-                self.update_states_on_property_removal(info[1].property, info[0], False)
+                self.update_states_on_property_removal(info[1].property, False)
                 self.refresh()
 
         simple_choice_dialog(
-            µ("States refer to properties by index.\nUpdate affected states?"),
+            µ("Remove the property's values from affected states?"),
             [µ("All"), µ("Non-shared"), µ("No")],
             choice_callback,
             title=µ("Property removed"),
@@ -304,10 +298,7 @@ class add_states_table(StateMixin, DpgItem):
 
         state: State = self._bnk.get(state_value.state_instance_id)
         properties = self.get_controlled_properties()
-        longest_prop = max(
-            len(µ("Default") if p is _default_prop else p.name)
-            for p in properties.values()
-        )
+        longest_prop = max((len(p.name) for p in properties), default=0)
 
         if state:
             referees = len(list(self._bnk.tree.predecessors(state.id)))
@@ -336,21 +327,17 @@ class add_states_table(StateMixin, DpgItem):
             dpg.add_spacer(height=5)
 
             if state:
-                for i, prop in properties.items():
-                    has_override = state and (i in state.parameters)
+                for prop in properties:
+                    has_override = state.has_param_for(prop)
                     value_widget_id = self._get_state_prop_value_widgets(state, prop)[
                         -1
                     ]
-                    label = µ("Default") if prop is _default_prop else prop.name
 
                     enabled = bool(state)
-                    value = state.get_param(i)
-
-                    if value is None:
-                        value = 0.0
+                    value = state.get_param(prop, 0.0)
 
                     with dpg.group(horizontal=True):
-                        dpg.add_text(label.rjust(longest_prop))
+                        dpg.add_text(prop.name.rjust(longest_prop))
                         dpg.add_checkbox(
                             # label=prop.name.ljust(longest_prop),
                             default_value=has_override,
@@ -378,12 +365,11 @@ class add_states_table(StateMixin, DpgItem):
 
     def _get_state_prop_value_widgets(self, state: State, prop: PropID) -> list[str]:
         offset = 0
-        label = "default" if prop is _default_prop else prop.name
-        ret = [self._t(f"{state.id}_{label}_#{offset}")]
+        ret = [self._t(f"{state.id}_{prop.name}_#{offset}")]
 
         while dpg.does_item_exist(ret[-1]):
             offset += 1
-            ret.append(self._t(f"{state.id}_{label}_#{offset}"))
+            ret.append(self._t(f"{state.id}_{prop.name}_#{offset}"))
 
         return ret
 
@@ -392,10 +378,7 @@ class add_states_table(StateMixin, DpgItem):
     ) -> None:
         state, prop = info
 
-        for prop_idx, p in self.get_controlled_properties().items():
-            if p == prop:
-                break
-        else:
+        if prop not in self.get_controlled_properties():
             raise RuntimeError(
                 f"Requested to update connection for {prop}, but property is not controlled by state chunk"
             )
@@ -404,51 +387,37 @@ class add_states_table(StateMixin, DpgItem):
         value = dpg.get_value(value_widgets[-1])
 
         if connected:
-            if prop_idx in state.parameters:
+            if state.has_param_for(prop):
                 raise RuntimeError(
                     f"State {state} is already connected to {prop}, this should not happen"
                 )
 
-            state.set_param(prop_idx, value)
+            state.set_param(prop, value)
 
             for widget in value_widgets:
                 dpg.configure_item(widget, enabled=True, default_value=value)
         else:
-            if prop_idx not in state.parameters:
+            if not state.has_param_for(prop):
                 raise RuntimeError(
                     f"State {state} is already disconnected from {prop}, this should not happen"
                 )
 
-            state.remove_param(prop_idx)
-            default_value = state.get_default()
+            state.remove_param(prop)
 
             for widget in value_widgets:
                 dpg.disable_item(widget)
-                if default_value is not None:
-                    dpg.set_value(widget, default_value)
 
     def _set_state_property_value(
         self, sender: str, new_val: float, info: tuple[State, PropID]
     ) -> None:
         state, prop = info
-        properties = self.get_controlled_properties()
 
-        for prop_idx, p in properties.items():
-            if p == prop:
-                break
-        else:
+        if prop not in self.get_controlled_properties():
             raise RuntimeError(
                 f"Requested to update state value for {prop}, but property is not controlled by state chunk"
             )
 
-        state.set_param(prop_idx, new_val)
-
-        if prop is _default_prop:
-            for prop_idx, p in enumerate(properties.values()):
-                if not state.has_param_for(prop_idx):
-                    for widget in self._get_state_prop_value_widgets(state, p):
-                        if dpg.does_item_exist(widget):
-                            dpg.set_value(widget, new_val)
+        state.set_param(prop, new_val)
 
     def _create_state_value(self, done: Callable[[AkState], None]) -> None:
         done(AkState())
@@ -476,15 +445,10 @@ class add_states_table(StateMixin, DpgItem):
             self._on_value_changed(self.tag, self.states, self._user_data)
 
     def _get_state_summary(self, state: State) -> list[str]:
-        properties = self.get_controlled_properties()
         ret = []
 
-        for idx, val in zip(state.parameters, state.values):
-            if idx == 0:
-                label = µ("Default")
-            else:
-                prop = properties.get(idx)
-                label = prop.name if prop else f"(p{idx})"
+        for prop, val in state.get_params().items():
+            label = prop.name if isinstance(prop, PropID) else f"(p{prop})"
             ret.append(f"{label}: {val}")
 
         return ret
@@ -496,7 +460,7 @@ class add_states_table(StateMixin, DpgItem):
         self._states_table.refresh()
 
     def update_states_on_property_removal(
-        self, prop: PropID, prop_idx: int, include_shared: bool = False
+        self, prop: PropID, include_shared: bool = False
     ) -> None:
         for group in self.states.state_group_chunks:
             for aks in group.states:
@@ -510,10 +474,4 @@ class add_states_table(StateMixin, DpgItem):
                 if not state:
                     continue
 
-                param_idx = state.parameters.index(prop_idx)
-                state.parameters.pop(param_idx)
-                state.values.pop(param_idx)
-
-                # Subsequent params need to be shifted so they point at the correct property again
-                for idx in range(param_idx, len(state.parameters)):
-                    state.parameters[idx] -= 1
+                state.remove_param(prop)
