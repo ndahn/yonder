@@ -98,6 +98,24 @@ def test_arranger_trims_and_offset(arranger):
     assert arranger.tracks[1].offset == pytest.approx(-begin)
 
 
+def test_arranger_trim_silence(arranger, tmp_path: Path):
+    from pydub import AudioSegment
+
+    # 1s of silence, the tone of track a and 1.5s of silence
+    row = arranger._rows[0]
+    tone = AudioSegment.from_file(str(row.path))
+    padded = AudioSegment.silent(1000, tone.frame_rate) + tone
+    padded += AudioSegment.silent(1500, tone.frame_rate)
+    padded.export(str(row.path), format="wav")
+    row.duration = len(padded) / 1000
+
+    trigger(find_item(row_menu(arranger, 0), label="Trim silence"), set_value=False)
+    begin, end = arranger.get_trims(0, True)
+    assert begin == pytest.approx(1000.0, abs=20)
+    assert end == pytest.approx(-1500.0, abs=20)
+    assert arranger.rec.last("trims") == (0, (begin, end))
+
+
 def test_arranger_toggle_track(arranger):
     row = arranger._rows[0]
     toggle = find_item(row_menu(arranger, 0), label="Enabled")

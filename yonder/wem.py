@@ -208,6 +208,56 @@ def create_prefetch_wem(wem: Path, length: float = 200, *, out_file: Path) -> Pa
     return out_file
 
 
+def find_silence(
+    audio: AudioSegment | Path,
+    threshold: float = None,
+    *,
+    min_silence_length: float = 500,
+    start_end_tolerance: float = 500,
+) -> tuple[int, int]:
+    """Measure the silent head and tail of a sound.
+
+    Parameters
+    ----------
+    audio : AudioSegment or Path
+        The sound or an audio file.
+    threshold : float, optional
+        Everything quieter than this (in dBFS) counts as silence. Defaults to
+        16 dB below the sound's average loudness.
+    min_silence_length : float
+        Shorter quiet sections in ms are ignored.
+    start_end_tolerance : float
+        How close in ms to the start or end a quiet section has to begin or end.
+
+    Returns
+    -------
+    tuple of (int, int)
+        The lengths of the silent head and tail in ms.
+    """
+    if not isinstance(audio, AudioSegment):
+        audio = AudioSegment.from_file(str(audio))
+
+    if threshold is None:
+        threshold = audio.dBFS - 16
+
+    quiets = silence.detect_silence(
+        audio,
+        min_silence_len=min_silence_length,
+        silence_thresh=threshold,
+    )
+    head = tail = 0
+
+    # A quiet section close to the beginning
+    if quiets and quiets[0][0] <= start_end_tolerance:
+        head = quiets[0][1]
+
+    # A quiet section close to the end
+    if quiets and quiets[-1][1] >= len(audio) - start_end_tolerance:
+        tail = len(audio) - max(quiets[-1][0], head)
+
+    return head, tail
+
+
 def trim_silence(
     wav: Path,
     threshold: float = None,
@@ -217,27 +267,14 @@ def trim_silence(
     out_file: Path = None,
 ) -> Path:
     audio: AudioSegment = AudioSegment.from_file(str(wav))
-
-    if not threshold:
-        threshold = audio.dBFS
-
-    quiets = silence.detect_silence(
+    head, tail = find_silence(
         audio,
-        min_silence_len=min_silence_length,
-        silence_thresh=threshold,
+        threshold or audio.dBFS,
+        min_silence_length=min_silence_length,
+        start_end_tolerance=start_end_tolerance,
     )
-    start = 0
-    end = len(audio)
 
-    # A quiet section close to the beginning
-    if quiets and quiets[0][0] <= start_end_tolerance:
-        start = quiets[0][1]
-
-    # A quiet section close to the end
-    if len(quiets) > 1 and quiets[-1][1] >= len(audio) - start_end_tolerance:
-        end = quiets[-1][0]
-
-    audio = audio[start:end]
+    audio = audio[head : len(audio) - tail]
     audio.export(str(out_file or wav), format="wav")
     return Path(out_file or wav)
 

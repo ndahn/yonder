@@ -12,7 +12,7 @@ from yonder.hash import calc_hash, lookup_name, Hash
 from yonder.types import Soundbank, MusicSegment, MusicTrack
 from yonder.enums import MarkerId, SourceType, PropID
 from yonder.util import logger, get_temp_dir
-from yonder.wem import wav2wem, wem2wav
+from yonder.wem import wav2wem, wem2wav, find_silence
 from yonder.audio.wavesignal import read_wav, minmax_envelope
 from yonder.audio.audiomath import mix
 from yonder.audio.simple_player import SimplePlayer
@@ -1455,8 +1455,12 @@ class add_track_arranger(DpgItem):
         self._refresh_timeline()
         self._fire_trims_changed(row)
 
-    def _trim_silence(self) -> None:
-        pass
+    def _trim_silence(self, sender: str, app_data: Any, row: _Row) -> None:
+        head, tail = find_silence(row.path)
+        self._clamp_trims(row, head / 1000, -tail / 1000)
+        self._update_row_geometry(row)
+        self._refresh_timeline()
+        self._fire_trims_changed(row)
 
     # === User markers ==================================================
 
