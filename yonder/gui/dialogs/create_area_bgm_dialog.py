@@ -359,7 +359,7 @@ Area tree:
     ) -> None:
         _, name = value
         self.area_args[idx] = name
-        self._area_states_table.items[idx] = name
+        self._area_states_table.set_item(idx, name)
 
         for entry in self._bgm_tracks:
             entry.state_path.setdefault(name, _WILDCARD)

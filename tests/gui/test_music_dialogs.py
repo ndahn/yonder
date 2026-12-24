@@ -353,10 +353,6 @@ def test_area_bgm_remove_branch(area_dialog, file_dialogs):
     check_track_rules(dlg.local_transitions)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: renamed local states are not stored in the states table",
-)
 def test_area_bgm_local_states(area_dialog):
     from dpg_helpers import click_remove
 

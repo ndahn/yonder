@@ -333,6 +333,12 @@ class add_widget_table(DpgItem):
         self._selected_idx = index
         self.refresh()
 
+    def set_item(self, idx: int, item: _T, *, refresh: bool = False) -> None:
+        """Replace the item at ``idx``, e.g. after it was edited within its row."""
+        self._values[idx] = item
+        if refresh:
+            self.refresh()
+
     def append(self, item: _T, *, fire_callbacks: bool = False) -> None:
         """Append an item and refresh the table."""
         pos = len(self._values)
