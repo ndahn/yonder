@@ -808,3 +808,76 @@ def test_states_override(demo: Soundbank, stateful, dpg_ctx):
     (value,) = find_items(table, type="mvInputFloat")
     trigger(value, -12.0)
     assert state.get_param(PropID.Volume) == -12.0
+
+
+def test_rsc_settings(demo: Soundbank, dpg_ctx):
+    from yonder.enums import PlaybackMode, RandomMode
+    from yonder.types.serialization import verify_values
+
+    rsc = demo[1001]
+    panel = NodePanel(demo, rsc)
+    base = f"{panel.tag}/randomsequencecontainer"
+
+    trigger(f"{base}/playback_mode", PlaybackMode.Sequence.name)
+    assert rsc.mode == PlaybackMode.Sequence
+    trigger(f"{base}/random_mode", RandomMode.Shuffle.name)
+    assert rsc.random_mode == RandomMode.Shuffle
+    trigger(f"{base}/loop_count", 3)
+    assert rsc.loop_count == 3
+    trigger(f"{base}/avoid_repeat_count", 1)
+    assert rsc.avoid_repeat_count == 1
+
+    weights = find_items(f"{base}/playlist/table", type="mvInputInt")
+    trigger(weights[1], 25000)
+    assert rsc.playlist.items[1].weight == 25000
+    verify_values(rsc, True)
+
+
+# === Music tracks ===
+
+
+def preview_of(panel: NodePanel):
+    from yonder.gui.widgets import DpgItem
+    from yonder.gui.widgets.signal_preview import add_signal_preview
+
+    for item in find_items(panel.tag):
+        inst = DpgItem.get_instance(item)
+        if isinstance(inst, add_signal_preview):
+            return inst
+
+    raise AssertionError("No signal preview")
+
+
+def test_music_track_loop_and_trims(demo: Soundbank, dpg_ctx, gui_config):
+    from yonder.enums import MarkerId
+
+    track = demo[2013]
+    seg = demo[2012]
+    panel = NodePanel(demo, track)
+    preview = preview_of(panel)
+
+    preview._on_loop_input(None, 1500.0, "end")
+    assert seg.get_marker_pos(MarkerId.LoopEnd) == 1500.0
+    assert seg.get_marker_pos(MarkerId.LoopStart) == 0.0
+
+    preview._on_trim_input(None, 200.0, "begin")
+    assert track.get_trims(0)[0] == 200.0
+    # Balanced so the track still starts with the segment
+    assert track.playlist[0].play_at == -200.0
+    assert panel.changed
+
+
+def test_music_track_user_markers(demo: Soundbank, dpg_ctx, gui_config):
+    from yonder.enums import MarkerId
+
+    track = demo[2013]
+    seg = demo[2012]
+    seg.set_marker("yonder_marker", 500.0)
+    panel = NodePanel(demo, track)
+    preview = preview_of(panel)
+
+    mid = calc_hash("yonder_marker")
+    preview._on_user_marker_input(None, 700.0, mid)
+    assert seg.get_marker_pos(mid) == 700.0
+    # The loop is kept
+    assert seg.get_marker_pos(MarkerId.LoopEnd) == 1000.0

@@ -66,7 +66,7 @@ def build_demo_bank(bnk: Soundbank) -> dict[str, HIRCNode]:
 
     Returns the new nodes by a short name.
     """
-    from yonder.enums import GroupType, PropID, SourceType
+    from yonder.enums import GroupType, MarkerId, PropID, SourceType
     from yonder.hash import calc_hash
     from yonder.types import (
         Action,
@@ -130,7 +130,9 @@ def build_demo_bank(bnk: Soundbank) -> dict[str, HIRCNode]:
     n["msc"] = MusicSwitchContainer.new(2010, [("yonder_music_state", GroupType.State)])
     n["mrsc"] = MusicRandomSequenceContainer.new(2011, parent=n["msc"])
     n["seg"] = MusicSegment.new(
-        2012, markers={"LoopStart": 0.0, "LoopEnd": 1000.0}, parent=n["mrsc"]
+        2012,
+        markers={MarkerId.LoopStart: 0.0, MarkerId.LoopEnd: 1000.0},
+        parent=n["mrsc"],
     )
     n["seg"].duration = 2000.0
     n["track"] = MusicTrack.new(2013)
