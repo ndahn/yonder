@@ -120,6 +120,40 @@ def text_input_of(anchor: str) -> int | str:
     return inp
 
 
+def test_change_actor_mixer(demo: Soundbank, dpg_ctx):
+    from yonder.gui.widgets import DpgItem
+    from yonder.types import ActorMixer
+    from dpg_helpers import new_windows
+
+    old_amx, new_amx = demo.query(node_type=ActorMixer)
+    snd = demo[1002]
+    root = demo[1001]
+    assert root.parent == old_amx.id
+
+    panel = NodePanel(demo, snd)
+    (button,) = [
+        b
+        for b in row_widgets(f"{panel.tag}/amx_is", "mvImageButton")
+        if str(dpg.get_item_alias(b)).endswith("/select_button")
+    ]
+    before = set(dpg.get_windows())
+    trigger(button, set_value=False)
+    (dialog,) = [
+        w for w in new_windows(before) if dpg.get_item_label(w) == "Select ActorMixer"
+    ]
+    dlg = DpgItem.get_instance(dialog)
+    trigger(dlg._row_tags[new_amx.id].selectable, True)
+    click(dialog, "Okay")
+
+    # The branch root is what hangs below the actor mixer
+    assert root.parent == new_amx.id
+    assert root.id in new_amx.children
+    assert root.id not in old_amx.children
+    assert panel.structure_changed
+    demo.solve()
+    assert demo.verify() <= 1
+
+
 def test_change_parent(demo: Soundbank, dpg_ctx):
     snd = demo[1002]
     old_parent = demo[1001]

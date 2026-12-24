@@ -146,11 +146,17 @@ def create_node_widgets(
                         def on_amx_changed(
                             sender: str, amx: AmxData, cb_user_data: Any
                         ) -> None:
-                            prev_amx = bnk.get(root.parent)
-                            if prev_amx:
-                                prev_amx.children.remove(node.id, missing_ok=True)
+                            # The branch root is what hangs below the actor mixer
+                            new_amx = bnk.get(amx.nid)
+                            if new_amx:
+                                bnk.move_node(root, new_amx)
+                            else:
+                                # Actor mixers from other soundbanks
+                                prev_amx = bnk.get(root.parent)
+                                if prev_amx:
+                                    prev_amx.detach(root.id)
+                                root.parent = amx.nid
 
-                            root.parent = amx.nid
                             on_structure_changed()
 
                         amx = root.parent
