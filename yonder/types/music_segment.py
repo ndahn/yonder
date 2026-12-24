@@ -189,9 +189,7 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
         # New segments have no duration yet, use their tracks instead
         tracks = [ctx.bank.get(cid) for cid in self.children.items]
-        return max(
-            (t.duration for t in tracks if hasattr(t, "duration")), default=0.0
-        )
+        return max((t.duration for t in tracks if hasattr(t, "duration")), default=0.0)
 
     def _get_clock_freq(self, ctx: PlayContext) -> float:
         # The clock runs once per segment. Without a duration it never completes,
@@ -228,11 +226,18 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
         # segments have a fixed duration independent from their tracks' duration
         clock: pyo.Phasor = my_pyo.cache["clock"]
-        offset = my_pyo.cache.get("pause_time", 0.0)
         clock.freq = self._get_clock_freq(ctx)
-        clock.phase = offset
+        # Without a reset the clock would continue from where it stopped, the
+        # phase is only an offset
+        clock.reset()
+        clock.phase = my_pyo.cache.get("pause_time", 0.0)
 
-        self.register_end_trigger(ctx, self._on_segment_end, fire_on_loop=True)
+        # Registered once and kept. A trigger created from within the end
+        # callback would see the clock's last buffer and fire right away
+        if not my_pyo.cache.get("end_trigger"):
+            my_pyo.cache["end_trigger"] = self.register_end_trigger(
+                ctx, self._on_segment_end, max_triggers=0, fire_on_loop=True
+            )
 
         clock.play()
         my_pyo.play()
@@ -240,17 +245,25 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
     def _on_segment_end(self, ctx: PlayContext) -> None:
         # TODO this will probably cause a gap, but we'll have to change the
         # source/control design to fix this
-        self.stop(ctx)
-        self.pyo(ctx).cache["pause_time"] = 0.0
-        loop = ctx.properties.get(PropID.Loop)
+        my_pyo = self.pyo_state()
+        if not my_pyo.playing:
+            return
 
+        loop = ctx.properties.get(PropID.Loop) is not None
+        if not loop:
+            # Our own stop would also stop the clock, hiding the end from any
+            # other trigger in this buffer. It keeps running until the next play
+            super().stop(ctx)
+            my_pyo.cache["pause_time"] = 0.0
+
+        # A looping segment's clock wraps around by itself, only the tracks
+        # have to start over
         for child_id in self.children.items:
             child = ctx.bank.get(child_id)
             if child and hasattr(child, "seek"):
                 child.seek(ctx, 0)
-
-        if loop is not None:
-            self.play(ctx)
+                if loop:
+                    child.play(ctx)
 
     def stop(self, ctx: PlayContext) -> None:
         if not self.is_pyo_initialized():
@@ -261,6 +274,7 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         my_pyo = self.pyo(ctx)
         clock: pyo.Phasor = my_pyo.cache["clock"]
         my_pyo.cache["pause_time"] = clock.get()
+        clock.stop()
 
     def register_end_trigger(
         self,
@@ -281,7 +295,7 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         def on_trigger(ctx: PlayContext) -> None:
             nonlocal num_trig
 
-            # A looping segment restarts instead of ending, only our loop 
+            # A looping segment restarts instead of ending, only our loop
             # handler still needs the trigger
             if not fire_on_loop and ctx.properties.get(PropID.Loop) is not None:
                 return
@@ -299,9 +313,17 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
                 retire(storage.pop(storage_key, []))
 
         # Trigger when this segment is only x seconds away from its end
-        duration = self._get_play_duration(ctx)
-        th = (duration - abs(before)) / duration if duration > 0 else 1.0
         clock: pyo.Phasor = my_pyo.cache["clock"]
+        duration = self._get_play_duration(ctx) / 1000
+        if duration > 0:
+            # The clock wraps around before reaching 1, and thresholds right at
+            # the end may never be crossed. Callbacks only run at the end of a
+            # buffer anyway, so the last buffer is the end
+            last_buffer = clock.getBufferSize() / clock.getSamplingRate()
+            th = min(duration - abs(before), duration - last_buffer) / duration
+        else:
+            th = 1.0
+
         trigger_signal = pyo.Thresh(clock, threshold=th)
         cb_objects.append(trigger_signal)
         cb_objects.append(pyo.TrigFunc(trigger_signal, on_trigger, ctx))
