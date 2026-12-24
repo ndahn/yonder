@@ -110,12 +110,34 @@ def select_buttons(root: int | str) -> list[str]:
     ]
 
 
+def node_selector(root: int | str, index: int = -1) -> str:
+    return select_buttons(root)[index].removesuffix("/select_button")
+
+
 def pick_node(root: int | str, node_id: int, index: int = -1) -> None:
     """Pick a node with one of the node selectors below root."""
     from dpg_helpers import select_in_node_dialog
 
-    selector = select_buttons(root)[index].removesuffix("/select_button")
-    select_in_node_dialog(selector, "Select Node", node_id)
+    select_in_node_dialog(node_selector(root, index), "Select Node", node_id)
+
+
+def enter_node(root: int | str, node_id: int, index: int = -1) -> None:
+    """Type a node id into one of the node selectors below root."""
+    trigger(f"{node_selector(root, index)}/text_input", str(node_id))
+
+
+def offered_nodes(root: int | str, index: int = -1) -> set[int]:
+    """The nodes the selection dialog of a node selector below root lists."""
+    from dpg_helpers import new_windows
+
+    before = set(dpg.get_windows())
+    trigger(f"{node_selector(root, index)}/select_button", set_value=False)
+    (dialog,) = new_windows(before)
+    # Rows are labelled "#<id>" or "[<type>] #<id>"
+    rows = find_items(dialog, type="mvSelectable")
+    offered = {int(dpg.get_item_label(r).split("#")[-1]) for r in rows}
+    dpg.delete_item(dialog)
+    return offered
 
 
 def test_change_actor_mixer(demo: Soundbank, dpg_ctx):
@@ -175,13 +197,22 @@ def test_change_parent_invalid(demo: Soundbank, dpg_ctx, logged_errors):
     evt = next(n for n in demo if n.type_name == "Event")
 
     panel = NodePanel(demo, snd)
-    pick_node(dpg.get_item_parent(f"{panel.tag}/parent_is"), evt.id)
+    enter_node(dpg.get_item_parent(f"{panel.tag}/parent_is"), evt.id)
 
     # Nothing changed
     assert snd.parent == old_parent.id
     assert snd.id in old_parent.children
     assert logged_errors
     logged_errors.clear()
+
+
+def test_parent_candidates(demo: Soundbank, dpg_ctx):
+    panel = NodePanel(demo, demo[1002])
+    offered = offered_nodes(dpg.get_item_parent(f"{panel.tag}/parent_is"))
+
+    # Containers of the actor-mixer hierarchy only
+    assert {1001, 1010, 1020} <= offered
+    assert not offered & {1002, 1030, 2000, 2010, 2012}
 
 
 # === Actions ===
@@ -213,10 +244,33 @@ def test_action_change_target_invalid(demo: Soundbank, dpg_ctx, logged_errors):
         if dpg.get_value(t) == "Target: "
     ]
     # Actions can't target other actions
-    pick_node(dpg.get_item_parent(target_text), demo[1031].id)
+    enter_node(dpg.get_item_parent(target_text), demo[1031].id)
     assert play.external_id == target
     assert logged_errors
     logged_errors.clear()
+
+
+@pytest.mark.parametrize("action_type", ["Play", "PlayEvent"])
+def test_action_target_candidates(demo: Soundbank, dpg_ctx, action_type):
+    from yonder.enums import ActionType
+    from yonder.types import Event
+
+    play = demo[1030]
+    play.change_type(ActionType[action_type])
+    panel = NodePanel(demo, play)
+    (target_text,) = [
+        t
+        for t in find_items(panel.tag, type="mvText")
+        if dpg.get_value(t) == "Target: "
+    ]
+    offered = offered_nodes(dpg.get_item_parent(target_text))
+
+    events = {e.id for e in demo.query(node_type=Event)}
+    if action_type == "PlayEvent":
+        assert offered == events
+    else:
+        assert {1001, 1002, 2000, 2010} <= offered
+        assert not offered & (events | {1030, 1031})
 
 
 # === Random sequence container ===
@@ -538,6 +592,24 @@ def test_msc_change_leaf(demo: Soundbank, dpg_ctx):
     assert old_leaf.id in panel.pinned[-1]
     demo.solve()
     assert demo.verify() <= 1
+
+
+def test_msc_leaf_candidates(demo: Soundbank, dpg_ctx):
+    panel = NodePanel(demo, demo[2010])
+    offered = offered_nodes(f"{panel.tag}/musicswitchcontainer/decision_tree")
+    assert offered == {2010, 2011, 2012}
+
+
+def test_msc_add_branch_candidates(demo: Soundbank, dpg_ctx):
+    from yonder.gui.widgets import DpgItem
+    from dpg_helpers import new_windows
+
+    panel = NodePanel(demo, demo[2010])
+    editor = DpgItem.get_instance(f"{panel.tag}/musicswitchcontainer/decision_tree")
+    before = set(dpg.get_windows())
+    editor._on_add_branch_dialog()
+    (dialog,) = new_windows(before)
+    assert offered_nodes(dialog) == {2010, 2011, 2012}
 
 
 def test_msc_remove_branch_releases_leaf(demo: Soundbank, dpg_ctx):

@@ -33,6 +33,8 @@ class edit_state_path_dialog(DpgItem):
         Omit the leaf node reference picker when True.
     node_id : int, optional
         Pre-selected leaf node ID.
+    node_filter : callable, optional
+        Limits the nodes the leaf node picker offers.
     raw : bool
         Pass the keys as integer hashes to ``callback`` instead of names.
     modal : bool
@@ -52,6 +54,7 @@ class edit_state_path_dialog(DpgItem):
         state_path: list[str] = None,
         hide_node_id: bool = False,
         node_id: int = None,
+        node_filter: Callable[[HIRCNode], bool] = None,
         raw: bool = False,
         modal: bool = True,
         title: str = "Edit State Path",
@@ -77,6 +80,7 @@ class edit_state_path_dialog(DpgItem):
         self._callback = callback
         self._state_path = state_path
         self._hide_node_id = hide_node_id
+        self._node_filter = node_filter
         self._raw = raw
         self._leaf_node_id: int = node_id or 0
         self._window: str = None
@@ -141,6 +145,7 @@ class edit_state_path_dialog(DpgItem):
                         "Node",
                         self._on_node_selected,
                         get_node_details=get_details_generic,
+                        node_filter=self._node_filter,
                         default=node_id or 0,
                         textbox_width=255,
                         tag=self._t("node"),

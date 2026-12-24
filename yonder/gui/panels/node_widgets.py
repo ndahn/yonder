@@ -54,6 +54,7 @@ from yonder.wem import wav2wem, create_prefetch_wem
 from yonder.gui import style
 from yonder.gui.config import get_config
 from yonder.gui.helpers import GraphCurve, get_sound_path
+from yonder.gui.designer.graph_designer_node import can_reference
 from yonder.gui.localization import µ
 from yonder.game.data import AmxData
 from ..widgets.decision_tree_editor import add_decision_tree_editor
@@ -193,6 +194,8 @@ def create_node_widgets(
                             bnk,
                             None,
                             on_parent_changed,
+                            node_filter=lambda n: hasattr(n, "children")
+                            and can_reference(type(n), type(node)),
                             default=parent_node,
                             jump_to=on_node_selected,
                             textbox_width=240,
@@ -467,10 +470,16 @@ def add_action_target(
         # Also shows the previous target again if this failed
         on_structure_changed()
 
+    def is_valid_target(node: HIRCNode) -> bool:
+        if action.action_type_enum == ActionType.PlayEvent:
+            return isinstance(node, Event)
+        return can_reference(Action, type(node))
+
     add_select_node(
         bnk,
         None,
         on_target_changed,
+        node_filter=is_valid_target,
         default=bnk.get(action.external_id, action.external_id),
         jump_to=on_node_selected,
         textbox_width=width,
@@ -1389,12 +1398,18 @@ def _create_attributes_musicswitchcontainer(
         on_node_changed(base_tag, node, user_data)
         on_structure_changed()
 
+    def is_leaf(node: HIRCNode) -> bool:
+        return isinstance(
+            node, (MusicSegment, MusicRandomSequenceContainer, MusicSwitchContainer)
+        )
+
     def make_leaf(branch: DecisionTreeNode, label: str) -> None:
         nid = branch.node_id
         add_select_node(
             bnk,
             None,
             on_leaf_changed,
+            node_filter=is_leaf,
             default=bnk.get(nid, nid),
             jump_to=on_node_selected,
             textbox_width=240,
@@ -1411,6 +1426,7 @@ def _create_attributes_musicswitchcontainer(
             on_tree_changed,
             bnk=bnk,
             leaf_widget=make_leaf,
+            node_filter=is_leaf,
             on_branch_removed=on_branch_removed,
             tag=f"{base_tag}/musicswitchcontainer/decision_tree",
             user_data=user_data,

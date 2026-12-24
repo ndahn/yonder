@@ -14,7 +14,7 @@ from .hash_widget import add_hash_widget
 from .state_value_input import add_state_value_input
 
 if TYPE_CHECKING:
-    from yonder import Soundbank
+    from yonder import Soundbank, HIRCNode
     from yonder.types.mixins import DecisionTreeMixin
 
 
@@ -46,6 +46,8 @@ class add_decision_tree_editor(DpgItem):
         Label of the tree section, defaults to "Decision Tree".
     leaf_widget : callable, optional
         Called as ``leaf_widget(branch, label)`` to fill a leaf row.
+    node_filter : callable, optional
+        Limits the nodes that can be picked when adding a branch.
     on_branch_removed : callable, optional
         Called as ``on_branch_removed(tag, branch, user_data)`` with the subtree
         that was just removed, e.g. to collect the nodes it orphaned.
@@ -67,6 +69,7 @@ class add_decision_tree_editor(DpgItem):
         *,
         bnk: Soundbank = None,
         leaf_widget: Callable[[DecisionTreeNode, str], None] = None,
+        node_filter: Callable[[HIRCNode], bool] = None,
         on_branch_removed: Callable[[str, DecisionTreeNode, Any], None] = None,
         show_tree_mode: bool = False,
         compact: bool = False,
@@ -79,6 +82,7 @@ class add_decision_tree_editor(DpgItem):
         self._bnk = bnk
         self._on_value_changed = on_value_changed
         self._leaf_widget = leaf_widget
+        self._node_filter = node_filter
         self._on_branch_removed = on_branch_removed
         self._compact = compact
         self._user_data = user_data
@@ -394,6 +398,7 @@ class add_decision_tree_editor(DpgItem):
             self.owner.arguments,
             self._on_state_path_created,
             hide_node_id=self._bnk is None,
+            node_filter=self._node_filter,
             raw=True,
         )
         center_window(dlg.tag, 0.2, 0.2)
