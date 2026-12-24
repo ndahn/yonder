@@ -296,15 +296,17 @@ class edit_transition_dialog(DpgItem):
         self._refresh(rule_key)
 
     def _on_add_clicked(self, sender: str, app_data: Any, rule_key: str) -> None:
-        new_ref = dpg.get_value(self._add_item_tag(rule_key))
-        if not new_ref:
+        selected = dpg.get_value(self._add_item_tag(rule_key))
+        if not selected:
             return
 
-        ref_nodes: list[int] = getattr(self._rule, rule_key)
+        # The combo only returns strings, targets may be ids or labels like "Track #0"
+        new_ref = next(t for t in self._targets if str(t) == selected)
+        ref_nodes: list[int | str] = getattr(self._rule, rule_key)
         if -1 in ref_nodes:
             ref_nodes.remove(-1)
 
-        ref_nodes.append(int(new_ref))
+        ref_nodes.append(new_ref)
         ref_nodes.sort()
         self._refresh(rule_key)
 
