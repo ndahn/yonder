@@ -229,9 +229,11 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             mixer = pyo.Mixer(outs=1, chnls=2)
             for n in nodes:
                 mixer.addInput(n.id, n.pyo(ctx).output)
-                mixer.setAmp(n.id, 1)
+                mixer.setAmp(n.id, 0, 1)
 
-            input_sig = mixer.mix()
+            # Its outputs are plain streams, mix() would sum up the channels
+            input_sig = pyo.Sig(mixer[0])
+            my_pyo.cache["mixer"] = mixer
 
         # Per-node fading seems excessive for yonder, and fromsoft rarely uses it anyways
         xfade = 50

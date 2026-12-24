@@ -238,8 +238,10 @@ class LayerContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
                 mixer.setAmp(child_id, 0, 1)
 
         my_pyo.cache["controls"] = controls
-        # NOTE a mixer by itself is not an output object
-        return mixer.mix()
+        my_pyo.cache["mixer"] = mixer
+        # NOTE a mixer by itself is not an output object, and its outputs are
+        # plain streams. mix() would sum up the channels
+        return pyo.Sig(mixer[0])
 
     def play(self, ctx: PlayContext) -> None:
         my_pyo = self.pyo(ctx)
