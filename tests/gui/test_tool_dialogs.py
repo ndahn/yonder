@@ -191,19 +191,37 @@ def test_convert_wavs_trim_silence(convert_dialog, file_dialogs, wavs, tmp_path:
 def test_convert_wavs_prefetch_snippet(
     convert_dialog, file_dialogs, wavs, tmp_path: Path
 ):
+    from yonder.wem import get_wem_metadata
+
     dlg = convert_dialog
     add_wavs(dlg, file_dialogs, wavs[:1])
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     pick_path(dlg.tag, "Output dir", file_dialogs, out_dir)
-    dpg.set_value(dlg._t("convert_to_wem"), False)
     dpg.set_value(dlg._t("create_prefetch_snippet"), True)
     # In seconds
-    dpg.set_value(dlg._t("snippet_length"), 0.5)
+    dpg.set_value(dlg._t("snippet_length"), 0.1)
     click(dlg.tag, "Beat it!")
 
-    (out,) = dlg.converted[0]
-    assert abs(wav_duration(out) - 0.5) < 0.01
+    wem, snippet = dlg.converted[0]
+    assert wem == out_dir / "555000.wem"
+    assert snippet == out_dir / "prefetch" / "555000.wem"
+    # The beginning of the converted wem, not a separately converted clip
+    full = wem.read_bytes()
+    assert full.startswith(snippet.read_bytes())
+    meta = get_wem_metadata(wem)
+    assert len(snippet.read_bytes()) == meta["data_offset"] + int(meta["avg_bps"] / 10)
+
+
+def test_convert_wavs_prefetch_needs_wems(convert_dialog, file_dialogs, wavs):
+    dlg = convert_dialog
+    add_wavs(dlg, file_dialogs, wavs[:1])
+    dpg.set_value(dlg._t("convert_to_wem"), False)
+    dpg.set_value(dlg._t("create_prefetch_snippet"), True)
+    click(dlg.tag, "Beat it!")
+
+    assert "cut from the converted wems" in dpg.get_value(dlg._t("notification"))
+    assert not dlg.converted
 
 
 def test_convert_wavs_default_dir(convert_dialog, file_dialogs, wavs):

@@ -179,7 +179,7 @@ class Soundbank:
 
         This function will only add sounds, never remove them.
 
-        Note that for PrefetchStreaming the passed in wem should be the *full* sound and that the prefetch snippet will not be created automatically. To add a prefetch snippet, use [[yonder.wem.create_prefetch_snippet]] and add it with source type Embedded.
+        Note that for PrefetchStreaming the passed in wem should be the *full* sound and that the prefetch snippet will not be created automatically. To add a prefetch snippet, use [[yonder.wem.create_prefetch_wem]] and add it with source type Embedded.
 
         Parameters
         ----------

@@ -2,7 +2,7 @@ from typing import Any, Callable
 from pathlib import Path
 from dearpygui import dearpygui as dpg
 
-from yonder.wem import wav2wem, trim_silence, set_volume, create_prefetch_snippet
+from yonder.wem import wav2wem, trim_silence, set_volume, create_prefetch_wem
 from yonder.util import logger
 from yonder.gui import style
 from yonder.gui.config import get_config
@@ -58,7 +58,7 @@ class convert_wavs_dialog(DpgItem):
 
         processing = any(
             dpg.get_value(self._t(option))
-            for option in ("trim_silence", "create_prefetch_snippet", "adjust_volume")
+            for option in ("trim_silence", "adjust_volume")
         )
         if processing and any(
             (self.output_dir / wav.name).resolve() == wav.resolve()
@@ -78,7 +78,15 @@ class convert_wavs_dialog(DpgItem):
             self.show_message(µ("Invalid output directory", "msg"))
             return
 
-        if dpg.get_value(self._t("convert_to_wem")):
+        convert = dpg.get_value(self._t("convert_to_wem"))
+        prefetch = dpg.get_value(self._t("create_prefetch_snippet"))
+        if prefetch and not convert:
+            self.show_message(
+                µ("Prefetch snippets are cut from the converted wems", "msg")
+            )
+            return
+
+        if convert:
             try:
                 wwise_exe = get_config().locate_wwise()
             except Exception:
@@ -104,21 +112,6 @@ class convert_wavs_dialog(DpgItem):
                     )
                     out_files[i] = self.output_dir / wav.name
 
-            if dpg.get_value(self._t("create_prefetch_snippet")):
-                dpg.set_value(
-                    f"{loading}_label",
-                    µ("Creating prefetch snippets..."),
-                )
-                # Entered in seconds, but snippets are cut in milliseconds
-                snippet_length = dpg.get_value(self._t("snippet_length")) * 1000
-
-                # TODO batch processing
-                for i, wav in enumerate(out_files):
-                    create_prefetch_snippet(
-                        wav, snippet_length, out_file=self.output_dir / wav.name
-                    )
-                    out_files[i] = self.output_dir / wav.name
-
             if dpg.get_value(self._t("adjust_volume")):
                 dpg.set_value(
                     f"{loading}_label",
@@ -131,12 +124,28 @@ class convert_wavs_dialog(DpgItem):
                     set_volume(wav, target_volume, out_file=self.output_dir / wav.name)
                     out_files[i] = self.output_dir / wav.name
 
-            if dpg.get_value(self._t("convert_to_wem")):
+            if convert:
                 dpg.set_value(
                     f"{loading}_label",
                     µ("Converting {num} files...").format(num=len(out_files)),
                 )
                 out_files = wav2wem(wwise_exe, out_files, out_dir=self.output_dir)
+
+            if prefetch:
+                # The bank's copy must be the beginning of the very same wem, since
+                # the game continues reading the streamed file where it ends. Same
+                # name, but a separate folder.
+                snippet_dir = self.output_dir / "prefetch"
+                snippet_dir.mkdir(exist_ok=True)
+                # Entered in seconds, but snippets are cut in milliseconds
+                snippet_length = dpg.get_value(self._t("snippet_length")) * 1000
+
+                out_files += [
+                    create_prefetch_wem(
+                        wem, snippet_length, out_file=snippet_dir / wem.name
+                    )
+                    for wem in out_files
+                ]
 
         if self.callback:
             self.callback(out_files)
@@ -215,9 +224,11 @@ class convert_wavs_dialog(DpgItem):
                 )
                 dpg.add_drag_float(
                     label=µ("Snippet length"),
-                    default_value=1.0,
-                    min_value=-0.5,
+                    default_value=0.2,
+                    min_value=0.05,
                     max_value=10.0,
+                    speed=0.01,
+                    format="%.2f s",
                     tag=self._t("snippet_length"),
                 )
 

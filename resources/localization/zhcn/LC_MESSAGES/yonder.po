@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 11:48+0100\n"
+"POT-Creation-Date: 2026-12-24 15:06+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: zh_CN\n"
@@ -539,6 +539,11 @@ msgstr "未选择任何 Wave 文件"
 
 #: ../../yonder/gui/dialogs/convert_wav_dialog.py
 msgctxt "msg"
+msgid "Prefetch snippets are cut from the converted wems"
+msgstr "预取片段需从转换后的 wem 中截取"
+
+#: ../../yonder/gui/dialogs/convert_wav_dialog.py
+msgctxt "msg"
 msgid "Wwise exe not found"
 msgstr "未找到 Wwise 可执行文件"
 
@@ -549,10 +554,6 @@ msgstr "正在转换…"
 #: ../../yonder/gui/dialogs/convert_wav_dialog.py
 msgid "Trimming silence..."
 msgstr "正在修剪静音…"
-
-#: ../../yonder/gui/dialogs/convert_wav_dialog.py
-msgid "Creating prefetch snippets..."
-msgstr "正在创建预取片段…"
 
 #: ../../yonder/gui/dialogs/convert_wav_dialog.py
 msgid "Adjusting volume..."
@@ -2990,4 +2991,7 @@ msgstr "已添加区域音轨 {name}"
 #~ msgctxt "track"
 #~ msgid "Offset (ms)Offset (s)"
 #~ msgstr ""
+
+#~ msgid "Creating prefetch snippets..."
+#~ msgstr "正在创建预取片段…"
 

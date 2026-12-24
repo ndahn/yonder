@@ -179,18 +179,6 @@ def set_volume(wav: Path, volume: float, *, out_file: Path = None) -> Path:
     return out_file
 
 
-def create_prefetch_snippet(
-    wav: Path, length: float = 200, *, out_file: Path = None
-) -> Path:
-    if not out_file:
-        out_file = wav.parent / f"{wav.stem}_snippet.wav"
-
-    audio: AudioSegment = AudioSegment.from_file(str(wav))
-    audio = audio[: int(length)]
-    audio.export(str(out_file), format="wav")
-    return Path(out_file)
-
-
 def create_prefetch_wem(wem: Path, length: float = 200, *, out_file: Path) -> Path:
     """Copy the beginning of a streamed wem for its bank to prefetch.
 
