@@ -198,11 +198,12 @@ class convert_wavs_dialog(DpgItem):
                     default_value=False,
                     tag=self._t("trim_silence"),
                 )
-                dpg.add_drag_float(
+                dpg.add_slider_float(
                     label=µ("Silence threshold"),
-                    default_value=0.0,
-                    min_value=-10.0,
-                    max_value=10.0,
+                    default_value=-50.0,
+                    min_value=-96.0,
+                    max_value=0.0,
+                    format="%.0f dBFS",
                     tag=self._t("silence_threshold"),
                 )
 

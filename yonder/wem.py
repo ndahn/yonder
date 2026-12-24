@@ -210,7 +210,7 @@ def create_prefetch_wem(wem: Path, length: float = 200, *, out_file: Path) -> Pa
 
 def find_silence(
     audio: AudioSegment | Path,
-    threshold: float = None,
+    threshold: float = -50.0,
     *,
     min_silence_length: float = 500,
     start_end_tolerance: float = 500,
@@ -221,9 +221,9 @@ def find_silence(
     ----------
     audio : AudioSegment or Path
         The sound or an audio file.
-    threshold : float, optional
-        Everything quieter than this (in dBFS) counts as silence. Defaults to
-        16 dB below the sound's average loudness.
+    threshold : float
+        Everything quieter than this counts as silence, in dBFS (0 is the loudest
+        possible level).
     min_silence_length : float
         Shorter quiet sections in ms are ignored.
     start_end_tolerance : float
@@ -236,9 +236,6 @@ def find_silence(
     """
     if not isinstance(audio, AudioSegment):
         audio = AudioSegment.from_file(str(audio))
-
-    if threshold is None:
-        threshold = audio.dBFS - 16
 
     quiets = silence.detect_silence(
         audio,
@@ -260,7 +257,7 @@ def find_silence(
 
 def trim_silence(
     wav: Path,
-    threshold: float = None,
+    threshold: float = -50.0,
     *,
     min_silence_length: float = 500,
     start_end_tolerance: float = 500,
@@ -269,7 +266,7 @@ def trim_silence(
     audio: AudioSegment = AudioSegment.from_file(str(wav))
     head, tail = find_silence(
         audio,
-        threshold or audio.dBFS,
+        threshold,
         min_silence_length=min_silence_length,
         start_end_tolerance=start_end_tolerance,
     )

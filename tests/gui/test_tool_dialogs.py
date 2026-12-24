@@ -166,6 +166,28 @@ def test_convert_wavs_volume(convert_dialog, file_dialogs, wavs, tmp_path: Path)
     assert abs(wav_duration(out) - 2.0) < 0.01
 
 
+def test_convert_wavs_trim_silence(convert_dialog, file_dialogs, wavs, tmp_path: Path):
+    from pydub import AudioSegment
+
+    # 1s of silence on both sides of the 2s tone
+    tone = AudioSegment.from_file(str(wavs[0]))
+    silent = AudioSegment.silent(1000, tone.frame_rate)
+    (silent + tone + silent).export(str(wavs[0]), format="wav")
+
+    dlg = convert_dialog
+    add_wavs(dlg, file_dialogs, wavs[:1])
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    pick_path(dlg.tag, "Output dir", file_dialogs, out_dir)
+    dpg.set_value(dlg._t("convert_to_wem"), False)
+    dpg.set_value(dlg._t("trim_silence"), True)
+    click(dlg.tag, "Beat it!")
+
+    # The default threshold only removes the silence
+    (out,) = dlg.converted[0]
+    assert wav_duration(out) == pytest.approx(2.0, abs=0.03)
+
+
 def test_convert_wavs_prefetch_snippet(
     convert_dialog, file_dialogs, wavs, tmp_path: Path
 ):

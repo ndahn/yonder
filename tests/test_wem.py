@@ -29,6 +29,6 @@ def test_trim_silence(tone: AudioSegment, tmp_path: Path):
     padded += AudioSegment.silent(1000, tone.frame_rate)
     padded.export(str(wav), format="wav")
 
-    out = trim_silence(wav, -40, out_file=tmp_path / "trimmed.wav")
+    out = trim_silence(wav, out_file=tmp_path / "trimmed.wav")
     trimmed = AudioSegment.from_file(str(out))
     assert len(trimmed) == pytest.approx(len(tone), abs=20)
