@@ -15,7 +15,8 @@ lucene_grammar = r"""
     ?start: or_expr
 
     ?or_expr: and_expr (KW_OR and_expr)*        -> or_
-    ?and_expr: not_expr (KW_AND not_expr)* 
+    ?and_expr: not_expr
+             | not_expr (KW_AND not_expr)+      -> and_
              | not_expr not_expr+               -> and_
     ?not_expr: KW_NOT not_expr                  -> not_
              | atom
@@ -54,7 +55,7 @@ class _Condition(ABC):
 
 class _FieldCondition(_Condition):
     def __init__(self, field_path: str, value: str):
-        if not field_path.startswith("\"'"):
+        if not field_path.startswith(("\"", "'")):
             if field_path in (
                 "id",
                 "type",

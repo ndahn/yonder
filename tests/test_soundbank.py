@@ -291,20 +291,17 @@ def test_query_start_from(small: SmallBank):
     assert result == set(small.sounds)
 
 
-_AND_BUG = pytest.mark.xfail(
-    strict=True,
-    reason="BUG: the and_expr grammar rule has no '-> and_' alias, so explicit AND "
-    "is left untransformed and the query fails",
-)
-
-
 @pytest.mark.parametrize(
     "query, expected",
     [
         ("1001", ["rsc"]),
         ("id=1001", ["rsc"]),
         ("type=Sound", ["s0", "s1"]),
-        pytest.param("type=Sound AND id=1002", ["s1"], marks=_AND_BUG),
+        ("type=Sound AND id=1002", ["s1"]),
+        ("type=Sound and id=1002", ["s1"]),
+        ("type=Sound AND id=1002 AND source_id=11002", ["s1"]),
+        ("type=Sound AND NOT id=1002", ["s0"]),
+        ("id=1001 OR type=Sound AND id=1002", ["rsc", "s1"]),
         ("type=Sound NOT id=1002", ["s0"]),
         ("id=1002 OR id=1003", ["s0", "s1"]),
         ("id=[1001..1002]", ["rsc", "s1"]),
@@ -313,7 +310,7 @@ _AND_BUG = pytest.mark.xfail(
         ("source_id=11002", ["s1"]),
         ("has=children", ["amx", "rsc"]),
         ("type=Sound (id=1002 OR id=1001)", ["s1"]),
-        pytest.param("type=Sound AND (id=1002 OR id=1001)", ["s1"], marks=_AND_BUG),
+        ("type=Sound AND (id=1002 OR id=1001)", ["s1"]),
     ],
 )
 def test_query_syntax(small: SmallBank, query: str, expected: list[str]):
@@ -333,11 +330,6 @@ def test_query_syntax(small: SmallBank, query: str, expected: list[str]):
     assert result == {names[n].id for n in expected}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='BUG: _FieldCondition checks startswith("\\"\'") instead of either quote, '
-    "so quoted field paths are mangled",
-)
 def test_query_quoted_field_path(small: SmallBank):
     result = list(
         small.bnk.query('"bank_source_data/media_information/source_id"=11002')
