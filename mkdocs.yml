@@ -54,6 +54,7 @@ nav:
     - Overview: tools/index.md
     - Simple Sounds: tools/simple_sounds.md
     - Replace Music: tools/replace_music.md
+    - Graph Designer: tools/graph_designer.md
     - Batch Sound Builder: tools/batch_sound_builder.md 
     - Boss BGMs: tools/boss_bgm.md
     - Area BGMs: tools/area_bgm.md
