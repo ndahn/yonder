@@ -869,7 +869,7 @@ def create_area_bgm(
         common_place_type = master_branch
         master_branch: list[str] = []
         for arg in master.arguments:
-            if lookup_name(arg) == "CommonPlaceType":
+            if lookup_name(arg.group_id) == "CommonPlaceType":
                 master_branch.append(common_place_type)
             else:
                 master_branch.append("*")
