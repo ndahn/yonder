@@ -242,3 +242,72 @@ def test_markers_dialog_live(dpg_ctx, wavs: list[Path]):
     # The audible part keeps starting where it did
     flush_frames()
     assert dlg._viz.tracks[0].offset == pytest.approx(600.0)
+
+
+# === From a music segment ===
+
+
+@pytest.fixture
+def segment_arranger(dpg_ctx, demo_bank_path):
+    from yonder.types import Soundbank
+
+    bnk = Soundbank.load(demo_bank_path)
+    segment = bnk[2012]
+    rec = Recorder()
+    with dpg.window():
+        widget = add_track_arranger.from_music_segment(
+            bnk,
+            segment,
+            on_segment_changed=rec("segment"),
+            on_track_changed=rec("track"),
+            on_markers_changed=rec("markers"),
+            enable_track_properties=True,
+        )
+    widget.rec = rec
+    widget.bnk = bnk
+    widget.segment = segment
+    return widget
+
+
+def test_segment_arranger_edits(segment_arranger):
+    from yonder.enums import MarkerId
+
+    arranger = segment_arranger
+    segment = arranger.segment
+    track = arranger.bnk[2013]
+    row = arranger._rows[0]
+    assert len(arranger._rows) == 1
+
+    trigger(row.begin_trim_input, 100.0)
+    trigger(row.offset_input, 250.0)
+    assert track.playlist[0].begin_trim_offset == pytest.approx(100.0)
+    assert track.playlist[0].play_at == pytest.approx(250.0)
+
+    trigger(row.prop_sliders[PropID.Volume], -3.0)
+    assert track.get_property(PropID.Volume) == -3.0
+    trigger(row.prop_sliders[PropID.Volume], 0.0)
+    assert track.get_property(PropID.Volume, None) is None
+
+    loop_start = arranger._marker_table.items[0]
+    trigger(loop_start.pos_input, 500.0)
+    assert segment.get_marker_pos(MarkerId.LoopStart) == pytest.approx(500.0)
+    assert arranger.rec.calls["markers"]
+
+
+def test_segment_arranger_user_markers(segment_arranger):
+    from dpg_helpers import click, click_remove
+
+    arranger = segment_arranger
+    segment = arranger.segment
+    table = arranger._marker_table
+    num_markers = len(segment.markers)
+
+    click(table._t("table"), "+ Add Marker")
+    assert len(segment.markers) == num_markers + 1
+    marker_id = calc_hash("Marker 1")
+    assert segment.get_marker_pos(marker_id, None) is not None
+
+    # Loop start and end come first
+    click_remove(table._t("table"), 2)
+    assert segment.get_marker_pos(marker_id, None) is None
+    assert len(segment.markers) == num_markers

@@ -309,6 +309,11 @@ class add_track_arranger(DpgItem):
         def on_user_marker_changed(
             sender: str, markers: dict[Hash, float], cb_user_data: Any
         ) -> None:
+            # Removed and renamed markers are gone from the dict
+            for marker in list(segment.markers):
+                if marker.id not in markers and marker.id not in MarkerId:
+                    segment.remove_marker(marker.id)
+
             for mid, pos in markers.items():
                 segment.set_marker(mid, pos)
 
