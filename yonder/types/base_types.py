@@ -168,7 +168,7 @@ class MusicTransitionRule:
         src.fade_offet = fade.offset
 
     def apply_dst_fade(self, fade: MusicFade) -> None:
-        dst = self.source_transition_rule
+        dst = self.destination_transition_rule
         dst.fade_curve = fade.curve
         dst.transition_time = fade.transition_time
         dst.fade_offet = fade.offset

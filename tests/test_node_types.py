@@ -481,10 +481,6 @@ def test_apply_src_fade():
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: MusicTransitionRule.apply_dst_fade writes to source_transition_rule",
-)
 def test_apply_dst_fade():
     rule = MusicTransitionRule()
     rule.apply_dst_fade(MusicFade(123, CurveInterpolation.Sine, 45))
