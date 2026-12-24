@@ -22,7 +22,7 @@ class rename_node_dialog(DpgItem):
         super().__init__(tag)
 
         def on_okay() -> None:
-            if hash_widget.hash_value == bnk.bank_id:
+            if hash_widget.hash_value == node.id:
                 dpg.delete_item(window)
                 return
 

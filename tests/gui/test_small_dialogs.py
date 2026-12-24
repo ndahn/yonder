@@ -111,9 +111,6 @@ def test_rename_node(demo: Soundbank, dpg_ctx):
     assert not dpg.does_item_exist(window)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: keeping the name of a node in the rename dialog fails"
-)
 def test_rename_node_unchanged(demo: Soundbank, dpg_ctx):
     from yonder.gui.dialogs.rename_node_dialog import rename_node_dialog
 
