@@ -2080,6 +2080,9 @@ class BanksOfYonder(DpgItem):
             if not node:
                 raise ValueError("Copied node does not exist in soundbank")
 
+            # Attaching changes the parent
+            parent = self.bnk.get_parent(node)
+
             if hasattr(self._selected_node, "attach"):
                 self._selected_node.attach(node)
             elif hasattr(self._selected_node, "children"):
@@ -2087,8 +2090,7 @@ class BanksOfYonder(DpgItem):
             else:
                 raise ValueError(f"{self._selected_node} is not a valid target")
 
-            parent = self.bnk.get_parent(node)
-            if parent:
+            if parent and parent is not self._selected_node:
                 if hasattr(parent, "detach"):
                     parent.detach(node)
                 elif hasattr(parent, "children"):

@@ -169,9 +169,6 @@ def test_copy_paste_hierarchy(loaded, clipboard):
         assert app.bnk[cid].parent == new_rsc.id
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: node_move detaches the node from its new parent"
-)
 def test_move_node(loaded, clipboard):
     app = loaded
     snd = app.bnk[1002]
