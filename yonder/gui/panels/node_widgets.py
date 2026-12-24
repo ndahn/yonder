@@ -475,6 +475,11 @@ def add_change_source_type(
     current_source_type = source.source_type
     current_source_id = source.media_information.source_id
 
+    def is_own_sound(wem: Path) -> bool:
+        # Never delete sounds found elsewhere, e.g. in the game folder
+        own_dirs = (bnk.bnk_dir, bnk.bnk_dir.parent / "wem")
+        return any(wem.is_relative_to(d) for d in own_dirs)
+
     def add_prefetch_snippet(wem: Path) -> None:
         # The snippet is the beginning of the streamed sound, stored in the bank
         wav = wem2wav(get_config().locate_vgmstream(), wem)[0]
@@ -500,11 +505,7 @@ def add_change_source_type(
         ):
             new_wem = bnk.add_wem(wem, new_source_type)
 
-            # Never delete sounds found elsewhere, e.g. in the game folder
-            own_dirs = (bnk.bnk_dir, bnk.bnk_dir.parent / "wem")
-            if not new_wem.samefile(wem) and any(
-                wem.is_relative_to(d) for d in own_dirs
-            ):
+            if not new_wem.samefile(wem) and is_own_sound(wem):
                 wem.unlink()
 
             wem = new_wem
@@ -544,6 +545,8 @@ def add_change_source_type(
         )
 
     def select_source_file():
+        nonlocal current_source_id
+
         current_wem = get_sound_path(bnk, current_source_id, current_source_type)
         ret = open_file_dialog(
             title=µ("Select Audio File"),
@@ -556,16 +559,23 @@ def add_change_source_type(
             if ret.suffix == ".wav":
                 ret = wav2wem(get_config().locate_wwise(), ret)[0]
 
-            if current_wem and current_wem.is_file():
-                if current_wem == ret:
-                    return
-
-                current_wem.unlink()
+            if current_wem and current_wem.is_file() and current_wem.samefile(ret):
+                return
 
             ret = bnk.add_wem(ret, current_source_type)
             source.media_information.source_id = int(ret.stem)
             source.media_information.in_memory_media_size = ret.stat().st_size
             dpg.set_value(f"{tag}_source_id", ret.stem)
+
+            # Only delete the previous sound if nothing else uses it
+            if (
+                current_wem
+                and is_own_sound(current_wem)
+                and not any(sid == current_source_id for sid, _ in bnk.sound_sources())
+            ):
+                current_wem.unlink(missing_ok=True)
+
+            current_source_id = source.media_information.source_id
 
             if on_source_changed:
                 on_source_changed(tag, (current_source_type, ret), user_data)

@@ -328,3 +328,45 @@ def test_sound_source_keeps_external_wems(
     change_source_type(panel, "Embedded")
 
     assert embedded.read_bytes() == game_wem.read_bytes()
+
+
+def browse_source(panel: NodePanel, file_dialogs, wem) -> None:
+    file_dialogs.answer(wem)
+    click(panel.tag, "Browse")
+
+
+def test_sound_browse_source(
+    demo: Soundbank, dpg_ctx, gui_config, file_dialogs, tmp_path
+):
+    from helpers import write_test_wem
+
+    snd = demo[1002]
+    old_sid = snd.bank_source_data.media_information.source_id
+    # Another sound uses the same audio
+    demo[1003].bank_source_data.media_information.source_id = old_sid
+
+    new_wem = write_test_wem(tmp_path / "555.wem", 0.5)
+    panel = NodePanel(demo, snd)
+    browse_source(panel, file_dialogs, new_wem)
+
+    assert snd.bank_source_data.media_information.source_id == 555
+    assert (demo.bnk_dir / "555.wem").is_file()
+    # Still used by the other sound
+    assert (demo.bnk_dir / f"{old_sid}.wem").is_file()
+    assert panel.changed
+
+
+def test_sound_browse_then_change_type(
+    demo: Soundbank, dpg_ctx, gui_config, file_dialogs, tmp_path
+):
+    from helpers import write_test_wem
+
+    snd = demo[1002]
+    new_wem = write_test_wem(tmp_path / "555.wem", 0.5)
+    panel = NodePanel(demo, snd)
+    browse_source(panel, file_dialogs, new_wem)
+    change_source_type(panel, "Streaming")
+
+    # The new sound was moved
+    assert streamed_wem(demo, 555).is_file()
+    assert not (demo.bnk_dir / "555.wem").exists()
