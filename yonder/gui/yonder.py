@@ -1478,10 +1478,9 @@ class BanksOfYonder(DpgItem):
                     events.add(node)
                 else:
                     for pid in nx.ancestors(g, node.id):
-                        parent = self.bnk[pid]
+                        parent = self.bnk.get(pid)
                         if isinstance(parent, Event):
                             events.add(parent)
-                            break
             events = list(events)
         else:
             events = all_events

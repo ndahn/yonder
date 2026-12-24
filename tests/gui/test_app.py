@@ -252,10 +252,6 @@ def test_pin_nodes(loaded):
     assert app.get_pinned_objects() == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: filtering events lists only one of the events using a matching node",
-)
 def test_filter_events(loaded):
     app = loaded
     dpg.set_value(app._t("events_filter"), "type=Sound")
