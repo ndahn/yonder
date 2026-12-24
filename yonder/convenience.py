@@ -190,7 +190,9 @@ def _add_alternatives(
     if len(wems) == 1:
         return [_add_sound(bnk, wems[0], parent)]
 
-    rsc = RandomSequenceContainer.new(bnk.new_id(), avoid_repeat_count=1, parent=parent.id)
+    rsc = RandomSequenceContainer.new(
+        bnk.new_id(), avoid_repeat_count=1, parent=parent.id
+    )
     if isinstance(parent, RandomSequenceContainer):
         parent.add_playlist_item(rsc)
     else:
@@ -749,6 +751,7 @@ def create_boss_bgm(
     master_transition: MusicTransitionRule = None,
     phase_transitions: list[MusicTransitionRule] = None,
     track_transitions: MusicTransitionRule = None,
+    properties: dict[PropID, float] = None,
 ) -> tuple[list[HIRCNode]]:
     # An overview of what's happening:
     # https://docs.google.com/document/d/1Dx8U9q6iEofPtKtZ0JI1kOedJYs9ifhlO7H5Knil5sg/edit?tab=t.0
@@ -781,7 +784,7 @@ def create_boss_bgm(
         [("BossBattleState", GroupType.State)],
         None,
         parent=master.id,
-        props={PropID.Priority: 80.0},
+        props={PropID.Priority: 80.0} | (properties or {}),
     )
     new_nodes.append(boss_msc)
 
@@ -1085,9 +1088,7 @@ def create_custom_music_event(
     enable_evt.actions.append(enable_act)
 
     for key, val in custom_states.items():
-        state_act = Action.new_set_state(
-            bnk.new_id(), calc_hash(key), calc_hash(val)
-        )
+        state_act = Action.new_set_state(bnk.new_id(), calc_hash(key), calc_hash(val))
         enable_evt.actions.append(state_act)
 
     disable_evt = Event.new(f"Stop_{sound_type.value}{event_id}")

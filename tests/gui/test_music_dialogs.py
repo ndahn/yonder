@@ -146,10 +146,6 @@ def test_boss_track_remove_track(bnk: Soundbank, boss_dialog, file_dialogs, wems
     assert not dpg.does_item_exist(dlg._t("play_intro:1"))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: the properties of the boss bgm dialog are ignored",
-)
 def test_boss_track_properties(bnk: Soundbank, boss_dialog, file_dialogs, wems):
     dlg = boss_dialog
     master = select_master(dlg, bnk)

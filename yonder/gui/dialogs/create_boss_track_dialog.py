@@ -145,7 +145,9 @@ class create_boss_track_dialog(DpgItem):
         )
         self.show_message()
 
-    def _on_bgmenemytype_changed(self, sender: str, value: tuple[int, str], user_data: Any) -> None:
+    def _on_bgmenemytype_changed(
+        self, sender: str, value: tuple[int, str], user_data: Any
+    ) -> None:
         _, name = value
         if not name or name == "*":
             self.show_message(µ("BgmEnemyType not set", "msg"))
@@ -260,6 +262,7 @@ class create_boss_track_dialog(DpgItem):
                 self.current_state_path,
                 self.bgm_tracks,
                 phase_transitions=phase_transitions,
+                properties=self._properties.properties,
             )
 
         if self.on_boss_track_created:
