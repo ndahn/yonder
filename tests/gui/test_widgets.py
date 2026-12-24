@@ -6,7 +6,7 @@ from dearpygui import dearpygui as dpg
 
 from yonder.hash import calc_hash
 
-from dpg_helpers import find_item, trigger, walk
+from dpg_helpers import find_item, find_items, trigger, walk
 
 
 @pytest.fixture
@@ -258,14 +258,15 @@ def test_attenuation_plot(window):
             Attenuation.new(1234), lambda s, pos, u: positions.append(pos)
         )
 
-    plot.set_distance_angle(50.0, 90.0)
+    # Angles are relative to the cone's axis, which points up
+    plot.set_distance_angle(50.0, 0.0)
     x, y = dpg.get_value(plot._t("drag_point"))[:2]
     assert (x, y) == (pytest.approx(0.0, abs=1e-6), pytest.approx(50.0))
 
     # Dragging beyond the max distance is clamped, positions are reported in degrees
     dpg.set_value(plot._t("drag_point"), (300.0, 0.0))
     trigger(plot._t("drag_point"), set_value=False)
-    assert positions[-1] == (pytest.approx(300.0), pytest.approx(0.0))
+    assert positions[-1] == (pytest.approx(100.0), pytest.approx(-90.0))
     assert dpg.get_value(plot._t("drag_point"))[0] == pytest.approx(100.0)
 
     plot.reset()
@@ -273,6 +274,39 @@ def test_attenuation_plot(window):
     plot.add_attenuation(Attenuation.new(5678))
     plot.remove_attenuation(0)
     plot.clear()
+
+
+@pytest.mark.parametrize(
+    "angle, highlighted",
+    [(0.0, "inner"), (60.0, "outer"), (-60.0, "outer"), (180.0, None)],
+)
+def test_attenuation_plot_cone(window, angle: float, highlighted: str):
+    from yonder.gui.widgets.attenuation_plot import add_attenuation_plot
+    from yonder.types import Attenuation
+
+    att = Attenuation.new(1234)
+    att.is_cone_enabled = 1
+    att.cone_params.inside_degrees = 90.0
+    att.cone_params.outside_degrees = 180.0
+    with dpg.group(parent=window):
+        plot = add_attenuation_plot(att, distance=50.0, angle=angle)
+
+    # Pixel coordinates of the plot points (0, 0) and (100, 100)
+    series = plot._t("background_series")
+    plot._render_background(series, [None, [120.0, 220.0], [120.0, 20.0]], None)
+    outer, inner = find_items(series, type="mvDrawPolygon")
+
+    def is_highlighted(polygon) -> bool:
+        return dpg.get_item_configuration(polygon)["fill"][3] > 0.4
+
+    assert is_highlighted(inner) == (highlighted == "inner")
+    assert is_highlighted(outer) == (highlighted == "outer")
+
+    # The outer cone spans 180 degrees and opens upwards, i.e. towards negative pixel y
+    points = dpg.get_item_configuration(outer)["points"]
+    assert min(p[1] for p in points) == pytest.approx(20.0)
+    assert max(p[1] for p in points) == pytest.approx(120.0)
+    assert {round(p[0]) for p in points} >= {20, 220}
 
 
 def test_node_palette(window):
