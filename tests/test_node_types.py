@@ -618,14 +618,29 @@ def test_eval_curve_two_points():
     assert eval_curve(points, 15) == 10
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: eval_curve always interpolates on the first segment, so curves with "
-    "more than two points are evaluated wrongly",
-)
 def test_eval_curve_multiple_points():
-    points = _linear((0, 0), (10, 10), (20, 0))
+    points = _linear((0, 0), (10, 10), (20, 0), (30, -10))
+    assert eval_curve(points, 5) == pytest.approx(5)
+    assert eval_curve(points, 10) == pytest.approx(10)
     assert eval_curve(points, 15) == pytest.approx(5)
+    assert eval_curve(points, 25) == pytest.approx(-5)
+
+
+def test_eval_curve_step():
+    # Two points at the same position form a vertical step
+    points = _linear((0, 0), (10, 0), (10, 5), (20, 5))
+    assert eval_curve(points, 5) == pytest.approx(0)
+    assert eval_curve(points, 15) == pytest.approx(5)
+
+
+def test_eval_curve_respects_interpolation():
+    points = [
+        RTPCGraphPoint(0, 0, CurveInterpolation.Linear),
+        RTPCGraphPoint(10, 10, CurveInterpolation.Constant),
+        RTPCGraphPoint(20, 0, CurveInterpolation.Linear),
+    ]
+    # The second segment uses the constant curve of its starting point
+    assert eval_curve(points, 15) == pytest.approx(10)
 
 
 # === Sections ==========================================================

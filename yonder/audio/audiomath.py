@@ -149,7 +149,9 @@ def eval_curve(
 
     to_domain, from_domain = _scaling_domain(scaling)
     for p, nxt in zip(points[:-1], points[1:]):
-        if x > p.from_:
+        # Find the segment containing x, zero-width segments are skipped to avoid
+        # dividing by zero
+        if p.from_ < x <= nxt.from_:
             t = (x - p.from_) / (nxt.from_ - p.from_)
             y = interpolate(p.interpolation, t, to_domain(p.to), to_domain(nxt.to))
             return from_domain(y)
