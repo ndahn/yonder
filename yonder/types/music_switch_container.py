@@ -198,7 +198,11 @@ class MusicSwitchContainer(
         fader: pyo.InputFader = my_pyo.cache["fader"]
 
         values = [ctx.states.get(arg.group_id, 0) for arg in self.arguments]
-        selected = self.select_child(values)
+        try:
+            selected = self.select_child(values)
+        except ValueError:
+            # Wwise plays nothing if no path matches the current states
+            selected = None
         node = ctx.bank.get(selected.node_id) if selected else None
         prev_node = ctx.bank.get(my_pyo.cache.get("prev_node", -1))
 
