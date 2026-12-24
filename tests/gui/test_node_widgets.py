@@ -665,6 +665,29 @@ def rtpc_table(panel: NodePanel):
     return DpgItem.get_instance(window)
 
 
+def test_rtpc_add_and_edit(demo: Soundbank, dpg_ctx):
+    from yonder.enums import CurveScaling, RtpcAccum, RtpcType
+    from yonder.types.serialization import verify_values
+
+    snd = demo[1002]
+    panel = NodePanel(demo, snd)
+    table = rtpc_table(panel)
+
+    click(f"{panel.tag}/rtpc", "+ Add RTPC")
+    click(f"{panel.tag}/rtpc", "+ Add RTPC")
+    assert len(snd.rtpcs) == 2
+
+    rtpc = snd.rtpcs[0]
+    trigger(table._item_tag(0, "rtpc_type"), RtpcType.Modulator.name)
+    assert rtpc.rtpc_type == RtpcType.Modulator
+    trigger(table._item_tag(0, "rtpc_accum"), RtpcAccum.Additive.name)
+    assert rtpc.rtpc_accum == RtpcAccum.Additive
+    trigger(table._item_tag(0, "curve_scaling"), CurveScaling.DB.name)
+    assert rtpc.curve_scaling == CurveScaling.DB
+
+    verify_values(snd, True)
+
+
 def test_rtpc_remove(demo: Soundbank, dpg_ctx):
     snd = demo[1002]
     panel = NodePanel(demo, snd)
@@ -680,3 +703,4 @@ def test_rtpc_remove(demo: Soundbank, dpg_ctx):
     ]
     trigger(remove, set_value=False)
     assert snd.rtpcs == [second]
+
