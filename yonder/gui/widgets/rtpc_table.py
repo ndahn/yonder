@@ -67,6 +67,11 @@ class add_rtpc_table(DpgItem):
         return self._t(f"{suffix}:{idx}")
 
     def refresh(self) -> None:
+        # The popups are not part of the rows, so they would remain otherwise
+        for popup in self._popups:
+            self._delete_item(popup)
+        self._popups.clear()
+
         dpg.delete_item(self._tag, children_only=True, slot=1)
         for idx, rtpc in enumerate(self._rtpcs):
             self._add_row(idx, rtpc)

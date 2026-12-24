@@ -653,3 +653,30 @@ def test_properties_range_dialogs_per_node(demo: Soundbank, dpg_ctx):
 
     # Both nodes have a volume, but each gets its own dialog
     assert all(len(d) == 1 for d in dialogs)
+
+
+# === RTPCs ===
+
+
+def rtpc_table(panel: NodePanel):
+    from yonder.gui.widgets import DpgItem
+
+    (window,) = find_items(f"{panel.tag}/rtpc", type="mvChildWindow")[:1]
+    return DpgItem.get_instance(window)
+
+
+def test_rtpc_remove(demo: Soundbank, dpg_ctx):
+    snd = demo[1002]
+    panel = NodePanel(demo, snd)
+    click(f"{panel.tag}/rtpc", "+ Add RTPC")
+    click(f"{panel.tag}/rtpc", "+ Add RTPC")
+    second = snd.rtpcs[1]
+
+    table = rtpc_table(panel)
+    (remove,) = [
+        b
+        for b in find_items(table.tag, type="mvImageButton")
+        if dpg.get_item_user_data(b) == 0
+    ]
+    trigger(remove, set_value=False)
+    assert snd.rtpcs == [second]
