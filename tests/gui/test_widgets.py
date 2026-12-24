@@ -6,7 +6,7 @@ from dearpygui import dearpygui as dpg
 
 from yonder.hash import calc_hash
 
-from dpg_helpers import trigger
+from dpg_helpers import find_item, trigger, walk
 
 
 @pytest.fixture
@@ -342,3 +342,53 @@ def test_graph_widget_collapses_branches(window, demo):
     # Selecting a hidden node reveals it
     graph.select_branch_from_node(children[4])
     assert children[4] in graph._visible_g
+
+
+# === Paragraphs ===
+
+
+def _texts(root) -> list[str]:
+    return [
+        dpg.get_value(i)
+        for i in walk(root)
+        if dpg.get_item_type(i).endswith(("mvText", "mvInputText"))
+    ]
+
+
+def test_paragraphs_wrap_and_bullets(window):
+    from yonder.gui.widgets.paragraphs import add_paragraphs
+
+    dpg.push_container_stack(window)
+    container = add_paragraphs(
+        "first line\nsecond line\n\n- bullet one\n- " + "word " * 20, line_width=40
+    )
+    dpg.pop_container_stack()
+
+    texts = _texts(container)
+    # Consecutive lines are joined into one paragraph
+    assert texts[0] == "first line second line"
+    assert texts[1] == "bullet one"
+    # Long bullets continue on indented lines
+    assert texts[2].startswith("word") and texts[3].startswith("   word")
+    assert all(len(t) <= 40 for t in texts)
+
+
+def test_paragraphs_sections_code_and_links(window, monkeypatch):
+    from yonder.gui.widgets import paragraphs
+
+    opened = []
+    monkeypatch.setattr(paragraphs.webbrowser, "open", opened.append)
+
+    dpg.push_container_stack(window)
+    container = paragraphs.add_paragraphs(
+        "intro\n# Section\ninside\n```\nsome code\n```\nhttps://example.com\n\n\nafter"
+    )
+    dpg.pop_container_stack()
+
+    section = find_item(container, label="Section", type="mvTreeNode")
+    assert _texts(section) == ["inside", "some code\n"]
+    # Text before the header stays outside of the section, two empty lines end it
+    assert _texts(container) == ["intro", "inside", "some code\n", "after"]
+
+    trigger(find_item(section, label="https://example.com"), None)
+    assert opened == ["https://example.com"]

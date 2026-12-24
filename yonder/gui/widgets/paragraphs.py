@@ -103,6 +103,7 @@ def add_paragraphs(
 
             elif line.startswith("# "):
                 # New section header
+                place_paragraph()
                 if has_sections:
                     dpg.pop_container_stack()
 
