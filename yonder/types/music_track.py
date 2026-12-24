@@ -55,7 +55,9 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         obj = cls(nid)
 
         if wem:
-            obj.add_source_from_wem(wem, begin_trim, end_trim, source_type=source_type)
+            obj.add_source_from_wem(
+                wem, begin_trim=begin_trim, end_trim=end_trim, source_type=source_type
+            )
 
         if props:
             for prop, val in props.items():

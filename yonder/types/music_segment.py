@@ -43,12 +43,14 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         obj = cls(nid)
 
         if tracks:
-            if isinstance(tracks, int):
+            if isinstance(tracks, (int, HIRCNode)):
                 tracks = [tracks]
-            obj.music_node_params.children.items = tracks
+
+            for track in tracks:
+                obj.attach(track)
 
         if markers:
-            for mid, pos in markers:
+            for mid, pos in markers.items():
                 obj.set_marker(mid, pos)
 
         if props:

@@ -43,36 +43,45 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         switch_states: dict[str | int, int | HIRCNode | list[int | HIRCNode]],
         default_state: str | int = None,
         props: dict[PropID, float] = None,
-        xfade: float | tuple[float, float] = 1.0,
+        xfade: float | tuple[float, float] = 0.0,
         parent: int | HIRCNode = 0,
     ) -> SwitchContainer:
+        """Create a switch container.
+
+        Parameters
+        ----------
+        nid : Hash
+            ID of the new node.
+        switch_group : str | int
+            The switch group deciding which nodes to play.
+        switch_states : dict[str | int, int | HIRCNode | list[int | HIRCNode]]
+            The nodes to play for each switch value.
+        default_state : str | int, optional
+            The switch value to use when the switch group is not set.
+        props : dict[PropID, float], optional
+            Initial properties.
+        xfade : float | tuple[float, float], default=0.0
+            Fade out and fade in time in seconds when switching between nodes.
+        parent : int | HIRCNode, default=0
+            The parent node.
+        """
         obj = cls(nid)
         obj.group_id = calc_hash(switch_group)
         obj.default_switch = calc_hash(default_state or 0)
-        first_node = None
 
         for state, nodes in switch_states.items():
-            state = calc_hash(state)
-
             if isinstance(nodes, (int, HIRCNode)):
                 nodes = [nodes]
 
-            if not first_node and nodes:
-                first_node = nodes[0]
+            for node in nodes:
+                obj.attach(node, state)
 
-            node_ids = [n.id if isinstance(n, HIRCNode) else n for n in nodes]
-            obj.switch_groups.append(SwitchPackage(state, len(node_ids), node_ids))
-
-        if isinstance(xfade, float):
+        if isinstance(xfade, (int, float)):
             xfade = (xfade, xfade)
 
-        obj.switch_params.append(
-            SwitchNodeParams(
-                first_node,  # Seems like the first one serves as the default?
-                fade_out_time=int(xfade[0] / 1000),
-                fade_in_time=int(xfade[1] / 1000),
-            )
-        )
+        for params in obj.switch_params:
+            params.fade_out_time = int(xfade[0] * 1000)
+            params.fade_in_time = int(xfade[1] * 1000)
 
         if props:
             for prop, val in props.items():
@@ -142,6 +151,10 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         else:
             self.switch_groups.append(SwitchPackage(switch, 1, [other]))
 
+        # Vanilla banks have one entry per child
+        if not any(p.node_id == other for p in self.switch_params):
+            self.switch_params.append(SwitchNodeParams(other))
+
         self.children.add(other)
 
     def detach(self, other: int | HIRCNode) -> None:
@@ -151,6 +164,8 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         for group in self.switch_groups:
             if other in group.nodes:
                 group.nodes.remove(other)
+
+        self.switch_params = [p for p in self.switch_params if p.node_id != other]
 
         if other in self.children:
             self.children.remove(other)

@@ -48,10 +48,7 @@ REQUIRED_ARGS: dict[str, dict[str, Any]] = {
 }
 
 # Known bugs in the constructors, keyed by type name
-KNOWN_BUGS: dict[str, str] = {
-    "Attenuation": "BUG: Attenuation.new sets is_cone_enabled as bool and "
-    "curves_to_use as tuple",
-}
+KNOWN_BUGS: dict[str, str] = {}
 
 
 def _make_isolated_node(cls: type[HIRCNode], nid: int = 12345) -> HIRCNode:
@@ -138,7 +135,6 @@ def test_attenuation_without_cone():
     assert node.get_cone_attenuation_factor(180.0) == 0.0
 
 
-@pytest.mark.xfail(strict=True, reason=KNOWN_BUGS["Attenuation"])
 def test_attenuation_with_cone_types():
     node = Attenuation.new(12345, cone_params=ConeParams(90.0, 180.0, -10.0))
     assert node.is_cone_enabled == 1

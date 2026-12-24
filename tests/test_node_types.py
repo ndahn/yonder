@@ -139,11 +139,6 @@ def test_rsc_new_and_attach():
     assert [p.play_id for p in rsc.playlist] == [10, 11, 12]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: RandomSequenceContainer.new accepts a single int for nodes but "
-    "iterates it unconditionally",
-)
 def test_rsc_new_single_node():
     rsc = RandomSequenceContainer.new(1, 10)
     assert rsc.children.items == [10]
@@ -176,42 +171,45 @@ def test_switch_container_new():
     assert sc.get_nodes_for_switch("state_c") == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: SwitchContainer.new does not add the switched nodes to its children",
-)
 def test_switch_container_new_children():
     sc = SwitchContainer.new(1, "group", {"state_a": 10, "state_b": [11, 12]})
     assert sc.children.items == [10, 11, 12]
+    # One entry per child like in vanilla banks
+    assert sorted(p.node_id for p in sc.switch_params) == [10, 11, 12]
+    verify_values(sc, True)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: SwitchContainer.new stores a passed HIRCNode as node_id in its "
-    "switch params instead of its ID",
-)
+def test_switch_container_new_without_states():
+    sc = SwitchContainer.new(1, "group", {})
+    sc.attach(10)
+
+    assert sc.get_nodes_for_switch(0) == [10]
+    assert [p.node_id for p in sc.switch_params] == [10]
+    verify_values(sc, True)
+
+
 def test_switch_container_new_with_node_types():
     sc = SwitchContainer.new(1, "group", {"state_a": Sound.new(10)})
     verify_values(sc, True)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: SwitchContainer.new divides the crossfade (in seconds) by 1000 "
-    "instead of multiplying, so fade times always become 0",
-)
 def test_switch_container_new_xfade():
-    sc = SwitchContainer.new(1, "group", {"state_a": 10}, xfade=(0.5, 1.0))
-    assert sc.switch_params[0].fade_out_time == 500
+    sc = SwitchContainer.new(
+        1, "group", {"state_a": 10, "state_b": 11}, xfade=(0.5, 1.0)
+    )
+    assert [p.fade_out_time for p in sc.switch_params] == [500, 500]
+    assert [p.fade_in_time for p in sc.switch_params] == [1000, 1000]
+
+
+def test_switch_container_new_int_xfade():
+    sc = SwitchContainer.new(1, "group", {"state_a": 10}, xfade=1)
     assert sc.switch_params[0].fade_in_time == 1000
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: SwitchContainer.new only expands xfade if it is a float, ints crash",
-)
-def test_switch_container_new_int_xfade():
-    SwitchContainer.new(1, "group", {"state_a": 10}, xfade=1)
+def test_switch_container_new_default_xfade():
+    # Vanilla banks don't use fades
+    sc = SwitchContainer.new(1, "group", {"state_a": 10})
+    assert sc.switch_params[0].fade_in_time == sc.switch_params[0].fade_out_time == 0
 
 
 def test_switch_container_attach_detach():
@@ -225,9 +223,12 @@ def test_switch_container_attach_detach():
     assert sc.get_nodes_for_switch("state_a") == [10, 12]
     assert 11 in sc.children
 
+    assert sorted(p.node_id for p in sc.switch_params) == [10, 11, 12]
+
     sc.detach(11)
     assert sc.get_nodes_for_switch("state_b") == []
     assert 11 not in sc.children
+    assert all(p.node_id != 11 for p in sc.switch_params)
 
 
 def test_layer_container_layers():
@@ -324,11 +325,6 @@ def test_music_track_set_trims():
         mt.set_trims(0.0, 1.0)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: MusicTrack.new passes the trims positionally to add_source_from_wem, "
-    "whose second parameter is the event",
-)
 def test_music_track_new_with_trims(fake_wem_metadata, tmp_path: Path):
     mt = MusicTrack.new(1, tmp_path / "12345.wem", begin_trim=500.0, end_trim=1000.0)
 
@@ -372,13 +368,10 @@ def test_music_segment_set_markers():
     assert [(m.id, m.position) for m in seg.markers] == [(1, 0.0), (2, 1000.0)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: MusicSegment.new iterates the markers dict without .items()",
-)
 def test_music_segment_new_with_markers():
-    seg = MusicSegment.new(1, markers={1: 0.0, 2: 1000.0})
+    seg = MusicSegment.new(1, tracks=[12, 11], markers={1: 0.0, 2: 1000.0})
     assert seg.get_marker_pos(2) == 1000.0
+    assert seg.children.items == [11, 12]
 
 
 def test_music_segment_attach():

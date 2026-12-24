@@ -207,7 +207,8 @@ def _fuzzy_variants(name: str) -> dict[Hash, str]:
     elif name.startswith("Stop_"):
         variations.append(f"Play_{name[5:]}")
 
-    fuzz = set()
+    # The swapped name is a guess, too
+    fuzz = set(variations[1:])
     for variant in variations:
         end = re.search(r"\d+$", variant)
         if not end:
@@ -232,15 +233,21 @@ def get_default_lookup_table_path() -> Path:
     return resource_dir() / "wwise_ids.txt"
 
 
-def get_bank_lookup_table_path(bnk: "str | Soundbank") -> Path:
+def get_bank_lookup_table_path(bnk: "Path | str | Soundbank") -> Path:
+    """Where the names of a bank are stored. `bnk` may also be the path of an unpacked bank."""
     from yonder import Soundbank
 
     if isinstance(bnk, Soundbank):
         name = bnk.name
+        bnk_dir = bnk.bnk_dir
     else:
-        name = str(bnk)
+        bnk_dir = Path(bnk)
+        if bnk_dir.name == "soundbank.json":
+            bnk_dir = bnk_dir.parent
 
-    return bnk.bnk_dir.parent / f"{name}_strings.txt"
+        name = bnk_dir.name
+
+    return bnk_dir.parent / f"{name}_strings.txt"
 
 
 # ---------------------------------------------------------------- the registry

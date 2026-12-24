@@ -10,7 +10,6 @@ from functools import cache
 from pathlib import Path
 
 import networkx as nx
-import pytest
 
 from yonder.hash import calc_hash
 from yonder.types import HIRCNode, Soundbank, State, UnknownObject

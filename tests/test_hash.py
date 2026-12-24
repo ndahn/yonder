@@ -129,11 +129,6 @@ def test_lookup_table_fuzzy_variants():
     assert len(table) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: _fuzzy_variants only adds number neighbours of the Stop_/Play_ "
-    "variant, never the swapped name itself",
-)
 def test_lookup_table_fuzzy_play_stop_swap():
     table = LookupTable({fnv_1a("Play_c100200300"): "Play_c100200300"}, fuzzy=True)
     assert table[fnv_1a("Stop_c100200300")] == "Stop_c100200300"
@@ -181,12 +176,13 @@ def test_bank_lookup_table_path_for_bank(empty_bank):
     assert path.name.endswith("_strings.txt")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: get_bank_lookup_table_path accesses bnk.bnk_dir even for str input",
-)
-def test_bank_lookup_table_path_for_name():
-    get_bank_lookup_table_path("cs_main")
+def test_bank_lookup_table_path_for_name(tmp_path: Path):
+    expected = tmp_path / "cs_main_strings.txt"
+    assert get_bank_lookup_table_path(tmp_path / "cs_main") == expected
+    assert get_bank_lookup_table_path(str(tmp_path / "cs_main")) == expected
+    assert (
+        get_bank_lookup_table_path(tmp_path / "cs_main" / "soundbank.json") == expected
+    )
 
 
 # === IDs ===============================================================

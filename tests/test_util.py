@@ -118,11 +118,6 @@ def test_resolve_typehint_from_module_name():
     assert resolve_typehint("Soundbank", "yonder.types.soundbank") is Soundbank
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: resolve_typehint only handles module names, passing a module "
-    "object leaves `module` unbound",
-)
 def test_resolve_typehint_from_module():
     import yonder.types.soundbank as mod
 
@@ -187,11 +182,6 @@ def test_temp_dir_prunes_oldest_files(temp_dir: Path):
     assert [f.exists() for f in files] == [False, False, True]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: repack_soundbank checks for 'sounbank.json' (typo), so passing the "
-    "json path repacks the wrong folder",
-)
 def test_repack_soundbank_accepts_json_path(tmp_path: Path, monkeypatch):
     calls = []
 

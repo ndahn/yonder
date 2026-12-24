@@ -112,7 +112,7 @@ def unpack_soundbank(bnk2json_exe: Path, bnk_path: Path) -> Path:
 
 
 def repack_soundbank(bnk2json_exe: Path, bnk_dir: Path) -> Path:
-    if bnk_dir.name == "sounbank.json":
+    if bnk_dir.name == "soundbank.json":
         bnk_dir = bnk_dir.parent
 
     subprocess.check_call([str(bnk2json_exe), str(bnk_dir)])
@@ -290,6 +290,8 @@ def resolve_typehint(hint: str, context_module: str | object) -> type:
     # like two different versions of the same class, so we use a much simpler way
     if isinstance(context_module, str):
         module = sys.modules[context_module]
+    else:
+        module = context_module
 
     return eval(hint, vars(module))
 

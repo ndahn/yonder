@@ -61,6 +61,9 @@ class RandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         )
 
         if nodes:
+            if isinstance(nodes, (int, HIRCNode)):
+                nodes = [nodes]
+
             for node in nodes:
                 obj.add_playlist_item(node)
 

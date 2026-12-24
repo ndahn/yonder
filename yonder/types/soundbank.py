@@ -25,6 +25,7 @@ class Soundbank:
     def create_empty_soundbank(
         cls, bnk_dir: Path | str, name: str, save: bool = True
     ) -> Soundbank:
+        bnk_dir = Path(bnk_dir)
         if not bnk_dir.is_dir():
             raise ValueError(f"{bnk_dir} is not a directory")
 
@@ -305,13 +306,16 @@ class Soundbank:
     def copy_to(
         self, folder: Path | str, update_bnk_path: bool = True, backup: bool = True
     ) -> None:
+        folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         new_bnk_dir = folder / self.name
 
         if backup and new_bnk_dir.is_dir():
-            shutil.copy(new_bnk_dir, str(new_bnk_dir) + ".bak")
+            backup_dir = new_bnk_dir.parent / (new_bnk_dir.name + ".bak")
+            shutil.rmtree(backup_dir, ignore_errors=True)
+            new_bnk_dir.rename(backup_dir)
 
-        shutil.copytree(self.bnk_dir, new_bnk_dir)
+        shutil.copytree(self.bnk_dir, new_bnk_dir, dirs_exist_ok=True)
         with (new_bnk_dir / "soundbank.json").open("w") as f:
             json.dump(self.to_dict(), f, indent=2)
 

@@ -105,25 +105,22 @@ def test_create_empty_soundbank(tmp_path: Path):
     assert (tmp_path / "soundbank.json").is_file()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: create_empty_soundbank calls bnk_dir.is_dir() without converting str",
-)
 def test_create_empty_soundbank_from_str(tmp_path: Path):
-    Soundbank.create_empty_soundbank(str(tmp_path), "yonder_test_bank")
+    bnk = Soundbank.create_empty_soundbank(str(tmp_path), "yonder_test_bank")
+    assert bnk.json_path.is_file()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: copy_to uses shutil.copy on a directory for the backup and does "
-    "not accept str",
-)
 def test_copy_to_with_backup(empty_bank: Soundbank, tmp_path: Path):
     empty_bank.save(backup=False)
     target = tmp_path / "copies"
     (target / empty_bank.name).mkdir(parents=True)
+    (target / empty_bank.name / "old.txt").write_text("old")
 
-    empty_bank.copy_to(target, backup=True)
+    empty_bank.copy_to(str(target), backup=True)
+
+    assert (target / (empty_bank.name + ".bak") / "old.txt").is_file()
+    assert not (target / empty_bank.name / "old.txt").exists()
+    assert empty_bank.json_path.is_file()
 
 
 def test_copy_to(empty_bank: Soundbank, tmp_path: Path):
