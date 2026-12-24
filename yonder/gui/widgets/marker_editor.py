@@ -11,7 +11,6 @@ from yonder.gui.helpers import get_sound_path
 from yonder.gui.localization import µ
 from .dpg_item import DpgItem
 from .editable_table import add_widget_table
-from .hash_widget import add_hash_widget
 from .state_value_input import add_state_value_input
 
 if TYPE_CHECKING:

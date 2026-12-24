@@ -53,7 +53,6 @@ READING ORDER
 
 from __future__ import annotations
 
-import wave
 from collections.abc import Sequence
 from dataclasses import dataclass
 import numpy as np

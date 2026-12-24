@@ -1,8 +1,7 @@
-from typing import Any, Callable, Iterable
+from typing import Any, Callable
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank, HIRCNode
-from yonder.util import parse_state_path
 from yonder.hash import lookup_name
 from yonder.game import get_selected_game
 from yonder.types.base_types import GameSync

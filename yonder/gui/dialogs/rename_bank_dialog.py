@@ -1,9 +1,8 @@
-from typing import Any, Callable
+from typing import Callable
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
 from yonder.util import logger
-from yonder.gui import style
 from yonder.gui.localization import µ
 from yonder.gui.widgets.hash_widget import add_hash_widget
 from yonder.gui.widgets import DpgItem

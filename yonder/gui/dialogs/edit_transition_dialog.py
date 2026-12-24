@@ -9,7 +9,7 @@ from yonder.util import deepmerge
 from yonder.gui import style
 from yonder.gui.localization import µ
 from yonder.gui.helpers import dpg_section
-from yonder.gui.widgets import DpgItem, add_select_node
+from yonder.gui.widgets import DpgItem
 
 
 # https://www.audiokinetic.com/en/public-library/2025.1.8_9170/?source=Help&id=transitions_tab_music_objects

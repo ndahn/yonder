@@ -911,7 +911,7 @@ class Soundbank:
         for node in self:
             on = other.get(node.id)
             if on:
-                if type(on) != type(node) or soft and on.json() != node.json():
+                if type(on) is not type(node) or soft and on.json() != node.json():
                     conflicts.append((node.id, type(node), type(on)))
 
         return conflicts

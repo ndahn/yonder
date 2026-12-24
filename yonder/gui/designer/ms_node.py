@@ -1,9 +1,8 @@
-from typing import Any, ClassVar, Callable
+from typing import ClassVar
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
 from yonder.types import HIRCNode, MusicSegment, MusicTrack
-from yonder.enums import MarkerId
 from yonder.gui.designer.graph_designer_node import GraphDesignerNode
 from yonder.gui.localization import μ
 from yonder.gui.widgets import add_marker_editor

@@ -1,7 +1,6 @@
 from typing import Any, ClassVar
 from pathlib import Path
 import wave
-from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
 from yonder.types import HIRCNode, Sound

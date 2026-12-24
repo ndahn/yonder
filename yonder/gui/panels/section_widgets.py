@@ -4,16 +4,10 @@ from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
 from yonder.hash import Hash, lookup_name
-from yonder.util import logger
 from yonder.types.sections import (
     Section,
     BKHDSection,
-    INITSection,
-    DATASection,
-    DIDXSection,
-    ENVSSection,
     HIRCSection,
-    PLATSection,
     STIDSection,
     STIDSectionEntry,
     STMGSection,
@@ -22,7 +16,6 @@ from yonder.types.base_types import (
     StateGroup,
     StateTransition,
     SwitchGroup,
-    SwitchGraphPoint,
     RTPCRamping,
     AcousticTexture,
 )
@@ -32,7 +25,6 @@ from yonder.gui.localization import µ
 from ..widgets.generic_input_widget import add_generic_widget
 from ..widgets.editable_table import add_widget_table
 from ..widgets.hash_widget import add_hash_widget
-from ..widgets.interpolation_curve import add_interpolation_curve
 from ..widgets.loading_indicator import loading_indicator
 
 

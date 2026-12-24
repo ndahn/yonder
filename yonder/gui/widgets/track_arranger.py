@@ -70,7 +70,13 @@ _TRACK_PROPS: dict[PropID, tuple[str, str, str, float, style.RGBA]] = {
     PropID.Volume: ("Volume", "dB", -12.0, 12.0, style.light_red),
     PropID.HPF: ("Highpass", "", 0.0, 100.0, style.light_blue),
     PropID.LPF: ("Lowpass", "", 0.0, 100.0, style.light_green),
-    PropID.Pitch: ("Pitch", "cents", -1200.0, 1200.0, style.light_orange.mix(style.white, 0.3)),
+    PropID.Pitch: (
+        "Pitch",
+        "cents",
+        -1200.0,
+        1200.0,
+        style.light_orange.mix(style.white, 0.3),
+    ),
 }
 
 

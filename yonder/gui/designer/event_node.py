@@ -1,5 +1,4 @@
 from typing import ClassVar
-from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
 from yonder.gui.designer.graph_designer_node import GraphDesignerNode

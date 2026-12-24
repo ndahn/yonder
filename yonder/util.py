@@ -12,7 +12,6 @@ import builtins
 import logging
 import subprocess
 import shutil
-import atexit
 import tempfile
 import networkx as nx
 

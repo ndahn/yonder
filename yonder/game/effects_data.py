@@ -3,7 +3,6 @@ import base64
 import re
 import struct
 from dataclasses import dataclass
-from enum import IntEnum
 
 from yonder.enums import EffectPlugin, EffectPluginType
 

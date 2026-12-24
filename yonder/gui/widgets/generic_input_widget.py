@@ -4,7 +4,6 @@ from pathlib import Path
 from dearpygui import dearpygui as dpg
 
 from yonder.hash import Hash
-from yonder.gui.localization import µ
 from yonder.gui.icons import Icons
 from yonder.gui.helpers import shorten_path
 from yonder.gui.dialogs.file_dialog import (

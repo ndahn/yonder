@@ -8,7 +8,7 @@ from yonder.types import Event
 from yonder.transfer import copy_wwise_events
 from yonder.hash import calc_hash
 from yonder.util import repack_soundbank, logger, unpack_soundbank
-from yonder.enums import Game, ActionType
+from yonder.enums import Game
 from yonder.game import get_game_objects
 from yonder.gui import style
 from yonder.gui.localization import µ

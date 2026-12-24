@@ -186,25 +186,25 @@ class compare_nodes_dialog(DpgItem):
             right_chunk = right[j1:j2]
 
             if tag == "equal":
-                for l, r in zip(left_chunk, right_chunk):
-                    yield l, r, "equal"
+                for lhs, rhs in zip(left_chunk, right_chunk):
+                    yield lhs, rhs, "equal"
 
             elif tag == "replace":
                 # pair up as many lines as possible, then drain the longer side
-                for l, r in zip(left_chunk, right_chunk):
-                    yield l, r, "replace"
-                for l in left_chunk[len(right_chunk) :]:
-                    yield l, None, "delete"
-                for r in right_chunk[len(left_chunk) :]:
-                    yield None, r, "insert"
+                for lhs, rhs in zip(left_chunk, right_chunk):
+                    yield lhs, rhs, "replace"
+                for lhs in left_chunk[len(right_chunk) :]:
+                    yield lhs, None, "delete"
+                for rhs in right_chunk[len(left_chunk) :]:
+                    yield None, rhs, "insert"
 
             elif tag == "delete":
-                for l in left_chunk:
-                    yield l, None, "delete"
+                for lhs in left_chunk:
+                    yield lhs, None, "delete"
 
             elif tag == "insert":
-                for r in right_chunk:
-                    yield None, r, "insert"
+                for rhs in right_chunk:
+                    yield None, rhs, "insert"
 
     def _get_change_color(self, change_type: str) -> style.RGBA:
         return {

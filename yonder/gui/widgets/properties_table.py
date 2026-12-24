@@ -7,7 +7,6 @@ from yonder.gui import style
 from yonder.gui.icons import Icons
 from yonder.gui.helpers import center_window
 from .dpg_item import DpgItem
-from .select_node import add_select_node
 
 
 class add_properties_table(DpgItem):
