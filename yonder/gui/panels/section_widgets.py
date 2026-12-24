@@ -121,48 +121,25 @@ def _add_widgets(
     with dpg.group(tag=f"{base_tag}_attributes", parent=parent):
         for path in attributes:
             kwargs = {}
-            if isinstance(path, str):
-                val = section.get_value(path)
-                kwargs.update(
-                    {
-                        "label": path,
-                        "value_type": type(val),
-                    }
-                )
-            elif isinstance(path, tuple):
+            if isinstance(path, tuple):
                 path, args = path
-                val = section.get_value(path)
-
                 if isinstance(args, dict):
-                    item_type = args.get("item_type", type(val))
+                    kwargs.update(args)
                 else:
-                    item_type = args
-
-                kwargs.update(
-                    {
-                        "label": path,
-                        "value_type": item_type,
-                    }
-                )
+                    kwargs["value_type"] = args
             elif isinstance(path, dict):
-                path = path.pop("path")
                 kwargs.update(path)
+                path = kwargs.pop("path")
 
-            if "default" not in kwargs:
-                if "path" in kwargs:
-                    kwargs["default"] = section.get_value(kwargs.pop("path"))
-                else:
-                    kwargs["default"] = section.get_value(kwargs["label"])
-
-            if "value_type" not in kwargs:
-                kwargs["value_type"] = type(kwargs["default"])
-
-            label = kwargs["label"]
-            kwargs["label"] = µ(label, section.name)
+            val = section.get_value(path)
+            kwargs.setdefault("default", val)
+            kwargs.setdefault("value_type", kwargs.pop("item_type", type(val)))
+            kwargs["label"] = µ(kwargs.get("label", path), section.name)
 
             add_generic_widget(
+                # Widgets may return e.g. enum members for int fields
                 callback=make_setter(
-                    section, path, on_section_changed, base_tag, user_data
+                    section, path, on_section_changed, base_tag, user_data, type(val)
                 ),
                 **kwargs,
             )
@@ -353,7 +330,9 @@ def _create_widgets_stmg(
         to_label = lookup_name(transition.to_state, f"#{transition.to_state}")
 
         # TODO update label on change
-        with dpg.tree_node(label=f"#{idx} ({from_label} -> {to_label})", span_full_width=True):
+        with dpg.tree_node(
+            label=f"#{idx} ({from_label} -> {to_label})", span_full_width=True
+        ):
             _add_widgets(
                 section,
                 [
