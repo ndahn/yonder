@@ -148,7 +148,7 @@ class GraphDesignerNode:
                 cls.color = style.type_colors.get(cls.node_type.__name__, style.white)
 
     def __init__(self, bnk: Soundbank, nid: str | int = 0):
-        self.nid = int(nid) if nid else dpg.generate_uuid()
+        self.nid = int(nid) if nid else bnk.new_id()
         self.name: str = ""
         self.properties: dict[PropID, float] = {}
         self._editor: str | int = None

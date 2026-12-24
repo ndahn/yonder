@@ -87,3 +87,15 @@ def test_designer_templates(designer, tmp_path, template: str):
         assert node.id in bnk
     bnk.solve()
     assert bnk.verify() <= 1
+
+
+def test_designer_template_ids(designer, tmp_path):
+    from yonder.gui.designer import get_templates
+
+    get_templates()["Simple Sound"](designer, designer._bnk)
+    configure_nodes(designer, tmp_path)
+    click(designer.tag, "Create")
+
+    # Like any other new node, not a dpg item counter that is the same every session
+    for node in designer.created:
+        assert node.id >= 2**24, node
