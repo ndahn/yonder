@@ -65,9 +65,6 @@ def new_wem(tmp_path: Path, wem_id: int) -> Path:
     return write_test_wem(tmp_path / "new" / f"{wem_id}.wem", 1.0, 330)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: only the first track of each branch can be replaced"
-)
 def test_lists_all_tracks(dialog):
     assert set(path_inputs(dialog)) == {(2013, 0), (2015, 0)}
 
@@ -110,8 +107,8 @@ def test_restore_track(dialog, file_dialogs, tmp_path: Path):
     strict=True,
     reason="BUG: replacing a wem used by several tracks fails when deleting originals",
 )
-def test_replace_all_instances(bnk: Soundbank, dialog, tmp_path: Path):
-    dialog._on_music_path_changed(None, new_wem(tmp_path, 555000111), (2015, 0))
+def test_replace_all_instances(bnk: Soundbank, dialog, file_dialogs, tmp_path: Path):
+    replace(dialog, file_dialogs, 2015, new_wem(tmp_path, 555000111))
     assert set(dialog._replacements) == {(2015, 0), (2013, 0)}
 
     click(dialog.tag, "Let chaos reign!")

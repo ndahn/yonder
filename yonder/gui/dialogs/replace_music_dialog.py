@@ -186,7 +186,9 @@ class replace_music_dialog(DpgItem):
         indent_px = 10
 
         def make_rows(node: MusicTrack, path: str, indent: int) -> None:
-            if dpg.does_item_exist(self._t(f"row_{path}")):
+            # A branch may contain several tracks, e.g. intro and loop segments
+            row_tag = self._t(f"row_{path}:{node.id}")
+            if dpg.does_item_exist(row_tag):
                 return
 
             if not node.sources:
@@ -195,7 +197,7 @@ class replace_music_dialog(DpgItem):
             with dpg.table_row(
                 filter_key=path,
                 parent=self._t("music_table"),
-                tag=self._t(f"row_{path}"),
+                tag=row_tag,
             ):
                 dpg.add_text(path, indent=indent * indent_px)
 
