@@ -114,9 +114,6 @@ def test_replace_all_instances(bnk: Soundbank, dialog, file_dialogs, tmp_path: P
     assert not (bnk.bnk_dir / f"{SHARED_SOURCE}.wem").exists()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: deleting originals removes wems other tracks still use"
-)
 def test_delete_originals_keeps_used_wems(
     bnk: Soundbank, dialog, file_dialogs, tmp_path: Path
 ):

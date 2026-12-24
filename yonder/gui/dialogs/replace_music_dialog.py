@@ -322,6 +322,7 @@ class replace_music_dialog(DpgItem):
         with loading_indicator(µ("Working...")):
             cfg = get_config()
             wwise_exe: Path = None
+            originals: dict[int, Path] = {}
 
             for (nid, sidx), path in self._replacements.items():
                 node: MusicTrack = self._bnk.get(nid)
@@ -331,9 +332,8 @@ class replace_music_dialog(DpgItem):
 
                 source_id = node.source_ids[sidx]
                 wem = self._bnk.get_wem_path(source_id, search_paths=cfg.bankdirs)
-
-                if wem and delete_originals:
-                    wem.unlink(missing_ok=True)
+                if wem:
+                    originals[source_id] = wem
 
                 if path.suffix != ".wem":
                     if not wwise_exe:
@@ -342,7 +342,7 @@ class replace_music_dialog(DpgItem):
                     path = wav2wem(wwise_exe, path, get_temp_dir())[0]
 
                 wem_id = get_wem_id(path)
-                # The original may be missing, e.g. when it was deleted already
+                # The original may be missing from the bank's folders
                 target_dir = wem.parent if wem else self._bnk.bnk_dir
                 target_path = target_dir / f"{wem_id}.wem"
                 shutil.copyfile(path, target_path)
@@ -355,6 +355,13 @@ class replace_music_dialog(DpgItem):
                 source.source_type = SourceType.Streaming
 
                 successes += 1
+
+            if delete_originals:
+                # Other nodes may still use the original wems
+                used = {source_id for source_id, _ in self._bnk.sound_sources()}
+                for source_id, wem in originals.items():
+                    if source_id not in used:
+                        wem.unlink(missing_ok=True)
 
         if self._callback:
             self._callback(self._replacements)
