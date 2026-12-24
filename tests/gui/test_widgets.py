@@ -27,10 +27,21 @@ def test_hash_widget_set_value(window, hex: bool):
         calc_hash("Play_x"), lambda s, a, u: changes.append(a), hex=hex, parent=window
     )
     assert widget.hash_value == calc_hash("Play_x")
+    # Only edits are reported, not the initial value
+    assert changes == []
 
     widget.hash_value = calc_hash("Play_y")
     assert widget.hash_value == calc_hash("Play_y")
     assert changes[-1][0] == calc_hash("Play_y")
+
+
+def test_hash_widget_initial_name(window):
+    from yonder.gui.widgets.hash_widget import add_hash_widget
+
+    widget = add_hash_widget(0, overrides={0: "*"}, parent=window)
+    assert widget.string_value == "*"
+    widget = add_hash_widget(1234, parent=window)
+    assert widget.string_value == "<?>"
 
 
 # === Generic widgets ===

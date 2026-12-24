@@ -84,7 +84,7 @@ class add_hash_widget(DpgItem):
         self.set_hex(hex)
 
         if initial_string is None:
-            self._on_hash_update(None, dpg.get_value(self._t("hash")), None)
+            self._update_string(default_value)
 
     # === Build =================
 
@@ -164,15 +164,18 @@ class add_hash_widget(DpgItem):
         except ValueError:
             return
 
+        label = self._update_string(hash_val)
+        if self._on_hash_changed:
+            self._on_hash_changed(self._tag, (hash_val, label), self._user_data)
+
+    def _update_string(self, hash_val: Hash) -> str:
         if hash_val in self._overrides:
             label = self._overrides[hash_val]
         else:
             label = lookup_name(hash_val, None)
 
         dpg.set_value(self._t("string"), label or "<?>")
-
-        if self._on_hash_changed:
-            self._on_hash_changed(self._tag, (hash_val, label), self._user_data)
+        return label
 
     def _on_string_update(self, sender: str, label: str, cb_user_data: Any) -> None:
         for key, val in self._overrides.items():
