@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 15:10+0100\n"
+"POT-Creation-Date: 2026-12-24 15:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: zh_CN\n"
@@ -1227,10 +1227,6 @@ msgid "Onto Eternity!"
 msgstr "驶向永恒！"
 
 #: ../../yonder/gui/dialogs/paste_events_dialog.py
-msgid "Events are posted by name, so each one needs a free name."
-msgstr "事件按名称触发，因此每个事件都需要一个未被占用的名称。"
-
-#: ../../yonder/gui/dialogs/paste_events_dialog.py
 msgid "Replace"
 msgstr "查找"
 
@@ -1274,8 +1270,8 @@ msgid "Taken"
 msgstr "已被占用"
 
 #: ../../yonder/gui/dialogs/paste_events_dialog.py
-msgid "Used twice"
-msgstr "重复使用"
+msgid "Duplicate"
+msgstr "名称重复"
 
 #: ../../yonder/gui/dialogs/paste_events_dialog.py
 msgid "OK"
@@ -1284,8 +1280,8 @@ msgstr "可用"
 #: ../../yonder/gui/dialogs/paste_events_dialog.py
 #, python-brace-format
 msgctxt "msg"
-msgid "{num} names still have to be changed"
-msgstr "仍有 {num} 个名称需要修改"
+msgid "{num} conflicts need to be resolved"
+msgstr "还有 {num} 个冲突需要解决"
 
 #: ../../yonder/gui/dialogs/rename_bank_dialog.py
 #, python-brace-format
@@ -3055,4 +3051,14 @@ msgstr "已添加区域音轨 {name}"
 
 #~ msgid "Creating prefetch snippets..."
 #~ msgstr "正在创建预取片段…"
+
+#~ msgid "Events are posted by name, so each one needs a free name."
+#~ msgstr "事件按名称触发，因此每个事件都需要一个未被占用的名称。"
+
+#~ msgid "Used twice"
+#~ msgstr "重复使用"
+
+#~ msgctxt "msg"
+#~ msgid "{num} names still have to be changed"
+#~ msgstr "仍有 {num} 个名称需要修改"
 

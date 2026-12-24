@@ -175,6 +175,8 @@ def test_paste_into_bank(loaded, clipboard):
     app._on_node_selected(None, True, None)
     trigger(app._t("menu/paste_clipboard"), set_value=False)
 
+    # No events, no questions
+    assert not dpg.does_item_exist(app._t("paste_events_dialog"))
     new = app.bnk.hirc.objects[num_nodes:]
     assert len(new) == 3
     root = new[0]
@@ -201,6 +203,7 @@ def test_paste_events(loaded, clipboard):
     assert dpg.get_item_alias(find_dialog("Taken")) == dlg
     click(dlg, "Paste")
     assert len(app.bnk) == num_nodes
+    assert "1 conflicts need to be resolved" in dpg.get_value(f"{dlg}/notification")
 
     dpg.set_value(f"{dlg}/find", "s123")
     dpg.set_value(f"{dlg}/replace", "s987")
@@ -229,7 +232,7 @@ def test_paste_events_dialog(dpg_ctx, demo_bank_path: Path):
     # Names that are free can stay, unnamed events keep their IDs
     assert not dpg.get_item_configuration(dlg._t("notification"))["show"]
     trigger(dlg._t(f"name_{events[1].id}"), "Play_a")
-    assert dpg.get_value(dlg._t(f"status_{events[1].id}")) == "Used twice"
+    assert dpg.get_value(dlg._t(f"status_{events[1].id}")) == "Duplicate"
     click(dlg.tag, "Paste")
     assert not chosen
 

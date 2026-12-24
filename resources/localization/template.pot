@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 15:10+0100\n"
+"POT-Creation-Date: 2026-12-24 15:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1207,10 +1207,6 @@ msgid "Onto Eternity!"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/paste_events_dialog.py
-msgid "Events are posted by name, so each one needs a free name."
-msgstr ""
-
-#: ../../yonder/gui/dialogs/paste_events_dialog.py
 msgid "Replace"
 msgstr ""
 
@@ -1254,7 +1250,7 @@ msgid "Taken"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/paste_events_dialog.py
-msgid "Used twice"
+msgid "Duplicate"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/paste_events_dialog.py
@@ -1264,7 +1260,7 @@ msgstr ""
 #: ../../yonder/gui/dialogs/paste_events_dialog.py
 #, python-brace-format
 msgctxt "msg"
-msgid "{num} names still have to be changed"
+msgid "{num} conflicts need to be resolved"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/rename_bank_dialog.py

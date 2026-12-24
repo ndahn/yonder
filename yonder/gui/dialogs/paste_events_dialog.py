@@ -62,8 +62,6 @@ class paste_events_dialog(DpgItem):
             tag=self.tag,
             on_close=lambda: dpg.delete_item(self.tag),
         ):
-            dpg.add_text(µ("Events are posted by name, so each one needs a free name."))
-
             with dpg.group(horizontal=True):
                 dpg.add_input_text(hint=µ("Replace"), width=150, tag=self._t("find"))
                 dpg.add_input_text(hint=µ("With"), width=150, tag=self._t("replace"))
@@ -121,7 +119,7 @@ class paste_events_dialog(DpgItem):
             elif new_id in self._bnk:
                 status = µ("Taken")
             elif ids.count(new_id) > 1:
-                status = µ("Used twice")
+                status = µ("Duplicate")
             else:
                 status = None
 
@@ -135,7 +133,7 @@ class paste_events_dialog(DpgItem):
         if problems:
             dpg.configure_item(
                 self._t("notification"),
-                default_value=µ("{num} names still have to be changed", "msg").format(
+                default_value=µ("{num} conflicts need to be resolved", "msg").format(
                     num=problems
                 ),
                 show=True,
