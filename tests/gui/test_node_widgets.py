@@ -881,3 +881,44 @@ def test_music_track_user_markers(demo: Soundbank, dpg_ctx, gui_config):
     assert seg.get_marker_pos(mid) == 700.0
     # The loop is kept
     assert seg.get_marker_pos(MarkerId.LoopEnd) == 1000.0
+
+
+# === Music segments ===
+
+
+def marker_table(panel: NodePanel) -> int | str:
+    (table,) = find_items(f"{panel.tag}/musicsegment/markers", type="mvTable")
+    return table
+
+
+def test_segment_markers(demo: Soundbank, dpg_ctx):
+    from yonder.enums import MarkerId
+
+    seg = demo[2012]
+    panel = NodePanel(demo, seg)
+    table = marker_table(panel)
+
+    floats = find_items(table, type="mvInputFloat")
+    trigger(floats[1], 1500.0)
+    assert seg.get_marker_pos(MarkerId.LoopEnd) == 1500.0
+
+    click(table, "+ Add Marker")
+    assert len(seg.markers) == 3
+    assert panel.changed
+
+
+def test_segment_add_marker_after_removal(demo: Soundbank, dpg_ctx):
+    from dpg_helpers import click_remove
+
+    seg = demo[2012]
+    panel = NodePanel(demo, seg)
+    table = marker_table(panel)
+
+    click(table, "+ Add Marker")
+    click_remove(table, 0)
+    click(table, "+ Add Marker")
+
+    # Every row is its own marker
+    assert len(seg.markers) == 3
+    assert len({m.id for m in seg.markers}) == 3
+    assert len(dpg.get_item_children(table, slot=1)) - 1 == 3

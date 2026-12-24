@@ -3,6 +3,7 @@ from typing import Any, Callable, TYPE_CHECKING
 from dearpygui import dearpygui as dpg
 
 from yonder.enums import MarkerId
+from yonder.hash import calc_hash
 from yonder.util import logger
 from yonder.types import MusicSegment, MusicTrack
 from yonder.types.base_types import MusicMarkerWwise
@@ -167,8 +168,14 @@ class add_marker_editor(DpgItem):
     # === DPG callbacks =================================================
 
     def _new_marker(self, done: Callable[[MusicMarkerWwise], None]) -> None:
+        # Find a free name, set_marker would return an existing marker otherwise
+        ids = {m.id for m in self.segment.markers}
+        idx = len(self.segment.markers)
+        while calc_hash(f"m{idx}") in ids:
+            idx += 1
+
         # set_marker already appends to the segment, the table just mirrors it
-        done(self.segment.set_marker(f"m{len(self.segment.markers)}", 0.0))
+        done(self.segment.set_marker(f"m{idx}", 0.0))
 
     def _on_marker_added(
         self,
@@ -237,9 +244,7 @@ class add_marker_editor(DpgItem):
             return
 
         if not track.sources:
-            logger.warning(
-                µ("{track} has no sources", "log").format(track=track)
-            )
+            logger.warning(µ("{track} has no sources", "log").format(track=track))
             return
 
         source = track.sources[0]
