@@ -388,26 +388,29 @@ class Soundbank:
 
         # TODO use the tree instead!
         # Search for any nodes referencing the deleted nodes and clear those references
+        abandoned = set(abandoned)
         for node in self.hirc.objects:
+            # detach also takes care of related data like playlists
             if hasattr(node, "detach"):
                 for ref in abandoned:
                     node.detach(ref)
-            else:
-                for path, ref in node.get_references():
-                    if ref not in abandoned:
-                        continue
 
-                    # Remove reference from an array
-                    parts = path.rsplit("/", maxsplit=1)
-                    if ":" in parts[-1]:
-                        key, _ = path.rsplit(":", maxsplit=1)
-                        parent_value: list[int] = node[key]
-                        # Luckily the X_count fields don't matter to rewwise,
-                        # otherwise we'd have to update them here, too
-                        parent_value.remove(ref)
-                    else:
-                        # Unset reference field
-                        node[path] = 0
+            # Clear references detach doesn't know about (properties, busses, ...)
+            for path, ref in node.get_references():
+                if ref not in abandoned:
+                    continue
+
+                # Remove reference from an array
+                parts = path.rsplit("/", maxsplit=1)
+                if ":" in parts[-1]:
+                    key, _ = path.rsplit(":", maxsplit=1)
+                    parent_value: list[int] = node[key]
+                    # Luckily the X_count fields don't matter to rewwise,
+                    # otherwise we'd have to update them here, too
+                    parent_value.remove(ref)
+                else:
+                    # Unset reference field, property values are floats
+                    node[path] = type(node[path])(0)
 
         self._regenerate_index_table()
 

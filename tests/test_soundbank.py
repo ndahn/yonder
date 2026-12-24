@@ -373,11 +373,6 @@ def test_delete_nodes_clears_scalar_references(small: SmallBank):
     assert small.rsc.id not in small.amx.children
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: delete_nodes only calls detach() on nodes that have it, so their "
-    "other references (properties, busses, ...) are left dangling",
-)
 def test_delete_nodes_clears_property_references(small: SmallBank):
     # Attenuations are referenced through property bundles
     att = next(small.bnk.query(node_type=Attenuation))
@@ -387,18 +382,24 @@ def test_delete_nodes_clears_property_references(small: SmallBank):
     assert small.rsc.get_property(PropID.AttenuationID) in (None, 0)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: delete_nodes sets reference fields to int 0 with a strict set_value, "
-    "which raises for float property values like AttachedPluginFXID",
-)
 def test_delete_nodes_clears_float_references(empty_bank: Soundbank):
     fx = EffectCustom.new(500)
     bus = Bus.new(600, props={PropID.AttachedPluginFXID: 500.0})
     empty_bank.add_nodes(fx, bus)
 
     empty_bank.delete_nodes(fx)
-    assert not bus.get_property(PropID.AttachedPluginFXID)
+    assert bus.get_property(PropID.AttachedPluginFXID) == 0.0
+    assert isinstance(bus.get_property(PropID.AttachedPluginFXID), float)
+
+
+def test_delete_nodes_clears_bus_references(small: SmallBank):
+    bus = Bus.new(600)
+    small.bnk.add_nodes(bus)
+    small.rsc.node_base_params.override_bus_id = bus.id
+
+    small.bnk.delete_nodes(bus)
+    assert small.rsc.node_base_params.override_bus_id == 0
+    assert bus.id not in small.bnk.tree
 
 
 def test_delete_subtree(small: SmallBank):
