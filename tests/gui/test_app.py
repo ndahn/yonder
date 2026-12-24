@@ -305,6 +305,31 @@ def test_delete_event_with_related(loaded, choice: str, deleted: bool, caplog):
     assert (stop_evt.id not in app.event_map) == deleted
 
 
+def test_open_in_graph_designer(loaded):
+    from yonder.gui.widgets import DpgItem
+
+    app = loaded
+    amx = next(app.bnk.query(node_type="ActorMixer"))
+
+    def open_menu(node) -> bool:
+        app.jump_to_node(node)
+        app._open_context_menu(app._selected_root, None, (app._selected_root, node))
+        return dpg.get_item_configuration(app._t("context/designer"))["show"]
+
+    assert not open_menu(amx)
+    assert open_menu(app.bnk[1001])
+    trigger(app._t("context/designer"), set_value=False)
+
+    dlg = DpgItem.get_instance(app._t("graph_designer_dialog"))
+    # Only the loaded rsc, its two sounds and the actor mixer
+    assert len(dlg._g) == 4
+
+    # Loaded into the open designer
+    app.jump_to_node(app.bnk[1010])
+    app.node_open_in_designer()
+    assert len(dlg._g) == 8
+
+
 def test_comparison_and_create_node_dialogs(loaded):
     app = loaded
     app._open_create_node_dialog()

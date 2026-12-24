@@ -1,4 +1,5 @@
-from typing import ClassVar
+from typing import Callable, ClassVar
+from copy import deepcopy
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
@@ -28,6 +29,15 @@ class MSNode(GraphDesignerNode):
         # Used for editing the markers, the real node is built in make_node()
         self._segment = MusicSegment.new(nid)
         self._output_map: dict[str, MSNode] = {}
+
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: MusicSegment) -> "MSNode":
+        ret = super().from_node(bnk, node)
+        ret._segment.markers = deepcopy(node.markers)
+        return ret
+
+    def load_links(self, bnk: Soundbank, node: MusicSegment, link: Callable) -> None:
+        self._load_children(node.children, "Track {}", link)
 
     @property
     def duration(self) -> float:

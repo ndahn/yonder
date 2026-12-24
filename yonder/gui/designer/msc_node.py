@@ -1,4 +1,4 @@
-from typing import Any, ClassVar
+from typing import Any, Callable, ClassVar
 from copy import deepcopy
 from dearpygui import dearpygui as dpg
 
@@ -34,6 +34,20 @@ class MSCNode(GraphDesignerNode):
         # Used for editing the decision tree, the real node is built in make_node()
         self._tree: MusicSwitchContainer = MusicSwitchContainer(self.nid)
         self._tree_editor: add_decision_tree_editor = None
+
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: MusicSwitchContainer) -> "MSCNode":
+        ret = super().from_node(bnk, node)
+        # Only the decision tree is used, which is edited in place
+        ret._tree = deepcopy(node)
+        return ret
+
+    def load_links(
+        self, bnk: Soundbank, node: MusicSwitchContainer, link: Callable
+    ) -> None:
+        for _, branch in self._tree_editor.branches():
+            if branch.node_id > 0:
+                link(self._tree_editor.get_branch_label(branch), branch.node_id)
 
     def build(self, parent: str | int, pos: tuple[float, float] = None) -> None:
         super().build(parent, pos)

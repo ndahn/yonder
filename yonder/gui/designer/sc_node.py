@@ -2,6 +2,7 @@ from typing import Any, ClassVar, Callable
 
 from yonder import Soundbank
 from yonder.util import logger
+from yonder.hash import lookup_name
 from yonder.types import HIRCNode, SwitchContainer
 from yonder.game import get_selected_game
 from yonder.gui.designer.graph_designer_node import GraphDesignerNode
@@ -34,10 +35,29 @@ class SCNode(GraphDesignerNode):
         self._switch_group_widget: add_state_value_input = None
         self._switch_widgets: dict[str, add_state_value_input] = {}
 
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: SwitchContainer) -> "SCNode":
+        ret = super().from_node(bnk, node)
+        ret.switch_group = node.group_id
+        ret._switch_group_name = lookup_name(node.group_id)
+        return ret
+
+    def load_links(self, bnk: Soundbank, node: SwitchContainer, link: Callable) -> None:
+        num_linked = 0
+        for group in node.switch_groups:
+            for child in group.nodes:
+                label = f"Switch {num_linked}"
+                if link(label, child):
+                    self._switch_widgets[label].value = group.switch_id
+                    num_linked += 1
+
+        self._on_switch_changed(None, None, None)
+
     def build_body(self) -> None:
         self._switch_group_widget = add_state_value_input(
             self._game.game_syncs.states,
             self._on_switch_group_changed,
+            default_value=self.switch_group or "",
             tag=self._wtag("switch_group"),
         )
 

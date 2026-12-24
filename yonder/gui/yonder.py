@@ -746,6 +746,12 @@ class BanksOfYonder(DpgItem):
                     tag=self._t("context/compare_right"),
                 )
 
+            dpg.add_menu_item(
+                label=µ("Open in Graph Designer", "menu"),
+                callback=self.node_open_in_designer,
+                tag=self._t("context/designer"),
+            )
+
             dpg.add_separator()
 
             with dpg.menu(label=µ("Copy", "menu"), tag=self._t("context/copy")):
@@ -1659,6 +1665,10 @@ class BanksOfYonder(DpgItem):
         # Hide or show context menu items depending on what is selected
         has_attach = hasattr(self._selected_node, "attach")
         dpg.configure_item(self._t("context/attach"), show=has_attach)
+        dpg.configure_item(
+            self._t("context/designer"),
+            show=graph_designer_dialog.can_load(self._selected_node),
+        )
 
         dpg.set_item_pos(self._t("context_menu"), dpg.get_mouse_pos())
         dpg.show_item(self._t("context_menu"))
@@ -2302,19 +2312,31 @@ class BanksOfYonder(DpgItem):
         create_node_dialog(self.bnk, on_node_created, tag=tag)
         center_window(tag)
 
-    def _open_graph_designer_dialog(self) -> None:
+    def _open_graph_designer_dialog(
+        self, *, add_default_nodes: bool = True
+    ) -> graph_designer_dialog:
         tag = self._t("graph_designer_dialog")
         if dpg.does_item_exist(tag):
             dpg.show_item(tag)
             dpg.focus_item(tag)
-            return
+            return DpgItem.get_instance(tag)
 
         def on_graph_created(nodes: list[HIRCNode]) -> None:
             self.add_pinned_objects(nodes)
             self.regenerate()
 
-        graph_designer_dialog(self.bnk, on_graph_created, tag=tag)
+        dlg = graph_designer_dialog(
+            self.bnk, on_graph_created, add_default_nodes=add_default_nodes, tag=tag
+        )
         center_window(tag)
+        return dlg
+
+    def node_open_in_designer(self) -> None:
+        if not self._selected_node:
+            return
+
+        dlg = self._open_graph_designer_dialog(add_default_nodes=False)
+        dlg.load_hierarchy(self._selected_node)
 
     def _open_settings_dialog(self) -> None:
         tag = self._t("settings_dialog")

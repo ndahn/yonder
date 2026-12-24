@@ -29,6 +29,14 @@ class LCNode(GraphDesignerNode):
         # TODO layer configs
         pass
 
+    def load_links(self, bnk: Soundbank, node: LayerContainer, link: Callable) -> None:
+        for label, child in self._load_children(node.children, "Item {}", link):
+            # Each child has a single layer in the designer
+            layers = node.get_layers_for(child)
+            layer = f"Layer {node.layers.index(layers[0])}" if layers else NO_LAYER
+            dpg.set_value(self._layer_widgets[label], layer)
+            self._on_layer_changed(None, layer, label)
+
     def add_terminal(
         self,
         label: str,

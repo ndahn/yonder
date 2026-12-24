@@ -116,6 +116,7 @@ class GraphDesignerNode:
     - `make_node` to create the HIRC node (and apply the widget values)
     - `connect` if the default "parent attaches child" is not what the link means
     - `validate` to refuse building until the node is configured properly
+    - `from_node` and `load_links` to load an existing HIRC node
 
     Terminals are identified by a label that is unique per node and direction.
     Their dpg tags are derived from the node id, so they survive as long as
@@ -394,7 +395,7 @@ class GraphDesignerNode:
                 if issubclass(self.node_type, PropertyMixin):
                     with dpg.tree_node(label=µ("Properties"), span_text_width=True):
                         add_properties_table(
-                            {},
+                            dict(self.properties),
                             self._on_update_properties,
                             label=None,
                             compact=True,
@@ -445,6 +446,47 @@ class GraphDesignerNode:
         self.properties = props
 
     # === Hooks =========================================================
+
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: HIRCNode) -> GraphDesignerNode:
+        """A new designer node set up like an existing HIRC node.
+
+        Deriving classes extend this to take over their own settings. The links
+        are restored once the node is built, see `load_links`.
+        """
+        ret = cls(bnk)
+        if isinstance(node, PropertyMixin):
+            ret.properties = {p.prop_enum: p.value for p in node.properties}
+
+        return ret
+
+    def load_links(
+        self, bnk: Soundbank, node: HIRCNode, link: Callable[..., bool]
+    ) -> None:
+        """Restore the links of the node this one was loaded from.
+
+        Call ``link(output, node_id, input="Playback")`` for every node that
+        `node` refers to, in terminal order. It returns whether the link was
+        made, which is when containers grow their next terminal.
+        """
+        pass
+
+    def _load_children(
+        self,
+        children: Iterable[int],
+        terminal: str,
+        link: Callable[..., bool],
+        input: str = "Playback",
+    ) -> list[tuple[str, int]]:
+        """Link children to consecutive terminals, e.g. "Item {}" for "Item 0",
+        "Item 1", ... Returns the linked terminals and children."""
+        linked = []
+        for child in children:
+            label = terminal.format(len(linked))
+            if link(label, child, input):
+                linked.append((label, child))
+
+        return linked
 
     def build_body(self) -> None:
         """Add widgets to the node's static attribute. For deriving classes."""

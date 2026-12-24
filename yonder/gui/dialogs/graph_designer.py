@@ -7,7 +7,7 @@ from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
 from yonder.hash import calc_hash
-from yonder.types import HIRCNode
+from yonder.types import Action, ActorMixer, HIRCNode
 from yonder.gui.localization import µ
 from yonder.util import logger
 from yonder.gui import style
@@ -22,7 +22,37 @@ from yonder.gui.designer import (
     designer_node_categories,
     get_templates,
     default_nodes,
+    ActionNode,
+    AMXNode,
+    EventNode,
+    LCNode,
+    MRSCNode,
+    MSCNode,
+    MSNode,
+    MTNode,
+    ReferenceNode,
+    RSCNode,
+    SCNode,
+    SoundNode,
 )
+
+
+# The designer nodes existing HIRC nodes can be loaded into, by HIRC type
+_loadable_nodes: dict[type[HIRCNode], type[GraphDesignerNode]] = {
+    cls.node_type: cls
+    for cls in (
+        ActionNode,
+        EventNode,
+        LCNode,
+        MRSCNode,
+        MSCNode,
+        MSNode,
+        MTNode,
+        RSCNode,
+        SCNode,
+        SoundNode,
+    )
+}
 
 
 @dataclass
@@ -282,6 +312,27 @@ class graph_designer_dialog(DpgItem):
     def _add_template(self, sender: str, user_data: Any, key: str) -> None:
         get_templates()[key](self, self._bnk)
         self.auto_layout()
+
+    def _add_reference(self, node: int | HIRCNode) -> ReferenceNode:
+        ref: ReferenceNode = self.add_node(ReferenceNode(self._bnk))
+        ref.select(node)
+        return ref
+
+    def _link_to_parent(self, node: GraphDesignerNode, parent_id: int) -> None:
+        """Attach a loaded node to the existing parent of its original."""
+        parent = self._bnk.get(parent_id)
+
+        if parent is None or isinstance(parent, ActorMixer):
+            # Usually an actor mixer in the game's main bank
+            stand_in = self.add_node(AMXNode(self._bnk))
+            stand_in._amx_selector.selected_node = parent or parent_id
+            output = "Child 0"
+        else:
+            stand_in = self._add_reference(parent)
+            stand_in.set_mode("Source")
+            output = "Child"
+
+        self.link_nodes(stand_in, output, node, "Playback")
 
     def _get_node(self, nid: int) -> GraphDesignerNode:
         data = self._g.nodes.get(nid)
@@ -692,6 +743,86 @@ class graph_designer_dialog(DpgItem):
             node = self._get_node(nid)
             if node and dpg.does_item_exist(node.node_tag):
                 dpg.set_item_pos(node.node_tag, (gnode.pos[0] + ox, gnode.pos[1] + oy))
+
+    @staticmethod
+    def can_load(node: HIRCNode) -> bool:
+        """Whether `load_hierarchy` can start from this node."""
+        return type(node) in _loadable_nodes and not isinstance(node, Action)
+
+    def load_hierarchy(self, root: HIRCNode) -> None:
+        """Add an existing hierarchy to the canvas, e.g. to create a similar one.
+
+        The loaded nodes get new IDs, so creating them adds a copy that is
+        attached to the same parent as `root`. Events bring the hierarchy they
+        play. Actions target the loaded copy of a node if there is one, and the
+        existing node otherwise, which is also used for whatever the designer
+        cannot load.
+
+        Every node is linked to one parent terminal only, so a child that is
+        used more than once, e.g. by several branches of a decision tree, is
+        only linked the first time.
+        """
+        loaded: dict[int, GraphDesignerNode] = {}
+
+        def load(node: HIRCNode) -> GraphDesignerNode:
+            designer_node = _loadable_nodes[type(node)].from_node(self._bnk, node)
+            self.add_node(designer_node)
+            loaded[node.id] = designer_node
+
+            def link(output: str, nid: int, input: str = "Playback") -> bool:
+                return load_link(designer_node, output, nid, input)
+
+            designer_node.load_links(self._bnk, node, link)
+            return designer_node
+
+        def load_link(
+            source: GraphDesignerNode, output: str, nid: int, input: str
+        ) -> bool:
+            target = loaded.get(nid)
+            node = self._bnk.get(nid)
+
+            if target is None:
+                # Actions don't own their targets, so they keep the original
+                if isinstance(source, ActionNode) or type(node) not in _loadable_nodes:
+                    target = self._add_reference(node or nid)
+                    input = "Parent"
+                else:
+                    try:
+                        target = load(node)
+                    except ValueError as e:
+                        logger.warning(
+                            µ("Could not load {node}: {error}", "log").format(
+                                node=node, error=e
+                            )
+                        )
+                        return False
+
+            elif self._g.has_edge(source.nid, target.nid) or (
+                input not in target.shared_inputs
+                and self._get_edges_at(target.nid, input, True)
+            ):
+                logger.warning(
+                    µ(
+                        "{node} is used more than once, linking it only once", "log"
+                    ).format(node=node)
+                )
+                return False
+
+            self.link_nodes(source, output, target, input)
+            return bool(self._get_edges_at(source.nid, output, False))
+
+        load(root)
+
+        for nid, designer_node in loaded.items():
+            parent = getattr(self._bnk[nid], "parent", 0)
+            if (
+                parent
+                and "Playback" in designer_node.get_terminals(True)
+                and not self._get_edges_at(designer_node.nid, "Playback", True)
+            ):
+                self._link_to_parent(designer_node, parent)
+
+        self.auto_layout()
 
     def build_nodes(self) -> list[HIRCNode]:
         """Turn the graph into HIRC nodes and add them to the soundbank.

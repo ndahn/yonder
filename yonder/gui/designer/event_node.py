@@ -1,8 +1,9 @@
-from typing import ClassVar
+from typing import Callable, ClassVar
 
 from yonder import Soundbank
 from yonder.gui.designer.graph_designer_node import GraphDesignerNode
 from yonder.gui.localization import μ
+from yonder.enums import ActionType
 from yonder.types import HIRCNode, Action, Event
 
 
@@ -26,6 +27,28 @@ class EventNode(GraphDesignerNode):
         self.name = name
 
         self.extra_actions: list[str] = []
+
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: Event) -> "EventNode":
+        ret = super().from_node(bnk, node)
+        # The play and stop events are both named after us
+        ret.name = node.get_name("").removeprefix("Play_").removeprefix("Stop_")
+        return ret
+
+    def load_links(self, bnk: Soundbank, node: Event, link: Callable) -> None:
+        # Play/Stop stands for the actions we create ourselves, so the first of
+        # these is linked to its target instead
+        own_types = (ActionType.Play, ActionType.StopE, ActionType.StopEO)
+        target_linked = False
+        extras = []
+
+        for action in node.get_action_nodes(bnk):
+            if not target_linked and action.action_type_enum in own_types:
+                target_linked = link("Play/Stop", action.external_id, "Event")
+            else:
+                extras.append(action.id)
+
+        self._load_children(extras, "Extra{}", link, "Event")
 
     def build_body(self) -> None:
         pass
@@ -89,7 +112,7 @@ class EventNode(GraphDesignerNode):
 
         play_act = Action.new_play(bnk.new_id(), target, bank_id=bnk.bank_id)
         play_evt = Event.new(f"Play_{self.node_id()}", [play_act.id] + extras)
-        
+
         stop_act = Action.new_stop(bnk.new_id(), target)
         stop_evt = Event.new(f"Stop_{self.node_id()}", [stop_act.id])
 

@@ -1,4 +1,5 @@
-from typing import Any, ClassVar
+from typing import Any, Callable, ClassVar
+from copy import deepcopy
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
@@ -34,6 +35,25 @@ class MRSCNode(GraphDesignerNode):
 
         self.playlist: PlaylistTreeItem = default_tree
         self._playlist_editor: add_music_playlist_editor = None
+
+    @classmethod
+    def from_node(
+        cls, bnk: Soundbank, node: MusicRandomSequenceContainer
+    ) -> "MRSCNode":
+        ret = super().from_node(bnk, node)
+        if node.playlist_items:
+            items = deepcopy(node.playlist_items)
+            ret.playlist = PlaylistTreeItem.from_playlist(items)
+
+        return ret
+
+    def load_links(
+        self, bnk: Soundbank, node: MusicRandomSequenceContainer, link: Callable
+    ) -> None:
+        for leaf in self.playlist.leaves():
+            if leaf.item.segment_id:
+                label = self._playlist_editor.get_playlist_item_label(leaf.item)
+                link(label, leaf.item.segment_id)
 
     def build(self, parent: str | int, pos: tuple[float, float] = None) -> None:
         super().build(parent, pos)

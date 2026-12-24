@@ -1,4 +1,4 @@
-from typing import Any, ClassVar
+from typing import Any, Callable, ClassVar
 from enum import Enum
 from dearpygui import dearpygui as dpg
 
@@ -11,6 +11,7 @@ from yonder.enums import (
     PropID,
     ValueMeaning,
 )
+from yonder.hash import lookup_name
 from yonder.types import HIRCNode, Action, Event
 from yonder.types.action import get_valid_action_scopes, resolve_action_type
 from yonder.game import get_selected_game
@@ -67,6 +68,11 @@ _NO_SCOPE_VERBS = (ActionVerb.PlayEvent, ActionVerb.SetState, ActionVerb.SetSwit
 _NO_TARGET_VERBS = _NO_SCOPE_VERBS + (ActionVerb.SetGameParameter,)
 
 
+def _default_meaning(verb: ActionVerb) -> ValueMeaning:
+    # Same as the constructors in `Action`, which depend on what is being set
+    return ValueMeaning.Offset if verb in _SET_PROP_VERBS else ValueMeaning.Default
+
+
 class ActionNode(GraphDesignerNode):
     """An Action that starts, stops, or otherwise modifies playback of a hierarchy."""
 
@@ -107,7 +113,7 @@ class ActionNode(GraphDesignerNode):
             "value": 0.0,
             "value_min": 0.0,
             "value_max": 0.0,
-            "meaning": ValueMeaning.Default,
+            "meaning": _default_meaning(action_verb),
             "fade_curve": CurveInterpolation.Linear,
             "master_resume": False,
             "is_bus": False,
@@ -124,6 +130,54 @@ class ActionNode(GraphDesignerNode):
         # Terminals only exist once the node is built, so the initial verb has
         # to be applied from here rather than from build_body
         self._apply_verb(self.action_verb)
+        self._load_group_params()
+
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: Action) -> "ActionNode":
+        # Raises for verbs we don't know
+        verb = node.action_type_enum.verb()
+        if verb not in _VERB_PARAMS:
+            raise ValueError(f"Action verb {verb.name} is not supported yet")
+
+        ret = super().from_node(bnk, node)
+        ret.action_verb = verb
+        ret.action_scope = node.scope or ret.action_scope
+
+        p = ret.params
+        params = node.params
+        p["is_bus"] = bool(node.is_bus)
+        p["fade_curve"] = CurveInterpolation(getattr(params, "fade_curve", 0))
+        p["master_resume"] = bool(getattr(params, "resume", 0))
+
+        # The value being set, randomized within a range
+        value = getattr(params, "set_ak_prop", None) or getattr(
+            params, "set_game_parameter", None
+        )
+        if value:
+            rand = value.randomizer_modifier
+            p.update(value=rand.base, value_min=rand.min, value_max=rand.max)
+            p["meaning"] = ValueMeaning(value.value_meaning)
+
+        if seek := getattr(params, "seek", None):
+            p["position"] = seek.randomizer_modifier.base
+            p["relative"] = bool(seek.is_seek_relative_to_duration)
+            p["snap"] = bool(seek.snap_to_nearest_marker)
+
+        if verb == ActionVerb.PlayEvent:
+            p["event"] = node.external_id
+        elif verb == ActionVerb.SetGameParameter:
+            p["rtpc"] = node.external_id
+        elif verb in (ActionVerb.SetSwitch, ActionVerb.SetState):
+            # Both use the switch params, see Action.new_set_state
+            kind = "switch" if verb == ActionVerb.SetSwitch else "state"
+            p[f"{kind}_group"] = params.switch_group_id
+            p[f"{kind}_value"] = params.switch_state_id
+
+        return ret
+
+    def load_links(self, bnk: Soundbank, node: Action, link: Callable) -> None:
+        if "Target" in self.get_terminals(False) and node.external_id:
+            link("Target", node.external_id, "Event")
 
     def build_body(self) -> None:
         dpg.add_combo(
@@ -189,7 +243,9 @@ class ActionNode(GraphDesignerNode):
                 ),
             )
             with dpg.tooltip(dpg.last_item(), user_data="relative"):
-                dpg.add_text(µ("Treat the position as a fraction of the duration", "tips"))
+                dpg.add_text(
+                    µ("Treat the position as a fraction of the duration", "tips")
+                )
 
             self._add_param(
                 "snap",
@@ -307,7 +363,9 @@ class ActionNode(GraphDesignerNode):
                 ),
             )
             with dpg.tooltip(dpg.last_item(), user_data="meaning"):
-                dpg.add_text(µ("Whether the value replaces or offsets the current one", "tips"))
+                dpg.add_text(
+                    µ("Whether the value replaces or offsets the current one", "tips")
+                )
 
             self._add_param(
                 "master_resume",
@@ -514,13 +572,6 @@ class ActionNode(GraphDesignerNode):
         else:
             dpg.hide_item(scope_widget)
 
-        # The constructors in `Action` default to different meanings depending
-        # on what is being set, so follow them when the verb changes
-        if verb in _SET_PROP_VERBS:
-            self._set_param("meaning", ValueMeaning.Offset)
-        elif verb == ActionVerb.SetGameParameter:
-            self._set_param("meaning", ValueMeaning.Default)
-
         # Target terminal
         self.sync_terminals([] if verb in _NO_TARGET_VERBS else ["Target"], False)
 
@@ -542,6 +593,30 @@ class ActionNode(GraphDesignerNode):
             self._wtag(param), value.name if isinstance(value, Enum) else value
         )
 
+    def _load_group_params(self) -> None:
+        """Show the param values the value widgets are not built from."""
+        p = self.params
+        syncs = self._game.game_syncs
+
+        if p["event"]:
+            self._param_widgets["event"].selected_node = self._bnk.get(
+                p["event"], p["event"]
+            )
+
+        if p["rtpc"]:
+            self._param_widgets["rtpc"].value = p["rtpc"]
+
+        for kind, groups in (("switch", syncs.switches), ("state", syncs.states)):
+            group = p[f"{kind}_group"]
+            if not group:
+                continue
+
+            name = lookup_name(group)
+            setattr(self, f"_{kind}_group_name", name)
+            self._param_widgets[f"{kind}_group"].value = group
+            self._param_widgets[f"{kind}_value"].items = groups.get(name, [])
+            self._param_widgets[f"{kind}_value"].value = p[f"{kind}_value"]
+
     def _update_group_values(self, param: str, values: list[str]) -> None:
         widget: add_state_value_input = self._param_widgets[param]
         widget.items = values
@@ -554,9 +629,13 @@ class ActionNode(GraphDesignerNode):
     def _on_action_verb_changed(
         self, sender: str, action_verb: str, user_data: Any
     ) -> None:
-        if not self._apply_verb(ActionVerb[action_verb]):
+        verb = ActionVerb[action_verb]
+        if not self._apply_verb(verb):
             # Put the combo back to what the node actually is
             dpg.set_value(sender, self.action_verb.name)
+            return
+
+        self._set_param("meaning", _default_meaning(verb))
 
     def _on_action_scope_changed(
         self, sender: str, action_scope: str, user_data: Any

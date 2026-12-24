@@ -22,6 +22,7 @@ from yonder import util
 from yonder.util import logger
 from yonder.gui import config as config_module
 from yonder.gui import frame_tasks, style
+from yonder.gui.designer import graph_designer_node
 from yonder.gui.icons import load_icons
 from yonder.gui.localization import set_active_language
 from yonder.gui.widgets.notifications import global_notification_man
@@ -89,6 +90,8 @@ def dpg_ctx(gui_config, logged_errors, monkeypatch):
     style.init_themes()
     load_icons()
     frame_tasks.clear()
+    # Cached for the app's lifetime, but each test has its own context
+    graph_designer_node._node_theme.cache_clear()
 
     with dpg.window(tag="test_window") as window:
         pass

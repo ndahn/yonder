@@ -10,7 +10,11 @@ from yonder.gui.widgets import add_select_node
 
 
 class ReferenceNode(GraphDesignerNode):
-    """A reference to or from another node."""
+    """A reference to or from another node.
+
+    Takes on the type of the node it points to, so links are checked as if
+    they were made to that node.
+    """
 
     node_type: ClassVar[type[HIRCNode]] = HIRCNode
     label: ClassVar[str] = "Reference"
@@ -41,6 +45,7 @@ class ReferenceNode(GraphDesignerNode):
     def build_body(self) -> None:
         self._node_selector = add_select_node(
             self._bnk,
+            callback=self._on_node_selected,
             textbox_width=self.body_width,
             tag=self._wtag("node_selector"),
         )
@@ -48,6 +53,7 @@ class ReferenceNode(GraphDesignerNode):
             ["Target", "Source"],
             default_value="Target",
             callback=self._on_mode_changed,
+            tag=self._wtag("mode"),
         )
         with dpg.tooltip(dpg.last_item()):
             dpg.add_text(
@@ -57,6 +63,21 @@ class ReferenceNode(GraphDesignerNode):
                 wrap=240,
                 color=style.yellow,
             )
+
+    def select(self, node: int | HIRCNode) -> None:
+        """Point to an existing node, or to the ID of one in another bank."""
+        self._node_selector.selected_node = node
+        self._on_node_selected()
+
+    def set_mode(self, mode: str) -> None:
+        """Whether the node is the "Target" or the "Source" of the link."""
+        dpg.set_value(self._wtag("mode"), mode)
+        self._on_mode_changed(None, mode, None)
+
+    def _on_node_selected(self, *args: Any) -> None:
+        node = self._node_selector.selected_node
+        # Shadows the class variable, like BusNode
+        self.node_type = type(node) if isinstance(node, HIRCNode) else HIRCNode
 
     def _on_mode_changed(self, sender: str, mode: str, user_data: Any) -> None:
         if mode == "Source":
@@ -78,18 +99,14 @@ class ReferenceNode(GraphDesignerNode):
             logger.warning("Select a target node first")
             return False
 
-        # Stand in for the node we point to, i.e. check the link against its
-        # type rather than against HIRCNode
-        node_type = type(node) if isinstance(node, HIRCNode) else self.node_type
-
         if source is self:
             # We are the parent of whatever is connected to us
             return input in ("Playback", "Parent") and can_reference(
-                node_type, target.node_type
+                self.node_type, target.node_type
             )
 
         if target is self:
-            return can_reference(source.node_type, node_type)
+            return can_reference(source.node_type, self.node_type)
 
         return super().link_valid(source, output, target, input)
 

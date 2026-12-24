@@ -8,6 +8,7 @@ from yonder.enums import SourceType
 from yonder.wem import get_wem_metadata, wav2wem
 from yonder.util import get_temp_dir
 from yonder.gui import μ, get_config
+from yonder.gui.helpers import get_sound_path
 from yonder.gui.widgets import add_generic_widget
 from yonder.gui.designer.graph_designer_node import GraphDesignerNode
 
@@ -31,6 +32,14 @@ class SoundNode(GraphDesignerNode):
 
         self.wem_path: Path = wem_path
         self._duration = 0.0
+
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: Sound) -> "SoundNode":
+        ret = super().from_node(bnk, node)
+        ret._on_wem_path_changed(
+            None, get_sound_path(bnk, node.source_id, node.source_type), None
+        )
+        return ret
 
     @property
     def duration(self) -> float:

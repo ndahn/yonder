@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 11:01+0100\n"
+"POT-Creation-Date: 2026-12-24 11:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -950,6 +950,18 @@ msgstr ""
 #, python-brace-format
 msgctxt "log"
 msgid "Created {count} nodes"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "log"
+msgid "Could not load {node}: {error}"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "log"
+msgid "{node} is used more than once, linking it only once"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/graph_designer.py
@@ -2522,6 +2534,11 @@ msgstr ""
 
 #: ../../yonder/gui/yonder.py
 msgid "As right side"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+msgctxt "menu"
+msgid "Open in Graph Designer"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py

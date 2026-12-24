@@ -1,4 +1,4 @@
-from typing import Any, ClassVar
+from typing import Any, Callable, ClassVar
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
@@ -31,6 +31,19 @@ class RSCNode(GraphDesignerNode):
         self.mode = mode
         self.random_mode = random_mode
         self.loop_count = loop_count
+
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: RandomSequenceContainer) -> "RSCNode":
+        ret = super().from_node(bnk, node)
+        ret.mode = PlaybackMode(node.mode)
+        ret.random_mode = RandomMode(node.random_mode)
+        ret.loop_count = node.loop_count
+        return ret
+
+    def load_links(
+        self, bnk: Soundbank, node: RandomSequenceContainer, link: Callable
+    ) -> None:
+        self._load_children(node.children, "Item {}", link)
 
     def build_body(self) -> None:
         dpg.add_combo(

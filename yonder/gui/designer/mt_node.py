@@ -8,6 +8,7 @@ from yonder.enums import SourceType
 from yonder.wem import get_wem_metadata, wav2wem
 from yonder.util import get_temp_dir
 from yonder.gui import μ, get_config
+from yonder.gui.helpers import get_sound_path
 from yonder.gui.widgets import add_generic_widget
 from yonder.gui.designer.graph_designer_node import GraphDesignerNode
 
@@ -48,6 +49,19 @@ class MTNode(GraphDesignerNode):
             tag=self._wtag("wem_path"),
         )
         # TODO trims
+
+    @classmethod
+    def from_node(cls, bnk: Soundbank, node: MusicTrack) -> "MTNode":
+        ret = super().from_node(bnk, node)
+        if node.sources:
+            # The designer only knows tracks with a single source
+            source = node.sources[0]
+            wem = get_sound_path(
+                bnk, source.media_information.source_id, source.source_type
+            )
+            ret._on_wem_path_changed(None, wem, None)
+
+        return ret
 
     @property
     def duration(self) -> float:

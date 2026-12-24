@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 11:01+0100\n"
+"POT-Creation-Date: 2026-12-24 11:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: zh_CN\n"
@@ -971,6 +971,18 @@ msgstr "该连接会形成循环"
 msgctxt "log"
 msgid "Created {count} nodes"
 msgstr "已创建 {count} 个节点"
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "log"
+msgid "Could not load {node}: {error}"
+msgstr "无法加载 {node}：{error}"
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "log"
+msgid "{node} is used more than once, linking it only once"
+msgstr "{node} 被多次使用，仅连接一次"
 
 #: ../../yonder/gui/dialogs/graph_designer.py
 msgctxt "msg"
@@ -2545,6 +2557,11 @@ msgstr "作为左侧"
 #: ../../yonder/gui/yonder.py
 msgid "As right side"
 msgstr "作为右侧"
+
+#: ../../yonder/gui/yonder.py
+msgctxt "menu"
+msgid "Open in Graph Designer"
+msgstr "在图形设计器中打开"
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
