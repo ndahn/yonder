@@ -44,6 +44,20 @@ def test_hash_widget_initial_name(window):
     assert widget.string_value == "<?>"
 
 
+def test_flag_checkboxes_invalid_flags(window, logged_errors):
+    from enum import IntFlag
+    from yonder.gui.widgets.flags_widget import add_flag_checkboxes
+
+    class Flags(IntFlag):
+        A = 1
+        B = 2
+
+    tag = add_flag_checkboxes(Flags, None, active_flags="x", parent=window)
+    assert logged_errors
+    logged_errors.clear()
+    assert dpg.get_value(f"{tag}_numeric") == 0
+
+
 # === Generic widgets ===
 
 

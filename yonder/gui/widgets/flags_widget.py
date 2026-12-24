@@ -70,10 +70,10 @@ def add_flag_checkboxes(
         except ValueError:
             logger.error(
                 µ("{active_flags} is not valid for flag type {type}", "log").format(
-                    flag=active_flags, type=flag_type.__name__
+                    active_flags=active_flags, type=flag_type.__name__
                 )
             )
-            active_flags = 0
+            active_flags = flag_type(0)
 
     with dpg.group(parent=parent, tag=base_tag):
         dpg.add_input_int(
