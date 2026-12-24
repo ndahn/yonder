@@ -1515,11 +1515,15 @@ def _create_attributes_musictrack(
     def on_clips_changed(
         sender: str, curves: list[GraphCurve], cb_user_data: Any
     ) -> None:
+        # clip_index is the playlist entry a curve applies to. The table can't
+        # pick one, so curves keep theirs and new ones go to the first clip
+        clip_indices = [c.clip_index for c in node.clip_items]
         node.clip_items.clear()
         for idx, curve in enumerate(curves):
             auto_type = ClipAutomationType[curve.curve_type]
+            clip_index = clip_indices[idx] if idx < len(clip_indices) else 0
             node.clip_items.append(
-                ClipAutomation(idx, auto_type, graph_points=curve.points)
+                ClipAutomation(clip_index, auto_type, graph_points=curve.points)
             )
 
         on_node_changed(base_tag, node, user_data)

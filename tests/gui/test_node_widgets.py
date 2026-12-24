@@ -1140,3 +1140,34 @@ def test_attenuation_curve_edits_survive(demo: Soundbank, attenuation, dpg_ctx):
     assert len(attenuation.curves) == count + 1
     # The earlier edit is kept
     assert attenuation.curves[0].points[0].to == -42.0
+
+
+def test_track_clip_edits_keep_clip_index(demo: Soundbank, dpg_ctx):
+    from copy import deepcopy
+    from yonder.enums import ClipAutomationType
+    from yonder.gui.widgets import DpgItem
+    from yonder.gui.widgets.editable_table import add_curves_table
+    from yonder.types.base_types import RTPCGraphPoint
+
+    track = demo[2013]
+    track.add_clip_automation(
+        ClipAutomationType.FadeIn, [RTPCGraphPoint(0.0, 0.0)], clip_index=1
+    )
+    panel = NodePanel(demo, track)
+
+    # The curves table shares its tag with the table it wraps
+    tables = [DpgItem.get_instance(item) for item in find_items(panel.tag)]
+    curves = next(
+        t._on_add.__self__
+        for t in tables
+        if isinstance(
+            getattr(getattr(t, "_on_add", None), "__self__", None), add_curves_table
+        )
+    )
+
+    # clip_index is the playlist entry, not the curve's position
+    edited = deepcopy(curves.curves[0])
+    edited.points[0].to = 0.5
+    curves._on_curve_changed(None, edited, 0)
+    assert track.clip_items[0].clip_index == 1
+    assert track.clip_items[0].graph_points[0].to == 0.5
