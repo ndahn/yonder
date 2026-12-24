@@ -881,7 +881,7 @@ def create_area_bgm(
     area_msc = MusicSwitchContainer.new(
         calc_hash(name),
         [(arg, GroupType.State) for arg in location_tree.all_args()],
-        props=properties | {PropID.Priority: 80.0},
+        props={PropID.Priority: 80.0} | properties,
         parent=master,
     )
     new_nodes.append(area_msc)
@@ -969,7 +969,7 @@ def create_ambience(
     ambience_msc = MusicSwitchContainer.new(
         bnk.new_id(),
         [(arg, GroupType.State) for arg in location_tree.all_args()],
-        props=properties | {PropID.Priority: 80.0},
+        props={PropID.Priority: 80.0} | properties,
         parent=master,
     )
     new_nodes.append(ambience_msc)

@@ -79,3 +79,21 @@ def test_create_area_bgm(empty_bank: Soundbank, wem: Path, master_branch):
     for node in nodes:
         verify_values(node, True)
 
+
+def test_create_area_bgm_properties(empty_bank: Soundbank, wem: Path):
+    master = MusicSwitchContainer.new(
+        empty_bank.new_id(), [("CommonPlaceType", GroupType.State)]
+    )
+    empty_bank.add_nodes(master)
+
+    nodes = create_area_bgm(
+        empty_bank,
+        master,
+        ["AreaA"],
+        _location_tree(wem),
+        properties={PropID.Priority: 50.0, PropID.Volume: -3.0},
+    )
+
+    # User properties take precedence over the defaults
+    assert nodes[0].get_property(PropID.Priority) == 50.0
+    assert nodes[0].get_property(PropID.Volume) == -3.0
