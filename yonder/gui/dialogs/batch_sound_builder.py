@@ -174,10 +174,10 @@ class create_batch_sound_builder_dialog(DpgItem):
         del g.soundfiles[idx]
         del g.layers[idx]
 
-        # Condense
-        for i, layer in enumerate(g.layers):
-            if layer >= idx:
-                g.layers[i] = layer - 1
+        # Condense the remaining layer ids to 0..n-1. Sounds may share a layer,
+        # so the ids are unrelated to the index of the removed sound.
+        layer_ids = {layer: i for i, layer in enumerate(sorted(set(g.layers)))}
+        g.layers = [layer_ids[layer] for layer in g.layers]
 
         self._w_groups.refresh()
         self._refresh_layers_table()

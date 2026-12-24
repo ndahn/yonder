@@ -218,10 +218,6 @@ def test_remove_sound(builder, file_dialogs, wems):
     assert dlg.groups[0].layers == [0, 1]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: removing a sound can leave another sound in layer -1",
-)
 def test_remove_sound_keeps_layers_valid(builder, file_dialogs, wems):
     dlg = builder
     add_sounds(dlg, file_dialogs, wems)
