@@ -275,9 +275,6 @@ def test_settings_hash_dicts(settings, gui_config, file_dialogs, tmp_path):
     assert lookup_name(calc_hash("yonder_settings_test")) == "yonder_settings_test"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: a new cache size only takes effect after a restart"
-)
 def test_settings_cache_size(settings, gui_config, monkeypatch):
     from yonder import util
     from yonder.util import get_max_temp_size

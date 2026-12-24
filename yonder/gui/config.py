@@ -154,6 +154,7 @@ class Config:
     def refresh(self) -> None:
         # Not a full reload, just makes sure that any changes are applied
         self.load_hash_dicts()
+        set_max_temp_size(self.max_cache_size_mb)
 
 
 _config: Config = None
