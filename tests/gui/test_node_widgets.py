@@ -49,16 +49,6 @@ def node_of_type(bnk: Soundbank, type_name: str) -> HIRCNode:
 # === Switch container ===
 
 
-def switch_rows(panel: NodePanel, switch_id: int) -> list[int | str]:
-    """The node id inputs of a switch's table."""
-    switch_tag = f"{panel.tag}/node_{panel.node.id}/switch_{switch_id}"
-    return find_items(
-        switch_tag,
-        type="mvInputText",
-        predicate=lambda i: str(dpg.get_item_alias(i)).endswith("/text_input"),
-    )
-
-
 def test_switch_container_add_node(demo: Soundbank, dpg_ctx):
     from yonder.types import Sound
 
@@ -74,7 +64,7 @@ def test_switch_container_add_node(demo: Soundbank, dpg_ctx):
     assert 0 not in sc.children
     assert 0 not in sc.get_nodes_for_switch(switch.switch_id)
 
-    trigger(switch_rows(panel, switch.switch_id)[-1], str(snd.id))
+    pick_node(switch_tag, snd.id)
     assert snd.id in sc.get_nodes_for_switch(switch.switch_id)
     assert snd.id in sc.children
     assert snd.parent == sc.id
@@ -111,13 +101,20 @@ def row_widgets(anchor: str, type: str) -> list[int | str]:
     return find_items(dpg.get_item_parent(anchor), type=type)
 
 
-def text_input_of(anchor: str) -> int | str:
-    (inp,) = [
-        i
-        for i in row_widgets(anchor, "mvInputText")
-        if str(dpg.get_item_alias(i)).endswith("/text_input")
+def select_buttons(root: int | str) -> list[str]:
+    return [
+        str(dpg.get_item_alias(b))
+        for b in find_items(root, type="mvImageButton")
+        if str(dpg.get_item_alias(b)).endswith("/select_button")
     ]
-    return inp
+
+
+def pick_node(root: int | str, node_id: int, index: int = -1) -> None:
+    """Pick a node with one of the node selectors below root."""
+    from dpg_helpers import select_in_node_dialog
+
+    selector = select_buttons(root)[index].removesuffix("/select_button")
+    select_in_node_dialog(selector, "Select Node", node_id)
 
 
 def test_change_actor_mixer(demo: Soundbank, dpg_ctx):
@@ -160,7 +157,7 @@ def test_change_parent(demo: Soundbank, dpg_ctx):
     new_parent = demo[1020]
 
     panel = NodePanel(demo, snd)
-    trigger(text_input_of(f"{panel.tag}/parent_is"), str(new_parent.id))
+    pick_node(dpg.get_item_parent(f"{panel.tag}/parent_is"), new_parent.id)
 
     assert snd.parent == new_parent.id
     assert snd.id in new_parent.children
@@ -176,10 +173,46 @@ def test_change_parent_invalid(demo: Soundbank, dpg_ctx, logged_errors):
     evt = next(n for n in demo if n.type_name == "Event")
 
     panel = NodePanel(demo, snd)
-    trigger(text_input_of(f"{panel.tag}/parent_is"), str(evt.id))
+    pick_node(dpg.get_item_parent(f"{panel.tag}/parent_is"), evt.id)
 
     # Nothing changed
     assert snd.parent == old_parent.id
     assert snd.id in old_parent.children
     assert logged_errors
     logged_errors.clear()
+
+
+# === Actions ===
+
+
+def test_action_change_target(demo: Soundbank, dpg_ctx):
+    play = demo[1030]
+    new_target = demo[1020]
+
+    panel = NodePanel(demo, play)
+    (target_text,) = [
+        t
+        for t in find_items(panel.tag, type="mvText")
+        if dpg.get_value(t) == "Target: "
+    ]
+    pick_node(dpg.get_item_parent(target_text), new_target.id)
+    assert play.external_id == new_target.id
+    assert panel.structure_changed
+
+
+def test_action_change_target_invalid(demo: Soundbank, dpg_ctx, logged_errors):
+    play = demo[1030]
+    target = play.external_id
+
+    panel = NodePanel(demo, play)
+    (target_text,) = [
+        t
+        for t in find_items(panel.tag, type="mvText")
+        if dpg.get_value(t) == "Target: "
+    ]
+    # Actions can't target other actions
+    pick_node(dpg.get_item_parent(target_text), demo[1031].id)
+    assert play.external_id == target
+    assert logged_errors
+    logged_errors.clear()
+
