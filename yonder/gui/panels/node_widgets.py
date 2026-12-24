@@ -1,4 +1,4 @@
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 from pathlib import Path
 from docstring_parser import parse as doc_parse
 import webbrowser
@@ -1322,19 +1322,32 @@ def _create_attributes_musicswitchcontainer(
     ) -> None:
         on_node_changed(base_tag, node, user_data)
 
+    def release_children(nids: Iterable[int]) -> set[int]:
+        """Stop parenting nodes that no branch leads to anymore."""
+        used = set(node.get_flat_tree(string_keys=False).values())
+        released = {nid for nid in nids if nid > 0 and nid not in used}
+
+        for nid in released:
+            node.children.remove(nid, missing_ok=True)
+            child = bnk.get(nid)
+            if child and child.parent == node.id:
+                child.parent = 0
+
+        return released
+
     def on_branch_removed(
         sender: str, branch: DecisionTreeNode, cb_user_data: Any
     ) -> None:
         # Search for orphaned nodes and pin them
-        orphans: set[int] = set()
+        leaves: set[int] = set()
         todo = [branch]
 
         while todo:
             fork = todo.pop()
-            if fork.node_id > 0:
-                orphans.add(fork.node_id)
+            leaves.add(fork.node_id)
             todo.extend(fork.children)
 
+        orphans = release_children(leaves)
         if not orphans:
             return
 
@@ -1348,6 +1361,7 @@ def _create_attributes_musicswitchcontainer(
     def on_leaf_changed(
         sender: str, selected: int | HIRCNode, branch: DecisionTreeNode
     ) -> None:
+        prev_leaf = branch.node_id
         selected = bnk.get(selected, selected)
         if isinstance(selected, HIRCNode):
             # Nodes selected by a branch are children of this container
@@ -1366,6 +1380,11 @@ def _create_attributes_musicswitchcontainer(
 
         if branch.node_id > 0:
             node.children.add(branch.node_id)
+
+        orphans = release_children([prev_leaf])
+        if orphans:
+            pin_nodes(orphans)
+            logger.info(f"Pinned {len(orphans)} nodes which are now orphaned")
 
         on_node_changed(base_tag, node, user_data)
         on_structure_changed()

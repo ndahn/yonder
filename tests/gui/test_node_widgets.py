@@ -530,8 +530,28 @@ def test_msc_change_leaf(demo: Soundbank, dpg_ctx):
     assert new_leaf.id in msc.get_flat_tree(string_keys=False).values()
     assert new_leaf.id in msc.children
     assert new_leaf.parent == msc.id
+
+    # The previous leaf is no longer used, so it's no longer a child
+    old_leaf = demo[2011]
+    assert old_leaf.id not in msc.children
+    assert old_leaf.parent == 0
+    assert old_leaf.id in panel.pinned[-1]
     demo.solve()
     assert demo.verify() <= 1
+
+
+def test_msc_remove_branch_releases_leaf(demo: Soundbank, dpg_ctx):
+    from yonder.gui.widgets import DpgItem
+
+    msc, mrsc = demo[2010], demo[2011]
+    panel = NodePanel(demo, msc)
+    editor = DpgItem.get_instance(f"{panel.tag}/musicswitchcontainer/decision_tree")
+    ((path, branch),) = list(editor.branches())
+    editor._on_delete_branch(None, None, (branch, len(path) - 1))
+
+    assert mrsc.id not in msc.children
+    assert mrsc.parent == 0
+    assert mrsc.id in panel.pinned[-1]
 
 
 def test_msc_change_leaf_detaches(demo: Soundbank, dpg_ctx):
