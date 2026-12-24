@@ -342,7 +342,9 @@ class replace_music_dialog(DpgItem):
                     path = wav2wem(wwise_exe, path, get_temp_dir())[0]
 
                 wem_id = get_wem_id(path)
-                target_path = wem.parent / f"{wem_id}.wem"
+                # The original may be missing, e.g. when it was deleted already
+                target_dir = wem.parent if wem else self._bnk.bnk_dir
+                target_path = target_dir / f"{wem_id}.wem"
                 shutil.copyfile(path, target_path)
 
                 source = node.sources[sidx]

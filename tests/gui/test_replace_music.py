@@ -103,10 +103,6 @@ def test_restore_track(dialog, file_dialogs, tmp_path: Path):
     assert dialog._replacements == {}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: replacing a wem used by several tracks fails when deleting originals",
-)
 def test_replace_all_instances(bnk: Soundbank, dialog, file_dialogs, tmp_path: Path):
     replace(dialog, file_dialogs, 2015, new_wem(tmp_path, 555000111))
     assert set(dialog._replacements) == {(2015, 0), (2013, 0)}
@@ -155,9 +151,6 @@ def test_replace_with_wav(
     assert (bnk.bnk_dir / "555000222.wem").is_file()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: replacing music fails if the original wem is missing"
-)
 def test_replace_missing_original(bnk: Soundbank, dialog, file_dialogs, tmp_path: Path):
     (bnk.bnk_dir / f"{SHARED_SOURCE}.wem").unlink()
     dpg.set_value(dialog._t("replace_all"), False)
