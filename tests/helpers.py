@@ -206,3 +206,49 @@ def write_fake_vgmstream(folder: Path) -> Path:
         exe.chmod(0o755)
 
     return exe
+
+
+def write_test_wem(
+    path: Path, duration: float = 1.0, freq: float = 440.0, samplerate: int = 48000
+) -> Path:
+    """Write a sine wave as a PCM wem. These are regular wav files using the
+    WAVE_FORMAT_EXTENSIBLE header, which yonder can read and audio libraries play."""
+    import struct
+
+    wav = write_test_wav(path.with_suffix(".tmp.wav"), duration, freq, samplerate)
+    with wave_open(wav) as f:
+        frames = f.readframes(f.getnframes())
+    wav.unlink()
+
+    channels, bits = 2, 16
+    block_align = channels * bits // 8
+    pcm_guid = bytes([1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71])
+    fmt = (
+        struct.pack(
+            "<HHIIHHHHI",
+            0xFFFE,
+            channels,
+            samplerate,
+            samplerate * block_align,
+            block_align,
+            bits,
+            22,
+            bits,
+            0x3,
+        )
+        + pcm_guid
+    )
+
+    data = b"RIFF" + struct.pack("<I", 4 + 8 + len(fmt) + 8 + len(frames)) + b"WAVE"
+    data += b"fmt " + struct.pack("<I", len(fmt)) + fmt
+    data += b"data" + struct.pack("<I", len(frames)) + frames
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+def wave_open(path: Path):
+    import wave
+
+    return wave.open(str(path), "rb")

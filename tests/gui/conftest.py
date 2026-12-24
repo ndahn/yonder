@@ -31,7 +31,7 @@ from helpers import (
     build_demo_bank,
     empty_bank_data,
     write_fake_vgmstream,
-    write_test_wav,
+    write_test_wem,
 )
 
 
@@ -178,7 +178,7 @@ def demo_bank_path(tmp_path: Path) -> Path:
 
     # The fake vgmstream "converts" wems by copying them
     for source_id, _ in bnk.sound_sources():
-        write_test_wav(bnk.bnk_dir / f"{source_id}.wem", duration=2.0)
+        write_test_wem(bnk.bnk_dir / f"{source_id}.wem", duration=2.0)
 
     return bnk.json_path
 
@@ -200,3 +200,40 @@ def app(dpg_ctx, pyo_server, sync_threads, clipboard, monkeypatch):
     yield app
 
     app._hirc_player.stop()
+
+
+class FileDialogs:
+    """Answers native file dialogs in order. Tests fail on unexpected dialogs."""
+
+    def __init__(self):
+        self.answers: list = []
+        self.calls: list[tuple[str, dict]] = []
+
+    def answer(self, *answers) -> None:
+        self.answers.extend(answers)
+
+    def _respond(self, kind: str, **kwargs):
+        self.calls.append((kind, kwargs))
+        assert self.answers, f"Unexpected {kind} dialog: {kwargs}"
+        ret = self.answers.pop(0)
+        if isinstance(ret, Path):
+            ret = str(ret)
+        elif isinstance(ret, list):
+            ret = [str(r) for r in ret]
+        return ret
+
+
+@pytest.fixture
+def file_dialogs(monkeypatch) -> FileDialogs:
+    import crossfiledialog
+
+    dialogs = FileDialogs()
+    for kind in ("open_file", "open_multiple", "save_file", "choose_folder"):
+
+        def respond(*args, _kind=kind, **kwargs):
+            return dialogs._respond(_kind, **kwargs)
+
+        monkeypatch.setattr(crossfiledialog, kind, respond)
+
+    yield dialogs
+    assert not dialogs.answers, f"Unused file dialog answers: {dialogs.answers}"

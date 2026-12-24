@@ -10,7 +10,7 @@ from dearpygui import dearpygui as dpg
 from yonder.types import Event, Sound, Soundbank
 
 from dpg_helpers import click, find_dialog, flush_frames, new_windows
-from helpers import write_test_wav
+from helpers import write_test_wem
 from yonder.gui.widgets import is_row_visible
 
 
@@ -99,7 +99,7 @@ def test_apply_json(loaded):
     app = loaded
     snd: Sound = app.bnk[1002]
     app.jump_to_node(snd)
-    write_test_wav(app.bnk.bnk_dir / "424242.wem")
+    write_test_wem(app.bnk.bnk_dir / "424242.wem")
 
     data = json.loads(dpg.get_value(app._t("json")))
     data["body"]["Sound"]["bank_source_data"]["media_information"]["source_id"] = 424242
