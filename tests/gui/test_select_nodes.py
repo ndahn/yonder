@@ -65,9 +65,6 @@ def test_select_actormixer_filter_widens(amx_dialog):
     assert listed_ids(dlg) == short_ids
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: an actor mixer filter without matches shows everything"
-)
 def test_select_actormixer_filter_no_match(amx_dialog):
     dlg = amx_dialog
     trigger(dlg._t("filter"), "yonder_nothing_matches_this")

@@ -292,7 +292,8 @@ class select_actormixer(select_nodes_dialog):
 
         bank_map: dict[str, list[AmxData]] = {}
 
-        if not amx_infos:
+        # An empty list means nothing matched a filter
+        if amx_infos is None:
             amx_infos = self._summary.actormixers.values()
 
         for amx in amx_infos:
