@@ -131,10 +131,6 @@ def test_apply_section_json(loaded):
     assert app.bnk.sections["BKHD"].project_id == 4242
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: applying json to the HIRC section fails on the placeholder for its nodes",
-)
 def test_apply_hirc_section_json_keeps_nodes(loaded):
     app = loaded
     num_nodes = len(app.bnk)

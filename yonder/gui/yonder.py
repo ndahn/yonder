@@ -2203,15 +2203,14 @@ class BanksOfYonder(DpgItem):
         except json.JSONDecodeError as e:
             raise ValueError("Failed to parse json") from e
 
-        # Just to verify that the data actually makes sense
-        tmp = item.from_dict(data)
+        if isinstance(item, HIRCSection):
+            # The panel only shows a placeholder for the nodes, keep the real ones
+            data["body"]["HIRC"]["objects"] = []
+            item.merge_partial(item.from_dict(data))
+        else:
+            # Parsing also verifies that the data makes sense
+            item.merge(item.from_dict(data))
 
-        if isinstance(self._selected_section, HIRCSection):
-            # Work with the dict so we can avoid replacing the HIRC
-            del data["body"]["HIRC"]["objects"]
-            tmp = data
-
-        item.merge(tmp)
         self.regenerate()
 
     def _set_json_highlight(self, highlight: bool) -> None:
