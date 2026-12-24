@@ -78,7 +78,11 @@ class add_state_value_input(DpgItem):
 
         if self._callback:
             hash = self._value_to_int(value)
-            name = lookup_name(hash, f"#{hash}")
+            if value in self._custom_values:
+                # Custom values like "*" are not in the lookup table
+                name = value
+            else:
+                name = lookup_name(hash, f"#{hash}")
 
             self._callback(self.tag, (hash, name), self._user_data)
 

@@ -43,9 +43,6 @@ def test_state_value_input_set_value(state_input):
     assert state_input.string_value == "*"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: custom values are reported as #<hash> instead of by name"
-)
 def test_state_value_input_custom_value(state_input):
     trigger(state_input._t("combo"), "DayTime")
     trigger(state_input._t("combo"), "*")

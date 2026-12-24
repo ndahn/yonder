@@ -319,9 +319,6 @@ def test_area_bgm_missing_track(area_bnk: Soundbank, area_dialog, file_dialogs, 
     assert track.source_ids == [200]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: resetting a location state to * still counts as set"
-)
 def test_area_bgm_reset_location(area_bnk: Soundbank, area_dialog, file_dialogs, wems):
     dlg = area_dialog
     select_area_master(dlg, area_bnk)
