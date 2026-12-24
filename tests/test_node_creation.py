@@ -226,3 +226,14 @@ def test_action_valid_scopes():
     scopes = get_valid_action_scopes(ActionType.StopE)
     assert ActionScope.Target in scopes
     assert ActionScope.TargetLocal in scopes
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: ActorMixer.new stores parent nodes instead of their id"
+)
+def test_actor_mixer_parent_node():
+    from yonder.types import ActorMixer
+
+    parent = ActorMixer.new(1)
+    amx = ActorMixer.new(2, parent=parent)
+    assert amx.parent == 1
