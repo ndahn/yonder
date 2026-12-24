@@ -440,14 +440,17 @@ def test_paragraphs_sections_code_and_links(window, monkeypatch):
 
     dpg.push_container_stack(window)
     container = paragraphs.add_paragraphs(
-        "intro\n# Section\ninside\n```\nsome code\n```\nhttps://example.com\n\n\nafter"
+        "intro\n# Section\ninside\n```\nsome code\n    indented\n```\n"
+        "https://example.com\n\n\nafter"
     )
     dpg.pop_container_stack()
 
     section = find_item(container, label="Section", type="mvTreeNode")
-    assert _texts(section) == ["inside", "some code\n"]
+    assert _texts(section) == ["inside", "some code\n    indented"]
     # Text before the header stays outside of the section, two empty lines end it
-    assert _texts(container) == ["intro", "inside", "some code\n", "after"]
+    assert _texts(container) == ["intro", "inside", "some code\n    indented", "after"]
+    # Only placed paragraphs get a container
+    assert len(find_items(container, type="mvChildWindow")) == 4
 
     trigger(find_item(section, label="https://example.com"), None)
     assert opened == ["https://example.com"]
