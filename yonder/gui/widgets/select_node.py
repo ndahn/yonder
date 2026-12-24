@@ -158,17 +158,17 @@ class add_select_node(DpgItem):
 
     def _on_node_edit(self, sender: str, name: str, user_data: Any) -> None:
         if not name:
-            name = 0
+            node = 0
         else:
             node = self._bnk.get(name)
             if not node:
                 name = name.removeprefix("#")
-
-                if name.isdigit():
-                    node = int(name)
-                else:
+                if not name.isdigit():
                     # Not a valid node identifier
                     return
+
+                # Ids of nodes in this bank resolve to the node so callbacks can check them
+                node = self._bnk.get(int(name), int(name))
 
         self.selected_node = node
         if self._callback:
@@ -286,7 +286,7 @@ class add_select_actormixer(add_select_node):
             bank_name = None
             extra = None
             top = None
-            
+
         select_actormixer(
             self._on_node_selected,
             default_summary_key=bank_name,

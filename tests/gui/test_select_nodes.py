@@ -88,3 +88,20 @@ def test_select_nodes_dialog(dpg_ctx):
         trigger(row, True)
     click(dlg.tag, "Okay")
     assert sorted(selected[0]) == ["alpha", "alphabet"]
+
+
+@pytest.mark.parametrize(
+    "text, expected", [("1002", "node"), ("#1002", "node"), ("4242", 4242), ("", 0)]
+)
+def test_select_node_text_entry(demo_bank_path, dpg_ctx, text, expected):
+    from yonder import Soundbank
+    from yonder.gui.widgets import add_select_node
+
+    bnk = Soundbank.load(demo_bank_path)
+    picked = []
+    with dpg.window():
+        selector = add_select_node(bnk, None, lambda s, n, u: picked.append(n))
+
+    trigger(f"{selector.tag}/text_input", text)
+    # Nodes in the bank are passed on as nodes, unknown ids as ints
+    assert picked == [bnk[1002] if expected == "node" else expected]
