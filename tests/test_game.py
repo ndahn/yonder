@@ -16,7 +16,6 @@ def test_game_objects(game: Game):
     assert spec.rtpc_params
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: the AC6 regulation key is one byte short")
 def test_ac6_regbin_key():
     # AES-256 keys have 32 bytes
     assert len(get_game_objects(Game.ArmoredCore6).regbin_key) == 32
