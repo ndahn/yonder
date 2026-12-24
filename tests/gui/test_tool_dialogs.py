@@ -9,6 +9,7 @@ from dearpygui import dearpygui as dpg
 from yonder.types import Soundbank
 
 from dpg_helpers import click, find_items, trigger
+from helpers import write_test_wav, write_test_wem
 
 
 def message(dlg) -> str:
@@ -67,3 +68,104 @@ def test_export_sounds_validation(export_dialog, demo_bank_path, file_dialogs):
     pick_path(dlg.tag, "Soundbank", file_dialogs, demo_bank_path)
     click(dlg.tag, "Yoink!")
     assert message(dlg) == "Invalid output directory"
+
+
+# === Convert wavs ===
+
+
+def wav_duration(path: Path) -> float:
+    from helpers import wave_open
+
+    with wave_open(path) as f:
+        return f.getnframes() / f.getframerate()
+
+
+@pytest.fixture
+def convert_dialog(dpg_ctx, gui_config, monkeypatch):
+    from yonder.gui.dialogs import convert_wav_dialog as module
+
+    def fake_wav2wem(wwise, waves, out_dir=None):
+        return [write_test_wem(out_dir / f"{w.stem}.wem", 0.5) for w in waves]
+
+    opened = []
+    monkeypatch.setattr(module, "wav2wem", fake_wav2wem)
+    monkeypatch.setattr(module, "exec_file_native", opened.append)
+    monkeypatch.setattr(gui_config, "locate_wwise", lambda: "WwiseConsole")
+
+    converted = []
+    dlg = module.convert_wavs_dialog(converted.append)
+    dlg.converted = converted
+    dlg.opened = opened
+    return dlg
+
+
+def add_wavs(dlg, file_dialogs, wavs: list[Path]) -> None:
+    file_dialogs.answer(wavs)
+    click(dlg._t("wavs_table") + "/table", "+ Add Files")
+
+
+@pytest.fixture
+def wavs(tmp_path: Path) -> list[Path]:
+    return [write_test_wav(tmp_path / "wavs" / f"55500{i}.wav", 2.0) for i in range(2)]
+
+
+def test_convert_wavs(convert_dialog, file_dialogs, wavs, tmp_path: Path):
+    dlg = convert_dialog
+    add_wavs(dlg, file_dialogs, wavs)
+    # Defaults to the folder of the first wav
+    assert dlg.output_dir == wavs[0].parent
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    pick_path(dlg.tag, "Output dir", file_dialogs, out_dir)
+    click(dlg.tag, "Beat it!")
+
+    (wems,) = dlg.converted
+    assert [w.name for w in wems] == ["555000.wem", "555001.wem"]
+    assert all(w.parent == out_dir for w in wems)
+    assert dlg.opened == [out_dir]
+    assert not dpg.does_item_exist(dlg.tag)
+
+
+def test_convert_wavs_volume(convert_dialog, file_dialogs, wavs, tmp_path: Path):
+    dlg = convert_dialog
+    add_wavs(dlg, file_dialogs, wavs[:1])
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    pick_path(dlg.tag, "Output dir", file_dialogs, out_dir)
+    dpg.set_value(dlg._t("convert_to_wem"), False)
+    dpg.set_value(dlg._t("adjust_volume"), True)
+    dpg.set_value(dlg._t("target_volume"), -6.0)
+    click(dlg.tag, "Beat it!")
+
+    (out,) = dlg.converted[0]
+    assert out == out_dir / wavs[0].name
+    assert out.is_file()
+    assert abs(wav_duration(out) - 2.0) < 0.01
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: creating prefetch snippets in the convert dialog fails"
+)
+def test_convert_wavs_prefetch_snippet(
+    convert_dialog, file_dialogs, wavs, tmp_path: Path
+):
+    dlg = convert_dialog
+    add_wavs(dlg, file_dialogs, wavs[:1])
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    pick_path(dlg.tag, "Output dir", file_dialogs, out_dir)
+    dpg.set_value(dlg._t("convert_to_wem"), False)
+    dpg.set_value(dlg._t("create_prefetch_snippet"), True)
+    # In seconds
+    dpg.set_value(dlg._t("snippet_length"), 0.5)
+    click(dlg.tag, "Beat it!")
+
+    (out,) = dlg.converted[0]
+    assert abs(wav_duration(out) - 0.5) < 0.01
+
+
+def test_convert_wavs_validation(convert_dialog, file_dialogs, wavs):
+    dlg = convert_dialog
+    click(dlg.tag, "Beat it!")
+    assert message(dlg) == "No wave files selected"
