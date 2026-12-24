@@ -115,7 +115,12 @@ def select_in_node_dialog(selector_tag: int | str, title: str, node_id: int) -> 
     trigger(f"{selector_tag}/select_button", set_value=False)
     (dialog,) = [w for w in new_windows(before) if dpg.get_item_label(w) == title]
 
-    rows = find_items(dialog, label=f"#{node_id}", type="mvSelectable")
+    # Rows are labelled "#<id>" or "[<type>] #<id>"
+    rows = find_items(
+        dialog,
+        type="mvSelectable",
+        predicate=lambda i: dpg.get_item_label(i).split(" ")[-1] == f"#{node_id}",
+    )
     assert rows, f"node {node_id} not listed"
     trigger(rows[0], True)
     click(dialog, "Okay")
