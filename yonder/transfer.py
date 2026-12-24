@@ -84,8 +84,13 @@ def copy_node_structure(
     dst_bnk.add_nodes(*transfer_nodes)
 
     if parent_override:
-        if hasattr(entrypoint, "parent"):
-            entrypoint.parent = parent_override
+        # Only the copy is moved, the source bank stays untouched
+        copied = dst_bnk.get(entrypoint.id)
+        if copied is not None and hasattr(copied, "parent"):
+            copied.parent = parent_override
+            new_parent = dst_bnk.get(copied.parent)
+            if new_parent is not None and hasattr(new_parent, "children"):
+                new_parent.children.add(copied.id)
         else:
             logger.warning(f"Parent override is set, but {entrypoint} has no parent")
     else:
@@ -229,9 +234,7 @@ def copy_structures_with_new_events(
 
     for entrypoint, wwise_dst in nodes.items():
         play_event = Event.new(f"Play_{wwise_dst}")
-        play_action = Action.new_play(
-            dst_bnk.new_id(), entrypoint, bank_id=dst_bnk.id
-        )
+        play_action = Action.new_play(dst_bnk.new_id(), entrypoint, bank_id=dst_bnk.id)
         play_event.add_action(play_action)
 
         stop_event = Event.new(f"Stop_{wwise_dst}")

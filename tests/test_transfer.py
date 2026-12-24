@@ -63,12 +63,10 @@ def test_copy_wwise_events(src: Soundbank, dst: Soundbank):
     assert dst.verify() <= 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: the actor mixer override is applied to the source node",
-)
 def test_copy_wwise_events_amx_override(src: Soundbank, dst: Soundbank):
-    amx = ActorMixer.new(5000, parent=next(dst.query(node_type=ActorMixer)).id)
+    top = next(dst.query(node_type=ActorMixer))
+    amx = ActorMixer.new(5000, parent=top.id)
+    top.children.add(amx.id)
     dst.add_nodes(amx)
     src_parent = src[1001].parent
 
