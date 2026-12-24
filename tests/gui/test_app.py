@@ -204,9 +204,6 @@ def test_delete_tree(loaded):
         assert nid not in app.bnk
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: the answers for deleting related events are swapped"
-)
 @pytest.mark.parametrize("choice, deleted", [("Yes", True), ("No", False)])
 def test_delete_event_with_related(loaded, choice: str, deleted: bool):
     app = loaded

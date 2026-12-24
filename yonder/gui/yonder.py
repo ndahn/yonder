@@ -2120,10 +2120,11 @@ class BanksOfYonder(DpgItem):
 
         def on_delete_related_choice(sender: str, choice: int, related: list[Event]) -> None:
             if choice == 0:
+                do_delete([node] + related)
+            else:
                 do_delete([node])
 
-            elif choice == 1:
-                do_delete([node] + related)
+            self.regenerate()
 
         if isinstance(node, Event):
             related_events = self.bnk.find_related_events(node)
