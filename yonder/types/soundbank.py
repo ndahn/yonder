@@ -697,6 +697,8 @@ class Soundbank:
             ActionType.StopE,
         ),
     ) -> list[Event]:
+        from yonder.types import Event
+
         if not isinstance(node, HIRCNode):
             node = self[node]
 
@@ -712,7 +714,10 @@ class Soundbank:
 
         related = []
 
-        for evt in self._src_bnk.find_events_for(target_id):
+        for evt in self.find_events_for(target_id):
+            if evt is node:
+                continue
+
             play_actions = evt.get_action_nodes(self, ActionType.Play)
 
             if play_actions:
@@ -725,7 +730,7 @@ class Soundbank:
                         # Has a play action targeting a different node, don't include it
                         continue
 
-                related.append(evt)
+            related.append(evt)
 
         return related
 

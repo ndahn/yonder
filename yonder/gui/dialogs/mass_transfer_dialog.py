@@ -125,11 +125,13 @@ class mass_transfer_dialog(DpgItem):
         src_labels += [""] * (num - len(src_labels))
         dst_labels += [""] * (num - len(dst_labels))
 
+        known_ids = set(src_ids)
         for nid in src_ids:
             related_events = self._src_bnk.find_related_events(nid)
 
             for evt in related_events:
-                if evt not in src_ids:
+                if evt.id not in known_ids:
+                    known_ids.add(evt.id)
                     name = evt.get_name()
                     src_labels.append(name)
                     dst_labels.append(name)

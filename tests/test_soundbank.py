@@ -255,14 +255,26 @@ def test_find_events(small: SmallBank):
     assert set(small.bnk.find_events(None)) == {small.event, small.stop_event}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: Soundbank.find_related_events uses Event, which is only imported for "
-    "type checking, and refers to non-existent self._src_bnk",
-)
 def test_find_related_events(small: SmallBank):
-    related = small.bnk.find_related_events(small.event)
-    assert small.stop_event in related
+    assert small.bnk.find_related_events(small.event) == [small.stop_event]
+    assert small.bnk.find_related_events(small.stop_event) == [small.event]
+    assert small.bnk.find_related_events(small.event.id) == [small.stop_event]
+    assert set(small.bnk.find_related_events(small.rsc)) == {
+        small.event,
+        small.stop_event,
+    }
+
+
+def test_find_related_events_skips_other_play_events(small: SmallBank):
+    # Plays another node while stopping ours, so it belongs to the other node
+    other = Sound.new(2000)
+    small.amx.attach(other)
+    play = Action.new_play(2001, other)
+    stop = Action.new_stop(2002, small.rsc)
+    evt = Event.new("Play_yonder_other_event", [play.id, stop.id])
+    small.bnk.add_nodes(other, play, stop, evt)
+
+    assert evt not in small.bnk.find_related_events(small.event)
 
 
 def test_find_orphans(small: SmallBank):

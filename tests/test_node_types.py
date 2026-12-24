@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from yonder.enums import (
+    ActionType,
     AttenuationProperty,
     CurveInterpolation,
     CurveScaling,
@@ -14,6 +15,7 @@ from yonder.enums import (
     SyncType,
 )
 from yonder.types import (
+    Soundbank,
     Action,
     Attenuation,
     Event,
@@ -644,3 +646,13 @@ def test_stid_section():
 
     stid.remove_bnk("yonder_test_bank")
     assert stid.entries == []
+
+
+def test_event_has_action_type(empty_bank: Soundbank):
+    play = Action.new_play(1, 2)
+    evt = Event.new("Play_yonder_test_event", [play.id])
+    empty_bank.add_nodes(play, evt)
+
+    assert evt.has_action_type(empty_bank, ActionType.Play)
+    assert evt.has_action_type(empty_bank, "StopE", ActionType.Play)
+    assert not evt.has_action_type(empty_bank, ActionType.StopE)
