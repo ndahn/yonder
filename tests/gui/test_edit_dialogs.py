@@ -81,6 +81,28 @@ def test_decision_tree_add_branch(demo: Soundbank, dpg_ctx):
 # === Transition dialog and matrix ===
 
 
+def right_click(item: int | str) -> None:
+    """Run the right click handlers bound to an item."""
+    from dpg_helpers import call_dpg_callback
+
+    registry = f"{item}_handlers"
+    for handler in dpg.get_item_children(registry, slot=1):
+        call_dpg_callback(
+            dpg.get_item_callback(handler),
+            handler,
+            None,
+            dpg.get_item_user_data(handler),
+        )
+
+
+def cell_buttons(matrix) -> list[list[int | str]]:
+    """The matrix's cell buttons by source row, the first row and column are "any"."""
+    from dpg_helpers import find_items
+
+    rows = dpg.get_item_children(matrix.tag, slot=1)
+    return [find_items(row, type="mvButton") for row in rows]
+
+
 @pytest.mark.parametrize("targets", [[11, 12], ["Track #0", "Track #1"]])
 def test_transition_dialog(dpg_ctx, targets: list):
     from yonder.enums import CurveInterpolation
@@ -125,3 +147,62 @@ def test_transition_dialog_remove_id(dpg_ctx):
     click(click_row, "-")
     click(dlg.tag, "Okay")
     assert rule.destination_ids == [12]
+
+
+def test_transition_matrix_add_and_edit_rule(dpg_ctx):
+    from yonder.gui.widgets.transition_matrix import add_transition_matrix
+    from yonder.types.base_types import MusicTransitionRule
+
+    any_rule = MusicTransitionRule()
+    changes = []
+    with dpg.window():
+        matrix = add_transition_matrix(
+            [any_rule], [11, 12], lambda s, rules, u: changes.append(list(rules))
+        )
+
+    # Rows and columns: any, 11, 12
+    cells = cell_buttons(matrix)
+    assert len(cells) == 3 and all(len(row) == 3 for row in cells)
+
+    # Add a rule for 11 -> 12 through the context menu
+    right_click(cells[1][2])
+    trigger(find_item_by_label(matrix._t("context_menu"), "Add rule"), set_value=False)
+    dlg = matrix._t("add_rule_dialog")
+    trigger(f"{dlg}/edit_transition/src_transition_time", 2000)
+    click(dlg, "Okay")
+
+    assert len(matrix.rules) == 2
+    new_rule = matrix.rules[1]
+    assert (new_rule.source_ids, new_rule.destination_ids) == ([11], [12])
+    assert new_rule.source_transition_rule.transition_time == 2000
+    assert changes
+
+    # Clicking the cell edits the most specific rule
+    cells = cell_buttons(matrix)
+    assert dpg.get_item_user_data(cells[1][2]) is new_rule
+    assert dpg.get_item_user_data(cells[2][1]) is any_rule
+    trigger(cells[1][2], set_value=False)
+    dlg = matrix._t(f"edit_rule_dialog_{id(new_rule)}")
+    trigger(f"{dlg}/edit_transition/dst_transition_time", 700)
+    click(dlg, "Okay")
+    assert len(matrix.rules) == 2
+    assert new_rule.destination_transition_rule.transition_time == 700
+
+    # The any -> any rule cannot be deleted
+    right_click(cells[0][0])
+    trigger(
+        find_item_by_label(matrix._t("context_menu"), "Delete rule"), set_value=False
+    )
+    assert matrix.rules[0] is any_rule
+
+    right_click(cells[1][2])
+    trigger(
+        find_item_by_label(matrix._t("context_menu"), "Delete rule"), set_value=False
+    )
+    assert matrix.rules == [any_rule]
+
+
+def find_item_by_label(root: int | str, label: str) -> int | str:
+    from dpg_helpers import find_item
+
+    return find_item(root, label=label)

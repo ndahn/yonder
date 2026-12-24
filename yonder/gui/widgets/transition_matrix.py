@@ -274,11 +274,16 @@ class add_transition_matrix(DpgItem):
     def _open_context_menu(
         self, sender: str, app_data: Any, cell_info: tuple[int, int, int]
     ) -> None:
+        tag = self._t("context_menu")
+        # Popups are only hidden when clicking elsewhere
+        if dpg.does_item_exist(tag):
+            dpg.delete_item(tag)
+
         with dpg.window(
             popup=True,
             min_size=(50, 20),
             no_saved_settings=True,
-            tag=self._t("context_menu"),
+            tag=tag,
             on_close=lambda: dpg.delete_item(context_win),
         ) as context_win:
             dpg.add_menu_item(
