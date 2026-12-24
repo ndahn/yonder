@@ -232,3 +232,99 @@ def test_rsc_playlist_is_readonly(demo: Soundbank, dpg_ctx):
     )
     assert len(inputs) == len(rsc.playlist.items)
     assert not select_buttons(table)
+
+
+# === Sound sources ===
+
+
+def change_source_type(panel: NodePanel, source_type: str, answer: str = "Yes") -> None:
+    from dpg_helpers import find_dialog
+
+    (combo,) = find_items(
+        panel.tag,
+        type="mvCombo",
+        predicate=lambda i: str(dpg.get_item_alias(i)).endswith("_source_type"),
+    )
+    trigger(combo, source_type)
+    click(find_dialog("Move sound file to correct location?"), answer)
+
+
+def streamed_wem(bnk: Soundbank, source_id: int):
+    return bnk.bnk_dir.parent / "wem" / str(source_id)[:2] / f"{source_id}.wem"
+
+
+@pytest.mark.parametrize("new_type", ["Streaming", "PrefetchStreaming"])
+def test_sound_source_to_streaming(demo: Soundbank, dpg_ctx, gui_config, new_type):
+    from yonder.enums import SourceType
+
+    snd = demo[1002]
+    sid = snd.bank_source_data.media_information.source_id
+    embedded = demo.bnk_dir / f"{sid}.wem"
+    full = embedded.read_bytes()
+
+    panel = NodePanel(demo, snd)
+    change_source_type(panel, new_type)
+
+    assert snd.bank_source_data.source_type == SourceType[new_type]
+    assert streamed_wem(demo, sid).read_bytes() == full
+    if new_type == "PrefetchStreaming":
+        # A shorter snippet stays in the bank
+        assert 0 < embedded.stat().st_size < len(full)
+    else:
+        assert not embedded.exists()
+
+
+def test_sound_source_to_embedded(demo: Soundbank, dpg_ctx, gui_config):
+    from yonder.enums import SourceType
+
+    snd = demo[1002]
+    sid = snd.bank_source_data.media_information.source_id
+    embedded = demo.bnk_dir / f"{sid}.wem"
+    full = embedded.read_bytes()
+    streamed = streamed_wem(demo, sid)
+    streamed.parent.mkdir(parents=True)
+    embedded.rename(streamed)
+    snd.bank_source_data.source_type = SourceType.Streaming
+
+    panel = NodePanel(demo, snd)
+    change_source_type(panel, "Embedded")
+
+    assert snd.bank_source_data.source_type == SourceType.Embedded
+    assert embedded.read_bytes() == full
+    assert not streamed.exists()
+
+
+def test_sound_source_without_moving(demo: Soundbank, dpg_ctx, gui_config):
+    from yonder.enums import SourceType
+
+    snd = demo[1002]
+    sid = snd.bank_source_data.media_information.source_id
+    panel = NodePanel(demo, snd)
+    change_source_type(panel, "Streaming", answer="No")
+
+    # Only the type changes
+    assert snd.bank_source_data.source_type == SourceType.Streaming
+    assert (demo.bnk_dir / f"{sid}.wem").is_file()
+    assert not streamed_wem(demo, sid).exists()
+
+
+def test_sound_source_keeps_external_wems(
+    demo: Soundbank, dpg_ctx, gui_config, tmp_path
+):
+    from yonder.enums import SourceType
+
+    snd = demo[1002]
+    sid = snd.bank_source_data.media_information.source_id
+    embedded = demo.bnk_dir / f"{sid}.wem"
+
+    # Streamed sound in the game folder
+    game_wem = tmp_path / "game" / "sd" / "wem" / str(sid)[:2] / f"{sid}.wem"
+    game_wem.parent.mkdir(parents=True)
+    embedded.rename(game_wem)
+    gui_config.bankdirs = [str(tmp_path / "game")]
+    snd.bank_source_data.source_type = SourceType.Streaming
+
+    panel = NodePanel(demo, snd)
+    change_source_type(panel, "Embedded")
+
+    assert embedded.read_bytes() == game_wem.read_bytes()

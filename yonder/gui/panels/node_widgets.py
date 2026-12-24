@@ -475,46 +475,51 @@ def add_change_source_type(
     current_source_type = source.source_type
     current_source_id = source.media_information.source_id
 
+    def add_prefetch_snippet(wem: Path) -> None:
+        # The snippet is the beginning of the streamed sound, stored in the bank
+        wav = wem2wav(get_config().locate_vgmstream(), wem)[0]
+        create_prefetch_snippet(wav, out_file=bnk.bnk_dir / wem.name)
+        wav.unlink()
+
+    def move_sound_file(new_source_type: SourceType) -> None:
+        prefetch = SourceType.PrefetchStreaming
+
+        if current_source_type == prefetch and new_source_type == SourceType.Streaming:
+            # Only need to remove the prefetch snippet
+            (bnk.bnk_dir / f"{current_source_id}.wem").unlink(missing_ok=True)
+            return
+
+        wem = get_sound_path(bnk, current_source_id, current_source_type)
+        if not wem:
+            logger.error("Wem not found, no files have been moved")
+            return
+
+        # Streamed sounds already are where they belong for prefetching
+        if not (
+            current_source_type == SourceType.Streaming and new_source_type == prefetch
+        ):
+            new_wem = bnk.add_wem(wem, new_source_type)
+
+            # Never delete sounds found elsewhere, e.g. in the game folder
+            own_dirs = (bnk.bnk_dir, bnk.bnk_dir.parent / "wem")
+            if not new_wem.samefile(wem) and any(
+                wem.is_relative_to(d) for d in own_dirs
+            ):
+                wem.unlink()
+
+            wem = new_wem
+
+        if new_source_type == prefetch:
+            add_prefetch_snippet(wem)
+
     def on_move_sound_file_choice(
         sender: str, choice: int, new_source_type: SourceType
     ) -> None:
         nonlocal current_source_type
 
-        if choice != 0:
-            return
-
-        if (
-            current_source_type == SourceType.PrefetchStreaming
-            and new_source_type == SourceType.Streaming
-        ):
-            # Only need to remove the prefetch snippet
-            snippet = bnk.bnk_dir / f"{current_source_id}.wem"
-            if snippet.is_file():
-                snippet.unlink()
-        elif (
-            current_source_type == SourceType.Streaming
-            and new_source_type == SourceType.PrefetchStreaming
-        ):
-            # Only need to create the prefetch snippet
-            wem = get_sound_path(bnk, current_source_id, current_source_type)
-            if wem:
-                wav = wem2wav(get_config().locate_vgmstream(), wem)[0]
-                create_prefetch_snippet(wav, out_file=bnk.bnk_dir / wem.name)
-                wav.unlink()
-            else:
-                logger.error("Wem not found, prefetch snippet has not been created")
-        else:
-            if new_source_type == SourceType.PrefetchStreaming:
-                wav = wem2wav(get_config().locate_vgmstream(), wem)[0]
-                create_prefetch_snippet(wav, out_file=bnk.bnk_dir / wem.name)
-                wav.unlink()
-
-            wem = get_sound_path(bnk, current_source_id, current_source_type)
-            if wem:
-                bnk.add_wem(wem, new_source_type)
-                wem.unlink()
-            else:
-                logger.error("Wem not found, no files have been moved")
+        # Without moving the files only the source type changes
+        if choice == 0:
+            move_sound_file(new_source_type)
 
         current_source_type = new_source_type
         source.source_type = new_source_type
@@ -1387,8 +1392,9 @@ def _create_attributes_musictrack(
         sender: str, info: tuple[SourceType, Path], source_index: int
     ) -> None:
         # Veeery important.... >.<
-        node.set_source(source_index, info[1])
-        players[source_index].set_signal_from_wav(info[1])
+        if info[1]:
+            node.set_source(source_index, info[1])
+            players[source_index].set_signal_from_wav(info[1])
         on_node_changed(base_tag, node, user_data)
 
     def on_loop_changed(
@@ -1605,9 +1611,10 @@ def _create_attributes_sound(
     user_data: Any = None,
 ) -> None:
     def on_source_changed(
-        sender: str, info: tuple[SourceType, Path], user_data: Any
+        sender: str, info: tuple[SourceType, Path], cb_user_data: Any
     ) -> None:
-        player.set_signal_from_wav(info[1])
+        if info[1]:
+            player.set_signal_from_wav(info[1])
         on_node_changed(base_tag, node, user_data)
 
     source = node.bank_source_data
