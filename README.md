@@ -51,7 +51,7 @@ $env:YONDER_TEST_BANKS="path\to\sd\cs_c5070;path\to\sd\cs_smain"
 pytest tests/test_real_banks.py
 ```
 
-Large banks like `cs_main` can take several minutes to load.
+Large banks like `cs_main` can take several minutes to load. Workflow tests that need audio use a wem from these banks, so they are skipped as well if none contains any wems.
 
 ## A Word on AI
 95% of Yonder was written by me by hand without the help of any AI tools. The remaining 5% are some of the more tedious widgets and some of the audio math that I lack understanding of. I don't expect others to do the same, but the least you can do is make a [conscious decision](CONTRIBUTING.AI.md) on what to let AI do for you.

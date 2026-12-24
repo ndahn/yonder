@@ -754,7 +754,7 @@ def create_boss_bgm(
     # https://docs.google.com/document/d/1Dx8U9q6iEofPtKtZ0JI1kOedJYs9ifhlO7H5Knil5sg/edit?tab=t.0
     new_nodes: list[HIRCNode] = []
 
-    if isinstance(tracks, Path):
+    if isinstance(tracks, BossBgm):
         tracks = [tracks]
 
     # Prepare the new master state path
@@ -762,7 +762,7 @@ def create_boss_bgm(
         bgm_enemy_type = master_branch
         master_branch: list[str] = []
         for arg in master.arguments:
-            if lookup_name(arg) == "BgmEnemyType":
+            if lookup_name(arg.group_id) == "BgmEnemyType":
                 master_branch.append(bgm_enemy_type)
             else:
                 master_branch.append("*")

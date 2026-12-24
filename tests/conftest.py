@@ -32,6 +32,17 @@ def _collect_real_banks() -> list[Path]:
 REAL_BANKS = _collect_real_banks()
 
 
+@pytest.fixture(scope="session")
+def sample_wem() -> Path:
+    """Any wem from the YONDER_TEST_BANKS, since the repository contains no audio."""
+    for bnk in REAL_BANKS:
+        wem = next(bnk.parent.rglob("*.wem"), None)
+        if wem:
+            return wem
+
+    pytest.skip("YONDER_TEST_BANKS contains no wems")
+
+
 @pytest.fixture
 def bank_dir(tmp_path: Path) -> Path:
     d = tmp_path / "test_bank"
