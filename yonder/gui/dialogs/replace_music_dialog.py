@@ -345,7 +345,9 @@ class replace_music_dialog(DpgItem):
                 # The original may be missing from the bank's folders
                 target_dir = wem.parent if wem else self._bnk.bnk_dir
                 target_path = target_dir / f"{wem_id}.wem"
-                shutil.copyfile(path, target_path)
+                # The replacement may already be in place
+                if not target_path.is_file() or not target_path.samefile(path):
+                    shutil.copyfile(path, target_path)
 
                 source = node.sources[sidx]
                 source.source_id = wem_id

@@ -158,9 +158,6 @@ def test_replace_missing_original(bnk: Soundbank, dialog, file_dialogs, tmp_path
     assert (bnk.bnk_dir / "555000111.wem").is_file()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: replacing music with a wem from the bank folder fails"
-)
 def test_replace_with_wem_in_bank(bnk: Soundbank, dialog, file_dialogs):
     wem = write_test_wem(bnk.bnk_dir / "555000333.wem", 1.0)
     dpg.set_value(dialog._t("replace_all"), False)
