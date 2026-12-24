@@ -9,6 +9,7 @@ from dearpygui import dearpygui as dpg
 from yonder.enums import GroupType, PropID
 from yonder.hash import calc_hash
 from yonder.types import MusicSwitchContainer, MusicTrack, Soundbank
+from yonder.types.base_types import MusicTransitionRule
 from yonder.gui.dialogs.create_boss_track_dialog import create_boss_track_dialog
 
 from dpg_helpers import click, find_items, select_in_node_dialog, trigger, walk
@@ -133,6 +134,26 @@ def test_boss_track_rejects_other_msc(bnk: Soundbank, boss_dialog):
     assert boss_dialog.msc is None
 
 
+def set_track_rules(matrix) -> None:
+    """Rules between tracks, as the transition matrix creates them."""
+    any_rule = MusicTransitionRule()
+    two_to_zero = MusicTransitionRule()
+    two_to_zero.source_ids = ["Track #2"]
+    two_to_zero.destination_ids = ["Track #0"]
+    from_one = MusicTransitionRule()
+    from_one.source_ids = ["Track #1"]
+    matrix.rules[:] = [any_rule, two_to_zero, from_one]
+    matrix._on_transition_rules_changed(matrix.tag, matrix.rules, None)
+
+
+def check_track_rules(rules) -> None:
+    """Track 1 was removed: its rule is gone and track 2 moved down."""
+    assert [(r.source_ids, r.destination_ids) for r in rules] == [
+        ([-1], [-1]),
+        (["Track #1"], ["Track #0"]),
+    ]
+
+
 def test_boss_track_remove_track(bnk: Soundbank, boss_dialog, file_dialogs, wems):
     from dpg_helpers import click_remove
 
@@ -141,6 +162,7 @@ def test_boss_track_remove_track(bnk: Soundbank, boss_dialog, file_dialogs, wems
     click(dlg.tag, "+ Add Tracks")
     click_remove(dlg._players._table._t("table"), 0)
     assert [b.track.track for b in dlg.bgm_tracks] == wems[1:]
+    assert dlg.phase_transition_matrix.targets == ["Track #0"]
     # Per track settings follow the tracks
     assert dpg.does_item_exist(dlg._t("play_intro:0"))
     assert not dpg.does_item_exist(dlg._t("play_intro:1"))
@@ -319,21 +341,19 @@ def test_area_bgm_clear_branches(area_dialog, file_dialogs):
     assert dlg._bgm_tracks == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: removing an area bgm branch keeps it as a transition target",
-)
 def test_area_bgm_remove_branch(area_dialog, file_dialogs):
     from dpg_helpers import click_remove
 
     dlg = area_dialog
-    add_branch(dlg, file_dialogs)
-    add_branch(dlg, file_dialogs)
-    assert len(dlg._local_transitions_matrix.targets) == 2
+    for _ in range(3):
+        add_branch(dlg, file_dialogs)
+    assert len(dlg._local_transitions_matrix.targets) == 3
 
-    click_remove(tracks_table(dlg), 0)
-    assert len(dlg._bgm_tracks) == 1
-    assert len(dlg._local_transitions_matrix.targets) == 1
+    set_track_rules(dlg._local_transitions_matrix)
+    click_remove(tracks_table(dlg), 1)
+    assert len(dlg._bgm_tracks) == 2
+    assert dlg._local_transitions_matrix.targets == ["Track #0", "Track #1"]
+    check_track_rules(dlg.local_transitions)
 
 
 @pytest.mark.xfail(
@@ -356,3 +376,18 @@ def test_area_bgm_local_states(area_dialog):
     assert dlg.area_args == ["FieldBattleState", "OutdoorIndoor"]
     # The rows are rebuilt from the table's items
     assert table.items == dlg.area_args
+
+
+def test_boss_track_remove_track_rules(boss_dialog, file_dialogs, tmp_path: Path):
+    from dpg_helpers import click_remove
+
+    dlg = boss_dialog
+    wems = [
+        write_test_wem(tmp_path / "audio" / f"{300 + i}.wem", 0.5) for i in range(3)
+    ]
+    file_dialogs.answer(wems)
+    click(dlg.tag, "+ Add Tracks")
+
+    set_track_rules(dlg.phase_transition_matrix)
+    click_remove(dlg._players._table._t("table"), 1)
+    check_track_rules(dlg.phase_transitions)

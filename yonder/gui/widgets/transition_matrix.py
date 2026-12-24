@@ -11,6 +11,27 @@ from yonder.gui.dialogs.edit_transition_dialog import edit_transition_dialog
 from .dpg_item import DpgItem
 
 
+def make_track_ref_remap(removed: int | None) -> Callable[[Any], Any]:
+    """Maps "Track #N" transition targets to their index after a track was removed.
+    Removes all track references if removed is None."""
+
+    def remap(ref: Any) -> Any:
+        if not isinstance(ref, str):
+            return ref
+
+        idx = int(ref.split("#")[-1])
+        if removed is None or idx == removed:
+            return None
+
+        if idx > removed:
+            idx -= 1
+
+        # NOTE not using format to make sure the # survives for later
+        return µ("Track ") + f"#{idx}"
+
+    return remap
+
+
 class add_transition_matrix(DpgItem):
     """A matrix widget showing transition rules between music container children.
 
@@ -237,7 +258,7 @@ class add_transition_matrix(DpgItem):
             self._on_rule_changed,
             lock_sync_type=self._fixed_sync_type is not None,
             user_data=True,
-            tag=tag
+            tag=tag,
         )
         center_window(tag, 0.2, 0.2)
 
@@ -301,6 +322,25 @@ class add_transition_matrix(DpgItem):
         self.regenerate()
 
     # === Public ========================================================
+
+    def remap_rule_targets(self, remap: Callable[[Any], Any]) -> None:
+        """Update the source and destination ids of all rules, e.g. after a target
+        was removed. remap returns None for ids that no longer exist. Rules that
+        only referred to removed ids are dropped. Does not call the rules changed
+        callback.
+        """
+        rules = []
+        for rule in self.rules:
+            src = [ref for ref in map(remap, rule.source_ids) if ref is not None]
+            dst = [ref for ref in map(remap, rule.destination_ids) if ref is not None]
+            if (rule.source_ids and not src) or (rule.destination_ids and not dst):
+                continue
+
+            rule.source_ids = src
+            rule.destination_ids = dst
+            rules.append(rule)
+
+        self.rules = rules
 
     def regenerate(self) -> None:
         """Rebuild the full matrix from the node's current transition rules."""

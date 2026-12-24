@@ -28,6 +28,7 @@ from yonder.gui.widgets import (
     yay,
 )
 from yonder.gui.widgets.select_node import get_details_musicswitchcontainer
+from yonder.gui.widgets.transition_matrix import make_track_ref_remap
 from .edit_state_path_dialog import edit_state_path_dialog
 
 
@@ -172,6 +173,8 @@ class create_boss_track_dialog(DpgItem):
 
     def _on_track_removed(self, sender: str, idx: int, user_data: Any) -> None:
         self.bgm_tracks.pop(idx)
+        self.phase_transition_matrix.remap_rule_targets(make_track_ref_remap(idx))
+        self.phase_transitions = self.phase_transition_matrix.rules
         self._regenerate_per_track_widgets()
 
     def _on_track_changed(

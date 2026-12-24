@@ -39,6 +39,7 @@ from yonder.gui.widgets import (
     yay,
 )
 from yonder.gui.widgets.select_node import get_details_musicswitchcontainer
+from yonder.gui.widgets.transition_matrix import make_track_ref_remap
 from .edit_state_path_dialog import edit_state_path_dialog
 from .edit_transition_dialog import edit_transition_dialog
 
@@ -508,9 +509,13 @@ Area tree:
         if entry is None:
             # The table was cleared
             self._bgm_tracks.clear()
+            idx = None
         else:
             self._bgm_tracks.pop(idx)
 
+        self._local_transitions_matrix.remap_rule_targets(make_track_ref_remap(idx))
+        self.local_transitions = self._local_transitions_matrix.rules
+        self._update_local_transitions_matrix()
         self._update_summary()
 
     def _bgm_properties_to_row(
