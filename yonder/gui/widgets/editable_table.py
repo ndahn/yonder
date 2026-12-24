@@ -1018,6 +1018,9 @@ class add_curves_table(DpgItem):
 
     def _on_curve_changed(self, sender: str, curve: GraphCurve, idx: int) -> None:
         self._curves[idx] = curve
+        # The curve editor works on a copy, and the table reports its own items
+        # when curves are added or removed
+        self._table.set_item(idx, curve)
         if self._on_curves_changed:
             self._on_curves_changed(self.tag, self._curves, self._user_data)
 

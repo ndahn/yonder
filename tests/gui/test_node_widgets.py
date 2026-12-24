@@ -922,3 +922,43 @@ def test_segment_add_marker_after_removal(demo: Soundbank, dpg_ctx):
     assert len(seg.markers) == 3
     assert len({m.id for m in seg.markers}) == 3
     assert len(dpg.get_item_children(table, slot=1)) - 1 == 3
+
+
+def find_instance(root, cls):
+    from yonder.gui.widgets import DpgItem
+
+    for item in [root, *find_items(root)]:
+        inst = DpgItem.get_instance(item)
+        if isinstance(inst, cls):
+            return inst
+
+    raise AssertionError(f"No {cls.__name__} below {root}")
+
+
+def test_attenuation_curve_edits_survive(demo: Soundbank, attenuation, dpg_ctx):
+    from copy import deepcopy
+    from yonder.gui.widgets.editable_table import add_curves_table
+    from yonder.gui.widgets.interpolation_curve import add_interpolation_curve
+
+    from yonder.gui.widgets.editable_table import add_widget_table
+
+    panel = NodePanel(demo, attenuation)
+    # The curves table shares its tag with the table it wraps
+    table = find_instance(f"{panel.tag}/attenuation/curves_to_use", add_widget_table)
+    curves = table._on_add.__self__
+    assert isinstance(curves, add_curves_table)
+    editor = find_instance(
+        f"{panel.tag}/attenuation/curves_to_use", add_interpolation_curve
+    )
+
+    # What the curve editor reports after moving a point
+    edited = deepcopy(editor._curve)
+    edited.points[0].to = -42.0
+    curves._on_curve_changed(None, edited, 0)
+    assert attenuation.curves[0].points[0].to == -42.0
+
+    count = len(attenuation.curves)
+    click(f"{panel.tag}/attenuation/curves_to_use", "+ Add Curve")
+    assert len(attenuation.curves) == count + 1
+    # The earlier edit is kept
+    assert attenuation.curves[0].points[0].to == -42.0
