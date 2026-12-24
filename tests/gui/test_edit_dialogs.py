@@ -206,3 +206,67 @@ def find_item_by_label(root: int | str, label: str) -> int | str:
     from dpg_helpers import find_item
 
     return find_item(root, label=label)
+
+
+# === Compare nodes ===
+
+
+def shown_lines(dlg, side: str) -> list[tuple[str, str]]:
+    """(line number, text) of each line shown on one side of the comparison."""
+    ret = []
+    for row in dpg.get_item_children(dlg._t(f"node_{side}_lines"), slot=1):
+        texts = [dpg.get_value(t) for t in dpg.get_item_children(row, slot=1)]
+        if len(texts) == 1:
+            texts.insert(0, "")
+        ret.append((texts[0].strip(), texts[1]))
+    return ret
+
+
+def test_compare_nodes(demo: Soundbank, dpg_ctx, clipboard):
+    from yonder.gui.dialogs.compare_nodes_dialog import compare_nodes_dialog
+
+    a = demo[1002]
+    b = demo[1003]
+    pinned = []
+    dlg = compare_nodes_dialog(a, b, pin_callback=pinned.append)
+
+    lines_a = shown_lines(dlg, "a")
+    lines_b = shown_lines(dlg, "b")
+    assert [text for _, text in lines_a if text] == a.json().splitlines()
+    assert [text for _, text in lines_b if text] == b.json().splitlines()
+    assert lines_a[0] == ("0", a.json().splitlines()[0])
+
+    # Only the differences, with their correct line numbers
+    trigger(dlg._t("differences_only"), True)
+    trigger(dlg._t("diff_context"), 1)
+    json_a = a.json().splitlines()
+    for num, text in shown_lines(dlg, "a"):
+        if num:
+            assert json_a[int(num)] == text
+    assert len(shown_lines(dlg, "a")) < len(json_a)
+
+    click(dlg.tag, "Swap")
+    assert dlg.node_a is b and dlg.node_b is a
+
+    menu = dlg._t("context_popup_left")
+    from dpg_helpers import find_item
+
+    trigger(find_item(menu, label="Pin"), set_value=False)
+    trigger(find_item(menu, label="Copy"), set_value=False)
+    assert pinned == [b]
+    assert clipboard[-1] == b.json()
+
+
+def test_compare_nodes_single(demo: Soundbank, dpg_ctx):
+    from yonder.gui.dialogs.compare_nodes_dialog import compare_nodes_dialog
+
+    a = demo[1002]
+    dlg = compare_nodes_dialog(node_a=a)
+    assert dpg.get_value(dlg._t("node_a_title")) == str(a)
+    assert len(shown_lines(dlg, "a")) == len(a.json().splitlines())
+    assert not shown_lines(dlg, "b")
+
+    dlg.swap()
+    assert dpg.get_value(dlg._t("node_b_title")) == str(a)
+    assert not dpg.get_value(dlg._t("node_a_title"))
+    assert not shown_lines(dlg, "a")

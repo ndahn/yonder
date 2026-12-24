@@ -217,13 +217,11 @@ class compare_nodes_dialog(DpgItem):
     def update(self) -> None:
         lines_a = self._t("node_a_lines")
         dpg.delete_item(lines_a, children_only=True)
-        if self._node_a:
-            dpg.set_value(self._t("node_a_title"), str(self._node_a))
+        dpg.set_value(self._t("node_a_title"), str(self._node_a or ""))
 
         lines_b = self._t("node_b_lines")
         dpg.delete_item(lines_b, children_only=True)
-        if self._node_b:
-            dpg.set_value(self._t("node_b_title"), str(self._node_b))
+        dpg.set_value(self._t("node_b_title"), str(self._node_b or ""))
 
         line_numbers = dpg.get_value(self._t("line_numbers"))
         differences_only = dpg.get_value(self._t("differences_only"))
@@ -258,6 +256,8 @@ class compare_nodes_dialog(DpgItem):
             if differences_only:
                 if change_type == "equal":
                     prev.append(line_a)
+                    idx_a += 1
+                    idx_b += 1
                     continue
 
                 color = self._get_change_color("equal")
