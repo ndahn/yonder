@@ -504,8 +504,13 @@ Area tree:
         info: tuple[int, _BgmInfo, list[_BgmInfo]],
         user_data: Any,
     ) -> None:
-        idx = info[0]
-        self._bgm_tracks.pop(idx)
+        idx, entry, _ = info
+        if entry is None:
+            # The table was cleared
+            self._bgm_tracks.clear()
+        else:
+            self._bgm_tracks.pop(idx)
+
         self._update_summary()
 
     def _bgm_properties_to_row(

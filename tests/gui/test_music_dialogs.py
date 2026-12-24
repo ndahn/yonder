@@ -311,9 +311,6 @@ def test_area_bgm_reset_location(area_bnk: Soundbank, area_dialog, file_dialogs,
     assert area_message(dlg) == "Location state path not specified"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: clearing the area bgm branches only removes the first"
-)
 def test_area_bgm_clear_branches(area_dialog, file_dialogs):
     dlg = area_dialog
     add_branch(dlg, file_dialogs)
