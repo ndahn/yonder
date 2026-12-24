@@ -218,7 +218,7 @@ class Action(PropertyMixin, HIRCNode):
         exceptions: list[Hash | tuple[Hash, bool]] = None,
         # probably fade CurveInterpolation, usually 4, rarely 7
         flags1: int = 4,
-        # probably what it applies to, 110 = state transitions + dynamic sequence, usually 6, 
+        # probably what it applies to, 110 = state transitions + dynamic sequence, usually 6,
         # Try to find CAkActionStop::SetActionSpecificParams?
         flags2: int = 6,
     ) -> Action:
@@ -523,9 +523,12 @@ class Action(PropertyMixin, HIRCNode):
         return [("external_id", self.external_id)]
 
     def _build_pyo(self, my_pyo: PlaybackState) -> pyo.PyoObject:
-        node = my_pyo.ctx.bank.get(self.external_id)
-        if node:
-            return node.pyo(my_pyo.ctx).output
+        # Only play actions put out their target's sound. Playing the output of
+        # any other action would start its target, e.g. what a stop just stopped
+        if self.action_type_enum in (ActionType.Play, ActionType.PlayEvent):
+            node = my_pyo.ctx.bank.get(self.external_id)
+            if node:
+                return node.pyo(my_pyo.ctx).output
 
         return pyo.Sig(0)
 
