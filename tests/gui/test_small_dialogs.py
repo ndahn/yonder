@@ -261,9 +261,6 @@ def test_settings_bank_folders(settings, gui_config, file_dialogs, tmp_path):
     assert save_settings(settings)["bankdirs"] == [str(tmp_path / "banks")]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: adding hash dictionaries in the settings fails"
-)
 def test_settings_hash_dicts(settings, gui_config, file_dialogs, tmp_path):
     from yonder.hash import lookup_name
 

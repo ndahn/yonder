@@ -28,7 +28,9 @@ class settings_dialog(DpgItem):
     ) -> None:
         get_config().bankdirs = [str(p) for p in paths]
 
-    def _on_hashdicts_changed(sender: str, paths: list[Path], user_data: Any) -> None:
+    def _on_hashdicts_changed(
+        self, sender: str, paths: list[Path], user_data: Any
+    ) -> None:
         get_config().hash_dicts = [str(p) for p in paths]
 
     def _on_okay(self) -> None:
