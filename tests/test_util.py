@@ -1,4 +1,5 @@
 from __future__ import annotations
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -163,19 +164,14 @@ def temp_dir(tmp_path: Path, monkeypatch):
     return tmp_path
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: get_temp_dir sorts the cached wavs oldest first but pops from the "
-    "end, deleting the newest files",
-)
 def test_temp_dir_prunes_oldest_files(temp_dir: Path):
     files = []
+    now = time.time()
     for i in range(3):
         f = temp_dir / f"{i}.wav"
         f.write_bytes(b"\0" * 600 * 1024)
+        os.utime(f, (now - 100 + i, now - 100 + i))
         files.append(f)
-        # Make sure the creation times differ
-        time.sleep(0.05)
 
     util.get_temp_dir()
 

@@ -88,8 +88,9 @@ def get_temp_dir() -> Path:
         total = sum(p.stat().st_size for p in wavs) / (1024**2)
 
         if total > _max_tmp_size_mb:
-            # Delete oldest files first
-            wavs.sort(key=os.path.getctime)
+            # Delete oldest files first. Sorted newest first so pop() returns the
+            # oldest. ctime is the metadata change time on Linux, so use mtime.
+            wavs.sort(key=os.path.getmtime, reverse=True)
 
             while wavs and total > _max_tmp_size_mb:
                 try:
