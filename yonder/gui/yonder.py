@@ -1656,13 +1656,14 @@ class BanksOfYonder(DpgItem):
         sender = None
         if node:
             node_id = node.id if isinstance(node, HIRCNode) else node
-            row = self._t(f"node_{node_id}")
+            row = self._get_node_row(node_id)
 
-            if not dpg.does_item_exist(row):
+            if not row:
                 # Try to catch any pending structural updates
                 dpg.split_frame()
+                row = self._get_node_row(node_id)
 
-            desc = get_foldable_row_descriptor(row)
+            desc = get_foldable_row_descriptor(row) if row else None
             if desc:
                 sender = desc.selectable
             else:
@@ -1817,14 +1818,27 @@ class BanksOfYonder(DpgItem):
                         # The subtree reaches the node, but not from this event
                         path = None
 
+                if not path:
+                    # Not every node below a global (e.g. an actor mixer) is played
+                    # by an event
+                    path = self._find_path_from_globals(node_id)
+                    if path:
+                        table = self._t("globals_table")
+                        dpg.set_value(self._t("bank_tabs"), self._t("tab_globals"))
+                        root = self.bnk[path[0]]
+                        set_foldable_row_status(
+                            self._t(f"globals_{root.type_name}"), True
+                        )
+
                 if path:
                     # Unfold the structure
                     for n in path:
                         if n == node_id:
                             break
 
-                        row = self._t(f"node_{n}")
-                        set_foldable_row_status(row, True)
+                        row = self._get_node_row(n)
+                        if row:
+                            set_foldable_row_status(row, True)
 
                     dpg.split_frame()
                 else:
@@ -1840,8 +1854,34 @@ class BanksOfYonder(DpgItem):
         if table:
             self._scroll_to_item(table, node)
 
+    def _find_path_from_globals(self, node_id: int) -> list[int]:
+        best = None
+        for root_id in self.globals_map:
+            graph = self.bnk.get_subtree(root_id)
+            if node_id in graph:
+                # Globals can contain other globals, e.g. actor mixers
+                path = nx.shortest_path(graph, root_id, node_id)
+                if not best or len(path) < len(best):
+                    best = path
+
+        return best
+
+    def _get_node_row(self, node_id: int) -> str:
+        """The row showing a node, preferring visible ones. A node can have several
+        rows, e.g. when used by two events, and only the first has the plain tag."""
+        tag = self._t(f"node_{node_id}")
+        first = tag if dpg.does_item_exist(tag) else None
+
+        while dpg.does_item_exist(tag):
+            if is_row_visible(dpg.get_item_parent(tag), tag):
+                return tag
+            tag += "_1"
+
+        return first
+
     def _scroll_to_item(self, table: str, node: int | HIRCNode) -> None:
         node_id = node.id if isinstance(node, HIRCNode) else node
+        node_row = self._get_node_row(node_id)
         num_visible = 0
 
         for row in dpg.get_item_children(table, slot=1):
@@ -1849,7 +1889,7 @@ class BanksOfYonder(DpgItem):
                 continue
 
             num_visible += 1
-            if dpg.get_item_alias(row) == self._t(f"node_{node_id}"):
+            if dpg.get_item_alias(row) == node_row:
                 desc = get_foldable_row_descriptor(row)
                 _, row_height = dpg.get_item_rect_size(desc.selectable)
                 dpg.set_y_scroll(table, row_height * num_visible)

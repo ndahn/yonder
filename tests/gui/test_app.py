@@ -70,9 +70,6 @@ def test_jump_to_node(loaded):
     assert app._selected_node is snd
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: jumping to a node that no event uses fails"
-)
 def test_jump_to_node_below_global(loaded, logged_errors):
     app = loaded
     # No event plays the layer container, it is only listed below the actor mixer
@@ -83,7 +80,7 @@ def test_jump_to_node_below_global(loaded, logged_errors):
     assert app._selected_node is lc
     assert not logged_errors
     table = app._t("globals_table")
-    assert dpg.get_value(app._t("bank_tabs")) == dpg.get_alias_id(app._t("tab_globals"))
+    assert dpg.get_value(app._t("bank_tabs")) == app._t("tab_globals")
     rows = [
         r
         for r in dpg.get_item_children(table, slot=1)
