@@ -1,3 +1,4 @@
+import numpy as np
 import pyo
 
 
@@ -33,18 +34,23 @@ class BarEqualizer:
 
 
 class SpectrumAnalyzer:
-    """Full-resolution fft magnitude spectrum."""
+    """Full-resolution fft magnitude spectrum of the most recent `size` samples."""
 
-    def __init__(
-        self, source: pyo.PyoObject, sr: float, size: int = 1024, overlaps: int = 4
-    ):
+    def __init__(self, source: pyo.PyoObject, sr: float, size: int = 1024):
         # Upper half of bins mirrors the lower half for real input
         self.n_bins = size // 2
         self.freqs = [i * sr / size for i in range(self.n_bins)]
-        # wintype 2 = hanning window
-        fft = pyo.FFT(source, size=size, overlaps=overlaps, wintype=2)
-        self.magnitude = (fft["real"] * fft["real"] + fft["imag"] * fft["imag"]) ** 0.5
+        # Keeps overwriting the table, so it always holds the latest samples
+        self._table = pyo.DataTable(size)
+        # Average the channels, mixing them down would add them up
+        self._mono = pyo.Mix(source, voices=1, mul=1 / len(source))
+        self._fill = pyo.TableFill(self._mono, self._table)
 
     def get_spectrum(self) -> list[float]:
         """Current magnitude per fft bin, same order as self.freqs."""
-        return self.magnitude.get(all=True)[: self.n_bins]
+        # Oldest sample first, the write head wraps around the table
+        samples = np.roll(self._table.getTable(), -self._fill.getCurrentPos())
+        window = np.hanning(len(samples))
+        spectrum = np.abs(np.fft.rfft(samples * window))
+        # A full scale sine peaks at sum(window) / 2, normalize that to 1
+        return (spectrum[: self.n_bins] * 2 / window.sum()).tolist()
