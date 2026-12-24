@@ -24,7 +24,9 @@ from .mixins import PropertyMixin, RtpcMixin, StateMixin, DecisionTreeMixin
 
 
 @dataclass(repr=False, eq=False)
-class MusicSwitchContainer(DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
+class MusicSwitchContainer(
+    DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMixin, HIRCNode
+):
     body_type: ClassVar[int] = 12
     music_trans_node_params: MusicTransNodeParams = field(
         default_factory=MusicTransNodeParams
@@ -41,14 +43,14 @@ class MusicSwitchContainer(DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMix
     def new(
         cls,
         nid: Hash,
-        arguments: list[tuple[Hash, GroupType]],
+        arguments: list[tuple[Hash, GroupType]] = None,
         branches: list[tuple[list[Hash], int]] = None,
         props: dict[PropID, float] = None,
         parent: int | HIRCNode = 0,
     ) -> MusicSwitchContainer:
         obj = cls(nid)
 
-        for arg, group_type in arguments:
+        for arg, group_type in arguments or []:
             obj.insert_argument(-1, arg, group_type)
 
         if branches:

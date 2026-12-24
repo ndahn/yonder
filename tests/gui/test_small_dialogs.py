@@ -49,23 +49,7 @@ def test_create_node_types(empty_bank: Soundbank, dpg_ctx):
     )
 
 
-def xfail_create(node_type: str):
-    return pytest.param(
-        node_type,
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="BUG: switch containers cannot be created without arguments",
-        ),
-    )
-
-
-@pytest.mark.parametrize(
-    "node_type",
-    [
-        xfail_create(t) if t in ("SwitchContainer", "MusicSwitchContainer") else t
-        for t in CREATE_TYPES
-    ],
-)
+@pytest.mark.parametrize("node_type", CREATE_TYPES)
 def test_create_node(empty_bank: Soundbank, dpg_ctx, node_type: str):
     from yonder.gui.dialogs.create_node_dialog import create_node_dialog
 

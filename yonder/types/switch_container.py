@@ -39,8 +39,8 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
     def new(
         cls,
         nid: Hash,
-        switch_group: str | int,
-        switch_states: dict[str | int, int | HIRCNode | list[int | HIRCNode]],
+        switch_group: str | int = 0,
+        switch_states: dict[str | int, int | HIRCNode | list[int | HIRCNode]] = None,
         default_state: str | int = None,
         props: dict[PropID, float] = None,
         xfade: float | tuple[float, float] = 0.0,
@@ -52,9 +52,9 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         ----------
         nid : Hash
             ID of the new node.
-        switch_group : str | int
+        switch_group : str | int, optional
             The switch group deciding which nodes to play.
-        switch_states : dict[str | int, int | HIRCNode | list[int | HIRCNode]]
+        switch_states : dict[str | int, int | HIRCNode | list[int | HIRCNode]], optional
             The nodes to play for each switch value.
         default_state : str | int, optional
             The switch value to use when the switch group is not set.
@@ -66,10 +66,10 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             The parent node.
         """
         obj = cls(nid)
-        obj.group_id = calc_hash(switch_group)
+        obj.group_id = calc_hash(switch_group or 0)
         obj.default_switch = calc_hash(default_state or 0)
 
-        for state, nodes in switch_states.items():
+        for state, nodes in (switch_states or {}).items():
             if isinstance(nodes, (int, HIRCNode)):
                 nodes = [nodes]
 
