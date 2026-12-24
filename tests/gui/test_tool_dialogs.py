@@ -60,6 +60,26 @@ def test_export_sounds(
     assert not dpg.does_item_exist(dlg.tag)
 
 
+def test_export_sounds_failures(
+    export_dialog, demo_bank_path: Path, file_dialogs, tmp_path: Path
+):
+    dlg = export_dialog
+    bnk = Soundbank.load(demo_bank_path)
+    sources = list(bnk.sound_sources())
+    (bnk.bnk_dir / f"{sources[0][0]}.wem").unlink()
+
+    out_dir = tmp_path / "export"
+    out_dir.mkdir()
+    pick_path(dlg.tag, "Soundbank", file_dialogs, demo_bank_path)
+    pick_path(dlg.tag, "Output folder", file_dialogs, out_dir)
+    dpg.set_value(dlg._t("convert_to_wav"), False)
+    click(dlg.tag, "Yoink!")
+
+    # Stays open so the result can be seen
+    assert dpg.does_item_exist(dlg.tag)
+    assert message(dlg) == f"Exported {len(sources) - 1}, 1 failed"
+    assert dlg.opened == [out_dir]
+
 def test_export_sounds_validation(export_dialog, demo_bank_path, file_dialogs):
     dlg = export_dialog
     click(dlg.tag, "Yoink!")
