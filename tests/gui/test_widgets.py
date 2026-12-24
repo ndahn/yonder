@@ -53,3 +53,14 @@ def test_generic_path_widget(window, file_dialogs, tmp_path):
     trigger(find_item(window, type="mvImageButton"), set_value=False)
     assert values[-1] == tmp_path / "b.wav"
 
+
+def test_generic_large_int_widget(window):
+    from yonder.gui.widgets.generic_input_widget import add_generic_widget
+
+    values = []
+    # Beyond the int32 range of dpg's int inputs
+    tag = add_generic_widget(
+        int, "Big", lambda s, a, u: values.append(a), default=2**40, parent=window
+    )
+    trigger(tag, str(2**40 + 1))
+    assert values == [2**40 + 1]

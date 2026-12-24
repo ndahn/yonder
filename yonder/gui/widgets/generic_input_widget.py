@@ -111,14 +111,14 @@ def add_generic_widget(
 
     # dpg.add_input_int only supports numbers up to int32
     if value_type is int and isinstance(default, int) and default.bit_length() >= 32:
-        choice_callback = callback
+        orig_int_callback = callback
 
-        def choice_callback(sender: str, app_data: str, cb_user_data: Any) -> None:
-            if choice_callback:
-                choice_callback(sender, int(app_data, user_data))
+        def large_int_callback(sender: str, app_data: str, cb_user_data: Any) -> None:
+            if orig_int_callback and app_data:
+                orig_int_callback(sender, int(app_data), cb_user_data)
 
         value_type = str
-        callback = choice_callback
+        callback = large_int_callback
         kwargs["decimal"] = True
 
     # The simple types
@@ -255,7 +255,9 @@ def add_generic_widget(
                 tag=tag,
                 **kwargs,
             )
-            dpg.add_image_button(Icons.file_open, width=18, height=18, callback=select_file)
+            dpg.add_image_button(
+                Icons.file_open, width=18, height=18, callback=select_file
+            )
             if label:
                 dpg.add_spacer(width=2)
                 dpg.add_text(label)
