@@ -508,6 +508,25 @@ def test_verify_detects_cycles(small: SmallBank):
     assert small.bnk.verify() >= 2
 
 
+@pytest.mark.parametrize("solve", [True, False])
+def test_save_invalid_keeps_file(empty_bank: Soundbank, solve: bool):
+    from yonder.enums import GroupType
+    from yonder.types import MusicSwitchContainer
+
+    empty_bank.save()
+    saved = empty_bank.json_path.read_text()
+
+    # Arguments but no branches yet, e.g. while editing it
+    msc = MusicSwitchContainer.new(
+        empty_bank.new_id(), [("BgmPlaceType", GroupType.State)]
+    )
+    empty_bank.add_nodes(msc)
+
+    with pytest.raises(ValueError, match="does not reach the required depth"):
+        empty_bank.save(solve=solve)
+    # The previous state is still intact
+    assert empty_bank.json_path.read_text() == saved
+
 # === Wems ==============================================================
 
 

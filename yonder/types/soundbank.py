@@ -295,8 +295,10 @@ class Soundbank:
         else:
             backup = False
 
+        # Serialize first, so a failure doesn't leave behind an empty file
+        data = self.to_dict()
         with path.open("w") as f:
-            json.dump(self.to_dict(), f, indent=2)
+            json.dump(data, f, indent=2)
 
         if backup:
             logger.info(f"Saved {self} to {path}, a backup was created")
