@@ -38,6 +38,8 @@ pip install -e .[test]
 pytest
 ```
 
+GUI tests in [tests/gui/](tests/gui/) run without showing any windows, and playback tests use pyo without an audio device. Neither needs the external tools.
+
 Known bugs are covered by tests marked as expected failures (`xfail`). Use `pytest -rx` to list them along with their reasons. Once a bug is fixed its test will fail as `XPASS(strict)`, at which point the marker should be removed.
 
 Some tests run on real soundbanks. Since game data cannot be included in the repository, these are skipped unless the `YONDER_TEST_BANKS` environment variable points to unpacked banks. Each entry may be a `soundbank.json`, an unpacked bank folder, or a folder containing unpacked banks. Separate multiple entries with `;` on Windows and `:` on Linux.

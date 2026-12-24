@@ -6,7 +6,6 @@ from those defaults alone.
 """
 
 from __future__ import annotations
-from typing import Any
 
 import pytest
 
@@ -15,48 +14,18 @@ from yonder.types import Action, Attenuation, HIRCNode, Soundbank, UnknownObject
 from yonder.types.action import get_params_for_action
 from yonder.types.base_types import ConeParams
 from yonder.types.serialization import verify_values
-from yonder.util import get_function_spec
 
-from helpers import json_roundtrip
-
-
-def _concrete_node_types() -> list[type[HIRCNode]]:
-    ret = []
-    todo = list(HIRCNode.__subclasses__())
-
-    while todo:
-        cls = todo.pop(0)
-        todo.extend(cls.__subclasses__())
-
-        if cls.__name__.startswith("_") or cls is UnknownObject:
-            continue
-
-        ret.append(cls)
-
-    return sorted(ret, key=lambda c: c.__name__)
+from helpers import (
+    concrete_node_types,
+    json_roundtrip,
+    make_isolated_node,
+)
 
 
-NODE_TYPES = _concrete_node_types()
-
-# Arguments without defaults which a user would have to fill in
-REQUIRED_ARGS: dict[str, dict[str, Any]] = {
-    "SwitchContainer": {
-        "switch_group": "yonder_test_switch_group",
-        "switch_states": {"yonder_test_state": 12345},
-    },
-    "MusicSwitchContainer": {"arguments": []},
-}
+NODE_TYPES = concrete_node_types()
 
 # Known bugs in the constructors, keyed by type name
 KNOWN_BUGS: dict[str, str] = {}
-
-
-def _make_isolated_node(cls: type[HIRCNode], nid: int = 12345) -> HIRCNode:
-    spec = get_function_spec(cls.new, None)
-    args = {name: arg.default for name, arg in spec.items()}
-    args.update(REQUIRED_ARGS.get(cls.__name__, {}))
-    args["nid"] = nid
-    return cls.new(**args)
 
 
 def _node_type_params(cls_list: list[type], known_bugs: dict[str, str]) -> list:
@@ -94,7 +63,7 @@ def test_body_types_are_unique():
     "cls", _node_type_params([c for c in NODE_TYPES if c is not Action], KNOWN_BUGS)
 )
 def test_isolated_node_has_valid_types(cls: type[HIRCNode]):
-    node = _make_isolated_node(cls)
+    node = make_isolated_node(cls)
     assert type(node) is cls
     assert node.id == 12345
     verify_values(node, True)
@@ -105,7 +74,7 @@ def test_isolated_node_has_valid_types(cls: type[HIRCNode]):
     _node_type_params([c for c in NODE_TYPES if c is not Action], KNOWN_BUGS),
 )
 def test_isolated_node_roundtrip(cls: type[HIRCNode]):
-    node = _make_isolated_node(cls)
+    node = make_isolated_node(cls)
     data = json_roundtrip(node.to_dict())
     other = HIRCNode.from_dict(json_roundtrip(data))
 
@@ -119,7 +88,7 @@ def test_isolated_node_roundtrip(cls: type[HIRCNode]):
     _node_type_params([c for c in NODE_TYPES if c is not Action], KNOWN_BUGS),
 )
 def test_isolated_node_save_and_reload(cls: type[HIRCNode], empty_bank: Soundbank):
-    node = _make_isolated_node(cls, empty_bank.new_id())
+    node = make_isolated_node(cls, empty_bank.new_id())
     empty_bank.add_nodes(node)
     empty_bank.save(backup=False)
 

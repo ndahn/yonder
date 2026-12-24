@@ -1,0 +1,327 @@
+"""The main application window, driven through its own methods and menus."""
+
+from __future__ import annotations
+import json
+from pathlib import Path
+
+import pytest
+from dearpygui import dearpygui as dpg
+
+from yonder.types import Event, Sound, Soundbank
+
+from dpg_helpers import click, find_dialog, flush_frames, new_windows
+from helpers import write_test_wav
+from yonder.gui.widgets import is_row_visible
+
+
+@pytest.fixture
+def loaded(app, demo_bank_path: Path):
+    app._load_soundbank(demo_bank_path)
+    flush_frames()
+    return app
+
+
+def test_boot(app):
+    assert app.bnk is None
+    flush_frames()
+
+
+def test_load_soundbank(loaded, demo_bank_path: Path):
+    app = loaded
+    assert isinstance(app.bnk, Soundbank)
+    assert app.bnk.json_path == demo_bank_path
+    assert app.config.recent_files[0] == str(demo_bank_path.absolute())
+    # All events are listed, the actor mixer is a global
+    assert set(app.event_map) == {e.id for e in app.bnk.query(node_type=Event)}
+    amx = next(app.bnk.query(node_type="ActorMixer"))
+    assert amx.id in app.globals_map
+
+
+def test_load_missing_soundbank(app, tmp_path: Path, logged_errors):
+    app._load_soundbank(tmp_path / "missing" / "soundbank.json")
+    assert app.bnk is None
+    assert len(logged_errors) == 1
+    logged_errors.clear()
+
+
+def test_select_every_node(loaded):
+    app = loaded
+    for node in list(app.bnk):
+        app._on_node_selected(None, True, node)
+        flush_frames()
+
+        assert app._selected_node is node
+        assert json.loads(dpg.get_value(app._t("json"))) == json.loads(node.json())
+
+
+def test_select_every_section(loaded):
+    app = loaded
+    for name in list(app.bnk.sections):
+        app.select_section(name)
+        flush_frames()
+        assert app._selected_section is app.bnk.sections[name]
+
+
+def test_jump_to_node(loaded):
+    app = loaded
+    snd = app.bnk[1002]
+    app.jump_to_node(snd)
+    flush_frames()
+    assert app._selected_node is snd
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: jumping to a node that no event uses fails"
+)
+def test_jump_to_node_below_global(loaded, logged_errors):
+    app = loaded
+    # No event plays the layer container, it is only listed below the actor mixer
+    lc = app.bnk[1020]
+    app.jump_to_node(lc)
+    flush_frames()
+
+    assert app._selected_node is lc
+    assert not logged_errors
+    table = app._t("globals_table")
+    assert dpg.get_value(app._t("bank_tabs")) == dpg.get_alias_id(app._t("tab_globals"))
+    rows = [
+        r
+        for r in dpg.get_item_children(table, slot=1)
+        if dpg.get_item_alias(r).startswith(app._t("node_1020"))
+    ]
+    assert any(is_row_visible(table, r) for r in rows)
+
+
+def test_jump_to_missing_node(loaded, logged_errors):
+    loaded.jump_to_node(987654321)
+    assert len(logged_errors) == 1
+    logged_errors.clear()
+
+
+def test_apply_json(loaded):
+    app = loaded
+    snd: Sound = app.bnk[1002]
+    app.jump_to_node(snd)
+    write_test_wav(app.bnk.bnk_dir / "424242.wem")
+
+    data = json.loads(dpg.get_value(app._t("json")))
+    data["body"]["Sound"]["bank_source_data"]["media_information"]["source_id"] = 424242
+    dpg.set_value(app._t("json"), json.dumps(data))
+    app.apply_json()
+
+    assert app.bnk[1002].bank_source_data.source_id == 424242
+
+
+def test_reset_from_json(loaded):
+    app = loaded
+    snd: Sound = app.bnk[1002]
+    app.jump_to_node(snd)
+    snd.bank_source_data.source_id = 424242
+
+    app.reset_from_json()
+    assert snd.bank_source_data.source_id == 1002 + 100000
+
+
+def test_apply_section_json(loaded):
+    app = loaded
+    app.select_section("BKHD")
+
+    data = json.loads(dpg.get_value(app._t("json")))
+    data["body"]["BKHD"]["project_id"] = 4242
+    dpg.set_value(app._t("json"), json.dumps(data))
+    app.apply_json()
+
+    assert app.bnk.sections["BKHD"].project_id == 4242
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG: applying json to the HIRC section fails on the placeholder for its nodes",
+)
+def test_apply_hirc_section_json_keeps_nodes(loaded):
+    app = loaded
+    num_nodes = len(app.bnk)
+    app.select_section("HIRC")
+
+    dpg.set_value(app._t("json"), dpg.get_value(app._t("json")))
+    app.apply_json()
+    assert len(app.bnk) == num_nodes
+
+
+def test_copy_paste_hierarchy(loaded, clipboard):
+    app = loaded
+    rsc = app.bnk[1001]
+    num_nodes = len(app.bnk)
+
+    app.jump_to_node(rsc)
+    app.node_copy_hierarchy()
+    assert "yonder_nodes" in json.loads(clipboard[-1])
+
+    amx = next(app.bnk.query(node_type="ActorMixer"))
+    app.jump_to_node(amx)
+    app.node_paste()
+
+    # The rsc and its two sounds were duplicated with new IDs
+    assert len(app.bnk) == num_nodes + 3
+    new_rsc = next(n for n in amx.children.items if n not in (1001, 1010, 1020))
+    new_rsc = app.bnk[new_rsc]
+    assert new_rsc.parent == amx.id
+    assert len(new_rsc.children.items) == 2
+    for cid in new_rsc.children.items:
+        assert cid not in (1002, 1003)
+        assert app.bnk[cid].parent == new_rsc.id
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: node_move detaches the node from its new parent"
+)
+def test_move_node(loaded, clipboard):
+    app = loaded
+    snd = app.bnk[1002]
+    rsc = app.bnk[1001]
+    lc = app.bnk[1020]
+
+    app.jump_to_node(snd)
+    app.node_copy()
+    app.jump_to_node(lc)
+    app.node_move()
+
+    assert snd.id in lc.children
+    assert snd.id not in rsc.children
+    assert snd.parent == lc.id
+
+
+def test_delete_node(loaded):
+    app = loaded
+    snd = app.bnk[1002]
+    app.jump_to_node(snd)
+    app.node_delete()
+
+    assert 1002 not in app.bnk
+    assert 1002 not in app.bnk[1001].children
+
+
+def test_delete_tree(loaded):
+    app = loaded
+    app.jump_to_node(app.bnk[1001])
+    app.node_delete_tree()
+
+    for nid in (1001, 1002, 1003):
+        assert nid not in app.bnk
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: the answers for deleting related events are swapped"
+)
+@pytest.mark.parametrize("choice, deleted", [("Yes", True), ("No", False)])
+def test_delete_event_with_related(loaded, choice: str, deleted: bool):
+    app = loaded
+    play_evt = next(
+        e for e in app.bnk.query(node_type=Event) if e.name.startswith("Play_s")
+    )
+    stop_evt = next(
+        e for e in app.bnk.query(node_type=Event) if e.name.startswith("Stop_s")
+    )
+
+    app.jump_to_node(play_evt)
+    app.node_delete()
+    dialog = find_dialog("Delete related play/stop events?")
+    click(dialog, choice)
+
+    assert play_evt.id not in app.bnk
+    assert (stop_evt.id not in app.bnk) == deleted
+    # The lists show the result
+    assert play_evt.id not in app.event_map
+    assert (stop_evt.id not in app.event_map) == deleted
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG: the comparison dialog shares its tag with the create node dialog and cannot be built",
+)
+def test_comparison_and_create_node_dialogs(loaded):
+    app = loaded
+    app._open_create_node_dialog()
+    app.jump_to_node(app.bnk[1002])
+    app.set_comparison_left()
+    app.jump_to_node(app.bnk[1003])
+    app.set_comparison_right()
+
+    dlg = app._get_comparison_dialog()
+    assert dlg.node_a is app.bnk[1002]
+    assert dlg.node_b is app.bnk[1003]
+    assert dlg.tag != app._t("create_node_dialog")
+
+
+def test_pin_nodes(loaded):
+    app = loaded
+    app.add_pinned_objects([1002, app.bnk[1003]])
+    assert app.get_pinned_objects() == [1002, 1003]
+
+    app.remove_pinned_object(1002)
+    assert app.get_pinned_objects() == [1003]
+
+    app.remove_all_pinned_objects()
+    assert app.get_pinned_objects() == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG: filtering events lists only one of the events using a matching node",
+)
+def test_filter_events(loaded):
+    app = loaded
+    dpg.set_value(app._t("events_filter"), "type=Sound")
+    app._regenerate_events_list()
+    names = {app.bnk[nid].name for nid in app.event_map}
+    assert names == {"Play_s123456789", "Stop_s123456789"}
+
+
+def test_save_and_reload(loaded):
+    app = loaded
+    app.bnk[1002].bank_source_data.source_id = 424242
+    app._save_soundbank()
+
+    app._load_soundbank(app.bnk.json_path)
+    assert app.bnk[1002].bank_source_data.source_id == 424242
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "_open_about_dialog",
+        "_open_licenses_dialog",
+        "_open_settings_dialog",
+        "_open_new_soundbank_dialog",
+        "_open_create_node_dialog",
+        "_open_calc_hash_dialog",
+        "_open_convert_wavs_dialog",
+        "_open_unmangle_soundbanks_dialog",
+        "_open_mass_transfer_dialog",
+        "_open_export_sounds_dialog",
+        "_open_bank_rename_dialog",
+        "_open_simple_sound_dialog",
+        "_open_batch_sound_builder_dialog",
+        "_open_boss_track_dialog",
+        "_open_area_bgm_dialog",
+        "_open_replace_music_dialog",
+        "_open_graph_designer_dialog",
+    ],
+)
+def test_open_dialog(loaded, method: str):
+    before = set(dpg.get_windows())
+    getattr(loaded, method)()
+    flush_frames()
+    assert new_windows(before)
+    # Opening it again focuses the existing dialog
+    num = len(dpg.get_windows())
+    getattr(loaded, method)()
+    flush_frames()
+    assert len(dpg.get_windows()) == num
+
+
+def test_change_language(app):
+    app._change_language("zhcn")
+    assert app.config.language == "zhcn"
+    app._change_language("English")
+    assert app.config.language == "en"

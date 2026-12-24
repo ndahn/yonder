@@ -19,7 +19,15 @@ from yonder.types import (
     Soundbank,
 )
 
-from helpers import empty_bank_data, strip_sizes
+from yonder.types.serialization import verify_values
+
+from helpers import (
+    build_demo_bank,
+    concrete_node_types,
+    empty_bank_data,
+    json_roundtrip,
+    strip_sizes,
+)
 
 
 @dataclass
@@ -574,3 +582,26 @@ def test_copy_event_keeps_source_intact(small: SmallBank, bank_dir: Path):
     assert small.play.params.bank_id == small.bnk.bank_id
     assert other[small.play.id].params.bank_id == 12345
     assert small.event.name == "Play_yonder_test_event"
+
+
+def test_demo_bank_is_valid(empty_bank: Soundbank):
+    nodes = build_demo_bank(empty_bank)
+
+    # Warnings only, e.g. for the parentless music switch container
+    assert empty_bank.verify() <= 1
+    for node in nodes.values():
+        verify_values(node, True)
+
+    # Every node type is part of the bank
+    types = {type(n) for n in empty_bank}
+    assert {c for c in concrete_node_types()} <= types
+
+    data = json_roundtrip(empty_bank.to_dict())
+    loaded = Soundbank.from_dict(empty_bank.json_path, data)
+    assert json_roundtrip(loaded.to_dict()) == data
+
+
+def test_from_dict_keeps_data(bank_dir: Path):
+    data = empty_bank_data()
+    Soundbank.from_dict(bank_dir / "soundbank.json", data)
+    assert data == empty_bank_data()

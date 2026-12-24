@@ -1,9 +1,14 @@
+import atexit
 import os
+import threading
+import time
 from pathlib import Path
 
+import pyo
 import pytest
 
 from yonder import Soundbank
+from yonder.audio import audio_server
 
 from helpers import empty_bank_data
 
@@ -30,6 +35,16 @@ def _collect_real_banks() -> list[Path]:
 
 
 REAL_BANKS = _collect_real_banks()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_lookup_tables(monkeypatch):
+    """Loading a soundbank activates its lookup table, which would leak into other
+    tests."""
+    from yonder import hash as yhash
+
+    monkeypatch.setattr(yhash, "_lookup_tables", list(yhash._lookup_tables))
+    monkeypatch.setattr(yhash, "_active_table", yhash._active_table)
 
 
 @pytest.fixture(scope="session")
@@ -75,3 +90,26 @@ def pytest_generate_tests(metafunc):
             ids=[p.parent.name for p in REAL_BANKS] or ["no-banks"],
             indirect=True,
         )
+
+
+@pytest.fixture(scope="session")
+def pyo_server():
+    """A pyo server that doesn't need an audio device."""
+    server = pyo.Server(audio="manual", duplex=0)
+    server.deactivateMidi()
+    server.boot()
+    server.start()
+
+    audio_server._server = server
+    # Players close themselves on exit, the server must outlive them. atexit runs
+    # in reverse, and the players register themselves later
+    atexit.register(audio_server._shutdown)
+
+    # Players wait for callbacks from the server, so it has to keep running
+    def run() -> None:
+        while server.getIsStarted():
+            server.process()
+            time.sleep(0.001)
+
+    threading.Thread(target=run, daemon=True).start()
+    return server
