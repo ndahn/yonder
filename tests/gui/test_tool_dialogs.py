@@ -144,9 +144,6 @@ def test_convert_wavs_volume(convert_dialog, file_dialogs, wavs, tmp_path: Path)
     assert abs(wav_duration(out) - 2.0) < 0.01
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: creating prefetch snippets in the convert dialog fails"
-)
 def test_convert_wavs_prefetch_snippet(
     convert_dialog, file_dialogs, wavs, tmp_path: Path
 ):

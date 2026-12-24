@@ -86,7 +86,8 @@ class convert_wavs_dialog(DpgItem):
                     f"{loading}_label",
                     µ("Creating prefetch snippets..."),
                 )
-                snippet_length = dpg.get_value(self._t("snippet_legnth"))
+                # Entered in seconds, but snippets are cut in milliseconds
+                snippet_length = dpg.get_value(self._t("snippet_length")) * 1000
 
                 # TODO batch processing
                 for i, wav in enumerate(out_files):
