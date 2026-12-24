@@ -231,3 +231,72 @@ def test_new_soundbank_validation(new_bank_dialog, file_dialogs, tmp_path):
     click(dlg.tag, "Onto Eternity!")
     assert message() == "cs_c4242 exists and is not empty"
     assert not dlg.created
+
+
+# === Settings ===
+
+
+@pytest.fixture
+def settings(gui_config, dpg_ctx):
+    from yonder.gui.dialogs.settings_dialog import settings_dialog
+
+    return settings_dialog()
+
+
+def save_settings(dlg) -> dict:
+    import yaml
+    from yonder.gui import config as config_module
+
+    click(dlg.tag, "Save")
+    assert not dpg.does_item_exist(dlg.tag)
+    with open(config_module.get_default_config_path()) as f:
+        return yaml.safe_load(f)
+
+
+def test_settings_bank_folders(settings, gui_config, file_dialogs, tmp_path):
+    file_dialogs.answer(tmp_path / "banks")
+    click(settings._t("soundbank_dirs") + "/table", "+ Add Paths")
+    assert gui_config.bankdirs == [str(tmp_path / "banks")]
+
+    assert save_settings(settings)["bankdirs"] == [str(tmp_path / "banks")]
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: adding hash dictionaries in the settings fails"
+)
+def test_settings_hash_dicts(settings, gui_config, file_dialogs, tmp_path):
+    from yonder.hash import lookup_name
+
+    names = tmp_path / "names.txt"
+    names.write_text("yonder_settings_test\n")
+    file_dialogs.answer([names])
+    click(settings._t("hash_dirs") + "/table", "+ Add Files")
+    assert gui_config.hash_dicts == [str(names)]
+
+    assert save_settings(settings)["hash_dicts"] == [str(names)]
+    # Dictionaries are applied when saving
+    assert lookup_name(calc_hash("yonder_settings_test")) == "yonder_settings_test"
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: a new cache size only takes effect after a restart"
+)
+def test_settings_cache_size(settings, gui_config, monkeypatch):
+    from yonder import util
+    from yonder.util import get_max_temp_size
+
+    # Restored after the test
+    monkeypatch.setattr(util, "_max_tmp_size_mb", get_max_temp_size())
+
+    (size_input,) = find_items(settings.tag, label="Max. Cache Size (MB)")
+    trigger(size_input, 123)
+    assert gui_config.max_cache_size_mb == 123
+
+    assert save_settings(settings)["max_cache_size_mb"] == 123
+    assert get_max_temp_size() == 123
+
+
+def test_settings_toggles(settings, gui_config):
+    trigger(settings._t("prune_hash_tables"), not gui_config.prune_hash_tables)
+    expected = gui_config.prune_hash_tables
+    assert save_settings(settings)["prune_hash_tables"] == expected
