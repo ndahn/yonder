@@ -7,7 +7,7 @@ from .bus import Bus
 from .dialog_event import DialogueEvent
 from .event import Event
 from .effect import EffectCustom, EffectShareSet
-from .hirc_node import HIRCNode, NODE_TYPE_MAP
+from .hirc_node import HIRCNode
 from .layer_container import LayerContainer
 from .lfo_modulator import LFOModulator
 from .mixins import DataNode, PropertyMixin
@@ -37,3 +37,8 @@ from .switch_container import SwitchContainer
 from .time_modulator import TimeModulator
 from .soundbank import Soundbank
 from .unknown import UnknownObject
+
+# Node types are only known once all of them have been imported
+NODE_TYPE_MAP: dict[int, type[HIRCNode]] = {
+    cls.body_type: cls for cls in HIRCNode.__subclasses__() if cls is not UnknownObject
+}

@@ -53,17 +53,6 @@ KNOWN_BUGS: dict[str, str] = {
     "curves_to_use as tuple",
 }
 
-_EFFECT_BUG = (
-    "BUG: HIRCNode.from_dict only checks direct subclasses, so effects are loaded "
-    "as UnknownObject"
-)
-
-# Known bugs that only show once a node is deserialized again
-KNOWN_LOAD_BUGS: dict[str, str] = KNOWN_BUGS | {
-    "EffectCustom": _EFFECT_BUG,
-    "EffectShareSet": _EFFECT_BUG,
-}
-
 
 def _make_isolated_node(cls: type[HIRCNode], nid: int = 12345) -> HIRCNode:
     spec = get_function_spec(cls.new, None)
@@ -90,6 +79,14 @@ def test_all_node_types_found():
     assert {"Sound", "Action", "Event", "EffectCustom", "EffectShareSet"} <= names
 
 
+def test_node_types_are_registered():
+    from yonder.types import NODE_TYPE_MAP
+
+    # Deserialization only checks direct subclasses of HIRCNode
+    assert set(HIRCNode.__subclasses__()) - {UnknownObject} == set(NODE_TYPES)
+    assert set(NODE_TYPE_MAP.values()) == set(NODE_TYPES)
+
+
 def test_body_types_are_unique():
     body_types = [c.body_type for c in NODE_TYPES]
     assert 0 not in body_types
@@ -108,7 +105,7 @@ def test_isolated_node_has_valid_types(cls: type[HIRCNode]):
 
 @pytest.mark.parametrize(
     "cls",
-    _node_type_params([c for c in NODE_TYPES if c is not Action], KNOWN_LOAD_BUGS),
+    _node_type_params([c for c in NODE_TYPES if c is not Action], KNOWN_BUGS),
 )
 def test_isolated_node_roundtrip(cls: type[HIRCNode]):
     node = _make_isolated_node(cls)
@@ -122,7 +119,7 @@ def test_isolated_node_roundtrip(cls: type[HIRCNode]):
 
 @pytest.mark.parametrize(
     "cls",
-    _node_type_params([c for c in NODE_TYPES if c is not Action], KNOWN_LOAD_BUGS),
+    _node_type_params([c for c in NODE_TYPES if c is not Action], KNOWN_BUGS),
 )
 def test_isolated_node_save_and_reload(cls: type[HIRCNode], empty_bank: Soundbank):
     node = _make_isolated_node(cls, empty_bank.new_id())

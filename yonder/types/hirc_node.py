@@ -424,5 +424,3 @@ class HIRCNode(DataNode, metaclass=_FieldMeta):
         name = self.get_name("<?>")
         return f"[{self.type_name}] {name} #{self.id}"
 
-
-NODE_TYPE_MAP = {cls.body_type: cls for cls in HIRCNode.__subclasses__()}

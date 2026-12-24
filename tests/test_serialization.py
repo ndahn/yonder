@@ -15,7 +15,7 @@ from yonder.types import (
     UnknownObject,
     Soundbank,
 )
-from yonder.types.hirc_node import NODE_TYPE_MAP
+from yonder.types import NODE_TYPE_MAP
 from yonder.types.base_types import (
     Children,
     ConversionTable,
@@ -207,11 +207,6 @@ def test_unknown_node_type_roundtrip():
     assert node.to_dict() == data
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: HIRCNode.from_dict only checks direct subclasses, so effects "
-    "(derived from _EffectBase) are loaded as UnknownObject",
-)
 @pytest.mark.parametrize("cls", [EffectShareSet, EffectCustom])
 def test_effect_roundtrip(cls: type):
     node = cls.new(12345)
@@ -219,14 +214,11 @@ def test_effect_roundtrip(cls: type):
     assert type(other) is cls
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: NODE_TYPE_MAP is built before any HIRCNode subclass is defined "
-    "and is therefore always empty",
-)
 def test_node_type_map():
     assert NODE_TYPE_MAP[Sound.body_type] is Sound
     assert NODE_TYPE_MAP[Attenuation.body_type] is Attenuation
+    assert NODE_TYPE_MAP[EffectCustom.body_type] is EffectCustom
+    assert UnknownObject not in NODE_TYPE_MAP.values()
 
 
 def test_section_roundtrip():

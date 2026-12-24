@@ -58,10 +58,6 @@ def test_node_roundtrip(real_bank_path: Path):
         assert other.to_dict() == data
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="BUG: effects are loaded as UnknownObject (only fails on banks with effects)",
-)
 def test_all_node_types_known(real_bank_path: Path):
     _, bnk = _load(real_bank_path)
     known = {c.__name__ for c in _all_subclasses(HIRCNode)}
