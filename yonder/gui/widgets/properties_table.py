@@ -233,7 +233,7 @@ class add_properties_table(DpgItem):
 
     def _edit_prop_range(self, sender: str, app_data: Any, idx: int) -> None:
         prop = list(self._properties.keys())[idx]
-        tag = f"prop_range_dialog_{prop}"
+        tag = self._t(f"prop_range_dialog_{prop}")
 
         if dpg.does_item_exist(tag):
             dpg.focus_item(tag)
@@ -249,10 +249,14 @@ class add_properties_table(DpgItem):
 
             if enabled:
                 self._prop_ranges[prop] = (rmin, rmax)
-                dpg.configure_item(self._t(f"range_{idx}"), tint_color=style.yellow)
+                tint = style.yellow
             else:
                 self._prop_ranges.pop(prop, None)
-                dpg.configure_item(self._t(f"range_{idx}"), tint_color=style.white)
+                tint = style.white
+
+            # The dialog may outlive the table, e.g. when selecting another node
+            if dpg.does_item_exist(self._t(f"range_{idx}")):
+                dpg.configure_item(self._t(f"range_{idx}"), tint_color=tint)
 
             if self._on_prop_ranges_changed:
                 self._on_prop_ranges_changed(

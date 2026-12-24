@@ -560,3 +560,96 @@ def test_layer_container_layers(demo: Soundbank, dpg_ctx):
     assert len(lc.layers) == count + 1
     click_remove(table, count)
     assert len(lc.layers) == count
+
+
+# === Properties ===
+
+
+def props_table(panel: NodePanel) -> int | str:
+    (table,) = find_items(f"{panel.tag}/properties", type="mvTable")
+    return table
+
+
+def footer_combo(table) -> int | str:
+    return find_items(table, type="mvCombo")[-1]
+
+
+def test_properties_edit(demo: Soundbank, dpg_ctx):
+    from yonder.enums import PropID
+
+    snd = demo[1002]
+    panel = NodePanel(demo, snd)
+    table = props_table(panel)
+
+    trigger(footer_combo(table), PropID.Pitch.name)
+    assert snd.get_property(PropID.Pitch) == 0.0
+
+    table = props_table(panel)
+    values = find_items(table, type="mvDragDouble")
+    trigger(values[-1], 100.0)
+    assert snd.get_property(PropID.Pitch) == 100.0
+
+    # Change the type of the volume row
+    trigger(find_items(table, type="mvCombo")[0], PropID.LPF.name)
+    assert snd.get_property(PropID.Volume, None) is None
+    assert snd.get_property(PropID.LPF) == 0.0
+
+    (remove,) = [
+        b
+        for b in find_items(table, type="mvImageButton")
+        if str(dpg.get_item_alias(b)).endswith("remove_0")
+    ]
+    trigger(remove, set_value=False)
+    assert snd.get_property(PropID.LPF, None) is None
+    assert snd.get_property(PropID.Pitch) == 100.0
+
+
+def test_properties_random_range(demo: Soundbank, dpg_ctx):
+    from yonder.enums import PropID
+    from dpg_helpers import new_windows
+
+    snd = demo[1002]
+    panel = NodePanel(demo, snd)
+    assert snd.can_randomize_properties()
+    table = props_table(panel)
+
+    before = set(dpg.get_windows())
+    (range_button,) = [
+        b
+        for b in find_items(table, type="mvImageButton")
+        if str(dpg.get_item_alias(b)).endswith("range_0")
+    ]
+    trigger(range_button, set_value=False)
+    (dialog,) = new_windows(before)
+    enable, rmin, rmax = (
+        find_items(dialog, type="mvCheckbox")[0],
+        *find_items(dialog, type="mvDragFloat"),
+    )
+    dpg.set_value(rmin, -2.0)
+    dpg.set_value(rmax, 2.0)
+    trigger(enable, True)
+
+    assert snd.get_property_range(PropID.Volume) == (-2.0, 2.0)
+    trigger(enable, False)
+    assert not snd.property_ranges
+
+
+def test_properties_range_dialogs_per_node(demo: Soundbank, dpg_ctx):
+    from dpg_helpers import new_windows
+
+    dialogs = []
+    for nid in (1002, 1003):
+        panel = NodePanel(demo, demo[nid])
+        (range_button,) = [
+            b
+            for b in find_items(props_table(panel), type="mvImageButton")
+            if str(dpg.get_item_alias(b)).endswith("range_0")
+        ]
+        before = set(dpg.get_windows())
+        trigger(range_button, set_value=False)
+        dialogs.append(new_windows(before))
+        # Like the app, which replaces the panel when selecting another node
+        dpg.delete_item(panel.window)
+
+    # Both nodes have a volume, but each gets its own dialog
+    assert all(len(d) == 1 for d in dialogs)
