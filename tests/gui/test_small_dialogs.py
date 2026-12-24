@@ -178,3 +178,56 @@ def test_calc_hash(dpg_ctx):
 
     trigger(radio, "decimal")
     assert dpg.get_value(hash_input) == str(calc_hash("Play_s123456789"))
+
+
+# === New soundbank ===
+
+
+@pytest.fixture
+def new_bank_dialog(dpg_ctx):
+    from yonder.gui.dialogs.new_soundbank_dialog import new_soundbank_dialog
+
+    created = []
+    dlg = new_soundbank_dialog(created.append)
+    dlg.created = created
+    return dlg
+
+
+def choose_bank_folder(dlg, file_dialogs, folder) -> None:
+    (button,) = find_items(dpg.get_item_parent(dlg._t("path")), type="mvImageButton")
+    file_dialogs.answer(folder)
+    trigger(button, set_value=False)
+
+
+def test_new_soundbank(new_bank_dialog, file_dialogs, tmp_path):
+    dlg = new_bank_dialog
+    choose_bank_folder(dlg, file_dialogs, tmp_path)
+    dpg.set_value(dlg._t("name"), "cs_c4242")
+    click(dlg.tag, "Onto Eternity!")
+
+    (bnk,) = dlg.created
+    assert bnk.bank_id == calc_hash("cs_c4242")
+    assert bnk.bnk_dir == tmp_path / "cs_c4242"
+    assert bnk.json_path.is_file()
+    assert Soundbank.load(bnk.json_path).bank_id == bnk.bank_id
+    assert not dpg.does_item_exist(dlg.tag)
+
+
+def test_new_soundbank_validation(new_bank_dialog, file_dialogs, tmp_path):
+    dlg = new_bank_dialog
+    message = lambda: dpg.get_value(dlg._t("notification"))  # noqa: E731
+
+    dpg.set_value(dlg._t("name"), "")
+    click(dlg.tag, "Onto Eternity!")
+    assert message() == "Name cannot be empty"
+
+    dpg.set_value(dlg._t("name"), "cs_c4242")
+    click(dlg.tag, "Onto Eternity!")
+    assert message() == "No path specified"
+
+    (tmp_path / "cs_c4242").mkdir()
+    (tmp_path / "cs_c4242" / "something.txt").write_text("")
+    choose_bank_folder(dlg, file_dialogs, tmp_path)
+    click(dlg.tag, "Onto Eternity!")
+    assert message() == "cs_c4242 exists and is not empty"
+    assert not dlg.created
