@@ -267,3 +267,78 @@ def test_node_palette(window):
     assert len(buttons) == 2
     trigger(buttons[1], set_value=False)
     assert picked == [RandomSequenceContainer]
+
+
+# === Graph view ===
+
+
+@pytest.fixture
+def demo(demo_bank_path):
+    from yonder.types import Soundbank
+
+    return Soundbank.load(demo_bank_path)
+
+
+def test_graph_widget(window, demo):
+    from yonder.gui.widgets.graph_view import add_graph_widget
+
+    selected = []
+    with dpg.group(parent=window):
+        graph = add_graph_widget(demo, None, lambda s, n, u: selected.append(n))
+
+    rsc = demo[1001]
+    graph.regenerate(demo, demo.get_branch_root(rsc), rsc)
+    assert {1001, 1002, 1003} <= set(graph._g)
+    assert graph._selected_node == 1001
+    assert graph.get_branches(1001) == list(graph._g.successors(1001))
+
+    graph.select_node(1002)
+    assert graph._selected_node == 1002
+
+
+def test_graph_widget_shows_structure_changes(window, demo):
+    from yonder.gui.widgets.graph_view import add_graph_widget
+    from yonder.types import Sound
+
+    with dpg.group(parent=window):
+        graph = add_graph_widget(demo)
+
+    rsc = demo[1001]
+    root = demo.get_branch_root(rsc)
+    graph.regenerate(demo, root, rsc)
+
+    # Like the app after adding a child: same bank, root and selection
+    snd = Sound.new(demo.new_id())
+    demo.add_nodes(snd)
+    rsc.attach(snd)
+    graph.regenerate(demo, root, rsc)
+    assert snd.id in graph._g
+
+
+def test_graph_widget_collapses_branches(window, demo):
+    from yonder.gui.widgets.graph_view import add_graph_widget
+    from yonder.types import Sound
+
+    rsc = demo[1001]
+    for _ in range(4):
+        snd = Sound.new(demo.new_id())
+        demo.add_nodes(snd)
+        rsc.attach(snd)
+
+    with dpg.group(parent=window):
+        graph = add_graph_widget(demo, max_children=3)
+    graph.regenerate(demo, demo.get_branch_root(rsc), rsc)
+
+    children = graph.get_branches(1001)
+    assert len(children) == 6
+    assert len(graph._layout.hidden_branches[1001]) == 5
+
+    graph.select_branch(1001, children[3])
+    assert graph.get_selected_branch(1001) == children[3]
+    assert children[3] in graph._visible_g
+    graph.reset_branches()
+    assert graph.get_selected_branch(1001) == children[0]
+
+    # Selecting a hidden node reveals it
+    graph.select_branch_from_node(children[4])
+    assert children[4] in graph._visible_g

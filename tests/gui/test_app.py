@@ -191,6 +191,24 @@ def test_delete_node(loaded):
     assert 1002 not in app.bnk[1001].children
 
 
+def test_tree_tab_follows_structure_changes(loaded):
+    from yonder.types import Sound
+
+    app = loaded
+    rsc = app.bnk[1001]
+    app.jump_to_node(rsc)
+
+    # As the node panel does when a child is added
+    snd = Sound.new(app.bnk.new_id())
+    app.bnk.add_nodes(snd)
+    rsc.attach(snd)
+    app._on_structure_changed()
+    flush_frames()
+
+    assert app._selected_node is rsc
+    assert snd.id in app._graph_widget._g
+
+
 def test_delete_tree(loaded):
     app = loaded
     app.jump_to_node(app.bnk[1001])
