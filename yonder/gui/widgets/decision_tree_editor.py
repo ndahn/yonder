@@ -306,11 +306,13 @@ class add_decision_tree_editor(DpgItem):
 
         try:
             parent = self.owner.get_parent(tree_node)
-            
+
             # Verify no siblings share the new key
             for child in parent.children:
                 if child is not tree_node and child.key == new_key:
-                    logger.error(f"A node with key {info} already exists in level {level}")
+                    logger.error(
+                        f"A node with key {info} already exists in level {level}"
+                    )
                     return
         except KeyError:
             pass
@@ -404,6 +406,19 @@ class add_decision_tree_editor(DpgItem):
         except ValueError as e:
             logger.error(str(e))
             return
+
+        # Nodes selected by a branch are its children, see MusicSwitchContainer.attach.
+        # DialogueEvents only reference their nodes.
+        node = None
+        if self._bnk and hasattr(self.owner, "children"):
+            node = self._bnk.get(node_id)
+
+        if node and hasattr(node, "parent") and node.parent != self.owner.id:
+            if node.parent:
+                logger.warning(
+                    f"{node} is already parented to {node.parent} and will be detached"
+                )
+            node.parent = self.owner.id
 
         self.regenerate()
         self.notify_changed()

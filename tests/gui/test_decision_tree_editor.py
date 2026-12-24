@@ -29,9 +29,6 @@ def test_editor_lists_branches(editor):
     assert (calc_hash("yonder_music_a"),) in paths
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: adding a branch does not set the parent of its node"
-)
 def test_editor_add_branch_sets_parent(demo: Soundbank, editor):
     mrsc = MusicRandomSequenceContainer.new(2030)
     demo.add_nodes(mrsc)
