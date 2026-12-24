@@ -38,7 +38,7 @@ _VERB_PARAMS: dict[ActionVerb, tuple[str, ...]] = {
     ActionVerb.PlayEvent: ("event",),
     ActionVerb.Stop: (),
     ActionVerb.Pause: (),
-    ActionVerb.Resume: ("master_resume"),
+    ActionVerb.Resume: ("master_resume",),
     ActionVerb.Mute: (),
     ActionVerb.Unmute: (),
     ActionVerb.Seek: ("position", "relative", "snap"),
@@ -55,7 +55,7 @@ _VERB_PARAMS: dict[ActionVerb, tuple[str, ...]] = {
         verb: ("value", "value_min", "value_max", "meaning", "is_bus")
         for verb in _SET_PROP_VERBS
     },
-    **{verb: ("is_bus") for verb in _RESET_PROP_VERBS},
+    **{verb: ("is_bus",) for verb in _RESET_PROP_VERBS},
 }
 
 # These verbs have exactly one action type, the low byte meaning something else
