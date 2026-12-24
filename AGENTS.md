@@ -2,6 +2,7 @@
 This is yonder, a graphical tool for editing Wwise soundbanks specifically for Fromsoft games starting from Elden Ring. The main goal is to provide tools and workflows that simplify common complex edits, like adding boss music themes and typical sound structures. It is not meant to be a complete replacement for Wwise, although it offers many similar functionalities.
 
 # Style
+- Above all, the code must remain human readable and maintainable: that means clear, concise, well written, not verbose. Practicality should never be sacrified just to follow good coding practices.
 - Maintain existing code and documentation style conventions
 - Use `ruff` for formatting code
 - New functions and workflows should be covered by tests
