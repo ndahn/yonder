@@ -704,3 +704,11 @@ def test_rtpc_remove(demo: Soundbank, dpg_ctx):
     trigger(remove, set_value=False)
     assert snd.rtpcs == [second]
 
+
+def test_rtpc_unknown_parameter(demo: Soundbank, dpg_ctx):
+    from yonder.types.base_types import RTPC
+
+    snd = demo[1002]
+    # E.g. from a newer game version
+    snd.rtpcs.append(RTPC(id=demo.new_id(), param_id=1000))
+    NodePanel(demo, snd)

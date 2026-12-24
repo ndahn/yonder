@@ -91,3 +91,28 @@ def test_simple_combo_dialog(dpg_ctx):
     dpg.set_value(dlg._t("choice"), "B")
     click(dlg.tag, "Okay")
     assert picks == [(dlg.tag, "B")]
+
+
+# === Incomplete enums ===
+
+
+def test_incomplete_int_enum(window):
+    from enum import IntEnum
+    from yonder.gui.widgets.incomplete_enum import add_incomplete_int_enum
+
+    class Color(IntEnum):
+        Red = 0
+        Green = 1
+
+    values = []
+    widget = add_incomplete_int_enum(
+        Color, Color.Red, "<unknown>", lambda s, a, u: values.append(a)
+    )
+    trigger(widget._t("combo"), "Green")
+    assert values == [1]
+    assert dpg.get_value(widget._t("value")) == 1
+
+    # Values the enum doesn't know
+    trigger(widget._t("value"), 7)
+    assert values[-1] == 7
+    assert dpg.get_value(widget._t("combo")) == "<unknown>"
