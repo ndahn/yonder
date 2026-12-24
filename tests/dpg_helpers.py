@@ -107,3 +107,26 @@ def find_dialog(text: str) -> int | str:
                 return window
 
     raise AssertionError(f"No window with text {text!r}")
+
+
+def select_in_node_dialog(selector_tag: int | str, title: str, node_id: int) -> None:
+    """Pick a node through the selection dialog of a node selector widget."""
+    before = set(dpg.get_windows())
+    trigger(f"{selector_tag}/select_button", set_value=False)
+    (dialog,) = [w for w in new_windows(before) if dpg.get_item_label(w) == title]
+
+    rows = find_items(dialog, label=f"#{node_id}", type="mvSelectable")
+    assert rows, f"node {node_id} not listed"
+    trigger(rows[0], True)
+    click(dialog, "Okay")
+    assert not dpg.does_item_exist(dialog)
+
+
+def click_remove(table: int | str, idx: int) -> None:
+    """Click the trash button of a row in an editable table."""
+    (button,) = [
+        b
+        for b in find_items(table, type="mvImageButton")
+        if dpg.get_item_user_data(b) == idx
+    ]
+    trigger(button, set_value=False)

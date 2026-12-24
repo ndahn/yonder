@@ -19,7 +19,13 @@ from yonder.types import (
 )
 from yonder.gui.dialogs.create_simple_sound_dialog import create_simple_sound_dialog
 
-from dpg_helpers import click, find_item, find_items, flush_frames, new_windows, trigger
+from dpg_helpers import (
+    click,
+    click_remove,
+    flush_frames,
+    select_in_node_dialog,
+    trigger,
+)
 from helpers import write_test_wav, write_test_wem
 
 
@@ -38,22 +44,7 @@ def wems(tmp_path: Path) -> list[Path]:
 
 
 def select_amx(selector_tag, amx: ActorMixer) -> None:
-    """Pick an actor mixer through the selection dialog, like a user would."""
-    before = set(dpg.get_windows())
-    trigger(f"{selector_tag}/select_button", set_value=False)
-    (dialog,) = [
-        w for w in new_windows(before) if dpg.get_item_label(w) == "Select ActorMixer"
-    ]
-
-    row = (
-        find_item(dialog, label=f"#{amx.id}", type="mvSelectable")
-        if find_items(dialog, label=f"#{amx.id}", type="mvSelectable")
-        else None
-    )
-    assert row, "actor mixer not listed"
-    trigger(row, True)
-    click(dialog, "Okay")
-    assert not dpg.does_item_exist(dialog)
+    select_in_node_dialog(selector_tag, "Select ActorMixer", amx.id)
 
 
 def run_simple_sound_dialog(
@@ -198,12 +189,8 @@ def test_simple_sound_remove_sound(bnk: Soundbank, simple_dialog, file_dialogs, 
     click(dlg.tag, "+ Add Sounds")
     assert dlg._soundfiles == wems
 
-    remove_buttons = find_items(
-        dlg._sound_table._table._t("table"), type="mvImageButton"
-    )
-    # The middle row's trash button
-    trash = [b for b in remove_buttons if dpg.get_item_user_data(b) == 1]
-    trigger(trash[0], set_value=False)
+    # The middle row
+    click_remove(dlg._sound_table._table._t("table"), 1)
     assert dlg._soundfiles == [wems[0], wems[2]]
     assert dlg._sound_table.audiofiles == [wems[0], wems[2]]
 
