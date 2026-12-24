@@ -129,9 +129,11 @@ def select_in_node_dialog(selector_tag: int | str, title: str, node_id: int) -> 
 
 def click_remove(table: int | str, idx: int) -> None:
     """Click the trash button of a row in an editable table."""
+    rows = dpg.get_item_children(table, slot=1)
+    # Only the table's own buttons, rows may contain nested tables
     (button,) = [
         b
         for b in find_items(table, type="mvImageButton")
-        if dpg.get_item_user_data(b) == idx
+        if dpg.get_item_parent(b) in rows and dpg.get_item_user_data(b) == idx
     ]
     trigger(button, set_value=False)

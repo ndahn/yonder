@@ -161,3 +161,211 @@ def test_boss_track_properties(bnk: Soundbank, boss_dialog, file_dialogs, wems):
     # Not applied to the tracks as well, which would double the effect
     for track in bnk.query(node_type=MusicTrack):
         assert track.get_property(PropID.Volume, 0.0) == 0.0
+
+
+# === Area bgm ===
+
+
+@pytest.fixture
+def area_bnk(empty_bank: Soundbank) -> Soundbank:
+    master = MusicSwitchContainer.new(
+        empty_bank.new_id(),
+        [("BgmPlaceType", GroupType.State), ("CommonPlaceType", GroupType.State)],
+    )
+    master.add_branch(["*", "*"], 0)
+    empty_bank.add_nodes(master)
+    empty_bank.save()
+    return empty_bank
+
+
+@pytest.fixture
+def area_dialog(area_bnk: Soundbank, dpg_ctx):
+    from yonder.gui.dialogs.create_area_bgm_dialog import create_area_bgm_dialog
+
+    created = []
+    dlg = create_area_bgm_dialog(area_bnk, created.append)
+    dlg.created = created
+    return dlg
+
+
+def tracks_table(dlg):
+    (table,) = [
+        t
+        for t in find_items(dlg.tag, type="mvTable")
+        if find_items(t, label="+ Add Branch", type="mvButton")
+    ]
+    return table
+
+
+def add_branch(dlg, file_dialogs, regular: Path = None, battle: Path = None):
+    table = tracks_table(dlg)
+    click(table, "+ Add Branch")
+    if regular or battle:
+        open_buttons = [
+            b
+            for b in find_items(table, type="mvImageButton")
+            if getattr(dpg.get_item_callback(b), "__name__", "") == "select_file"
+        ]
+        # Two per branch, regular first
+        for button, path in zip(open_buttons[-2:], [regular, battle]):
+            if path:
+                file_dialogs.answer(path)
+                trigger(button, set_value=False)
+
+
+def select_area_master(dlg, bnk: Soundbank) -> MusicSwitchContainer:
+    return select_master(dlg, bnk)
+
+
+def set_location(dlg, *values: str) -> None:
+    for idx, val in enumerate(values):
+        trigger(dlg._area_state_widgets[idx]._t("input"), val)
+
+
+def area_message(dlg) -> str:
+    return message(dlg)
+
+
+def test_area_bgm(area_bnk: Soundbank, area_dialog, file_dialogs, wems):
+    dlg = area_dialog
+    master = select_area_master(dlg, area_bnk)
+    set_location(dlg, "Bgm_000_Green")
+    add_branch(dlg, file_dialogs, *wems)
+    assert dlg._bgm_tracks[0].regular.track == wems[0]
+    assert dlg._bgm_tracks[0].battle.track == wems[1]
+
+    click(dlg.tag, "Let there be light!")
+    (nodes,) = dlg.created
+    assert not dpg.does_item_exist(dlg.tag)
+
+    flat = master.get_flat_tree(string_keys=False)
+    area_msc = bnk_node = area_bnk[flat[(calc_hash("Bgm_000_Green"), 0)]]
+    assert bnk_node is nodes[0]
+    assert area_msc.has_argument("TimeZone")
+    assert area_msc.has_argument("FieldBattleState")
+    assert len(list(area_bnk.query(node_type=MusicTrack))) >= 2
+
+    area_bnk.solve()
+    assert area_bnk.verify() <= 1
+
+
+def test_area_bgm_validation(area_bnk: Soundbank, area_dialog, file_dialogs, wems):
+    dlg = area_dialog
+    click(dlg.tag, "Let there be light!")
+    assert area_message(dlg) == "Select MusicSwitchContainer first"
+
+    select_area_master(dlg, area_bnk)
+    add_branch(dlg, file_dialogs, *wems)
+    click(dlg.tag, "Let there be light!")
+    assert area_message(dlg) == "Location state path not specified"
+    assert not dlg.created
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: the area bgm dialog crashes when no tracks were added"
+)
+def test_area_bgm_without_tracks(area_bnk: Soundbank, area_dialog):
+    dlg = area_dialog
+    select_area_master(dlg, area_bnk)
+    set_location(dlg, "Bgm_000_Green")
+    click(dlg.tag, "Let there be light!")
+    assert area_message(dlg) == "No tracks added"
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: the area bgm dialog accepts redundant state paths"
+)
+def test_area_bgm_redundant_paths(area_bnk: Soundbank, area_dialog, file_dialogs, wems):
+    dlg = area_dialog
+    select_area_master(dlg, area_bnk)
+    set_location(dlg, "Bgm_000_Green")
+    add_branch(dlg, file_dialogs, *wems)
+    add_branch(dlg, file_dialogs, *wems)
+    click(dlg.tag, "Let there be light!")
+    assert not dlg.created
+    assert area_message(dlg) == "State path 1 is redundant"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG: the area bgm dialog creates music tracks without audio for missing tracks",
+)
+def test_area_bgm_missing_track(area_bnk: Soundbank, area_dialog, file_dialogs, wems):
+    dlg = area_dialog
+    select_area_master(dlg, area_bnk)
+    set_location(dlg, "Bgm_000_Green")
+    add_branch(dlg, file_dialogs)
+    click(dlg.tag, "Let there be light!")
+    assert not dlg.created
+    assert area_message(dlg) == "Branch 0 has no regular track"
+
+    # The battle track is optional
+    dlg._bgm_tracks[0].regular.track = wems[0]
+    click(dlg.tag, "Let there be light!")
+    assert dlg.created
+    (track,) = area_bnk.query(node_type=MusicTrack)
+    assert track.source_ids == [200]
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: resetting a location state to * still counts as set"
+)
+def test_area_bgm_reset_location(area_bnk: Soundbank, area_dialog, file_dialogs, wems):
+    dlg = area_dialog
+    select_area_master(dlg, area_bnk)
+    add_branch(dlg, file_dialogs, *wems)
+    set_location(dlg, "Bgm_000_Green")
+    set_location(dlg, "*")
+    click(dlg.tag, "Let there be light!")
+    assert not dlg.created
+    assert area_message(dlg) == "Location state path not specified"
+
+
+@pytest.mark.xfail(
+    strict=True, reason="BUG: clearing the area bgm branches only removes the first"
+)
+def test_area_bgm_clear_branches(area_dialog, file_dialogs):
+    dlg = area_dialog
+    add_branch(dlg, file_dialogs)
+    add_branch(dlg, file_dialogs)
+    click(tracks_table(dlg), "Clear")
+    assert dlg._bgm_tracks == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG: removing an area bgm branch keeps it as a transition target",
+)
+def test_area_bgm_remove_branch(area_dialog, file_dialogs):
+    from dpg_helpers import click_remove
+
+    dlg = area_dialog
+    add_branch(dlg, file_dialogs)
+    add_branch(dlg, file_dialogs)
+    assert len(dlg._local_transitions_matrix.targets) == 2
+
+    click_remove(tracks_table(dlg), 0)
+    assert len(dlg._bgm_tracks) == 1
+    assert len(dlg._local_transitions_matrix.targets) == 1
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG: renamed local states are not stored in the states table",
+)
+def test_area_bgm_local_states(area_dialog):
+    from dpg_helpers import click_remove
+
+    dlg = area_dialog
+    table = dlg._area_states_table
+    assert dlg.area_args == ["TimeZone", "FieldBattleState"]
+
+    click(dlg.tag, "+ Add State")
+    assert dlg.area_args == ["TimeZone", "FieldBattleState", "<empty>"]
+    trigger(dlg._local_state_widgets[2]._t("input"), "OutdoorIndoor")
+    assert dlg.area_args == ["TimeZone", "FieldBattleState", "OutdoorIndoor"]
+
+    click_remove(table._t("table"), 0)
+    assert dlg.area_args == ["FieldBattleState", "OutdoorIndoor"]
+    # The rows are rebuilt from the table's items
+    assert table.items == dlg.area_args
