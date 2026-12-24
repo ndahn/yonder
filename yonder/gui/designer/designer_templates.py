@@ -60,7 +60,8 @@ def switchable_sound(dlg: graph_designer_dialog, bnk: Soundbank) -> None:
 
 def music_playlist(dlg: graph_designer_dialog, bnk: Soundbank) -> None:
     # Music nodes usually don't have an AMX
-    dlg.chain().node(EventNode(bnk)).to("Play/Stop", MRSCNode(bnk), "Event").fork(
+    mrsc = MRSCNode(bnk, num_items=2)
+    dlg.chain().node(EventNode(bnk)).to("Play/Stop", mrsc, "Event").fork(
         lambda mrsc: mrsc.to("Item 0", MSNode(bnk), "Playback").to(
             "Track 0", MTNode(bnk), "Playback"
         ),

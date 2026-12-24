@@ -66,7 +66,7 @@ def configure_nodes(dlg, tmp_path) -> None:
 
 @pytest.mark.parametrize(
     "template",
-    ["Default", "Simple Sound", "Layered Sound", "Switchable Sound"],
+    ["Default", "Simple Sound", "Layered Sound", "Switchable Sound", "Music"],
 )
 def test_designer_templates(designer, tmp_path, template: str):
     from yonder.gui.designer import get_templates

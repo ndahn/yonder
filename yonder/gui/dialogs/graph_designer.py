@@ -412,6 +412,23 @@ class graph_designer_dialog(DpgItem):
             self.show_message(µ("A node cannot be linked to itself", "msg"))
             return False
 
+        # Linking a terminal that doesn't exist crashes dearpygui
+        if not (
+            dpg.does_item_exist(source.get_output_terminal(output))
+            and dpg.does_item_exist(target.get_input_terminal(input))
+        ):
+            self.show_message(
+                µ(
+                    "{source}:{output} cannot be linked to {target}:{input}", "msg"
+                ).format(
+                    source=source.title,
+                    output=output,
+                    target=target.title,
+                    input=input,
+                )
+            )
+            return False
+
         if self._g.has_edge(source.nid, target.nid):
             self.unlink_terminal(target, input, True)
 

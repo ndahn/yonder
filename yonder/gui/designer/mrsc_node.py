@@ -23,13 +23,14 @@ class MRSCNode(GraphDesignerNode):
     inputs: ClassVar[tuple[str, ...]] = ("Playback", "Event")
     outputs: ClassVar[tuple[str, ...]] = ("Item 0",)
 
-    def __init__(self, bnk: Soundbank, nid: str | int = 0):
+    def __init__(self, bnk: Soundbank, nid: str | int = 0, *, num_items: int = 1):
         super().__init__(bnk, nid)
 
         default_tree = PlaylistTreeItem.new()
-        default_tree.children.append(
-            PlaylistTreeItem.new(RandomSequenceMode.Inherit, parent=default_tree)
-        )
+        for _ in range(num_items):
+            default_tree.children.append(
+                PlaylistTreeItem.new(RandomSequenceMode.Inherit, parent=default_tree)
+            )
 
         self.playlist: PlaylistTreeItem = default_tree
         self._playlist_editor: add_music_playlist_editor = None
