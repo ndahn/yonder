@@ -122,17 +122,19 @@ class GraphBuilder:
 
 
 class graph_designer_dialog(DpgItem):
-    """A node editor for assembling new HIRC hierarchies by hand.
+    """A node editor for assembling and editing HIRC hierarchies by hand.
 
     Nodes are added from the palette on the left, the "Add" menu, or by right
     clicking the canvas, and are wired up by dragging between their terminals.
     Every terminal holds at most one link, except for shared inputs like the
-    one events and actions connect to; containers that can take more than one
-    child grow a new slot whenever the last free one is used.
+    one events and actions connect to, and inputs linked to several terminals
+    of the same node; containers that can take more than one child grow a new
+    slot whenever the last free one is used. Existing hierarchies are edited
+    by loading them, see `load_hierarchy`.
 
-    Nothing is written to the soundbank until "Create" is pressed, at which
-    point every node turns into an actual `HIRCNode`, the links are applied as
-    parent/child relations, and the whole batch is added to the bank.
+    Nothing is written to the soundbank until "Apply" is pressed, at which
+    point new nodes turn into actual `HIRCNode`s, loaded nodes are updated,
+    and the links are applied as parent/child relations, see `build_nodes`.
 
     The designer only knows about node types that have a `GraphDesignerNode`
     registered for them; everything else is shown greyed out.
@@ -142,7 +144,7 @@ class graph_designer_dialog(DpgItem):
     bnk : Soundbank
         Target soundbank; used for ID allocation and duplicate checking.
     callback : callable
-        Called as ``callback(nodes)`` with all created nodes on success.
+        Called as ``callback(created, released)`` on success, see `build_nodes`.
     title : str
         Window title bar label.
     add_default_nodes : bool
@@ -154,7 +156,7 @@ class graph_designer_dialog(DpgItem):
     def __init__(
         self,
         bnk: Soundbank,
-        callback: Callable[[list[HIRCNode]], None],
+        callback: Callable[[list[HIRCNode], list[HIRCNode]], None],
         *,
         title: str = "Graph Designer",
         add_default_nodes: bool = True,
@@ -168,7 +170,10 @@ class graph_designer_dialog(DpgItem):
         self._bnk = bnk
         self._callback = callback
 
-        self._g = nx.DiGraph()
+        # Several branches of a decision tree may lead to the same node
+        self._g = nx.MultiDiGraph()
+        # IDs of the nodes load_hierarchy put on the canvas
+        self._loaded: set[int] = set()
         self._spawn_pos: tuple[float, float] = (40.0, 40.0)
         self._palette: add_node_palette = None
         self._palette_shown: bool = True
@@ -251,7 +256,7 @@ class graph_designer_dialog(DpgItem):
 
             with dpg.group(horizontal=True):
                 dpg.add_button(
-                    label=µ("Create", "button"),
+                    label=µ("Apply", "button"),
                     callback=self._on_okay,
                     tag=self._t("button_okay"),
                 )
@@ -372,41 +377,43 @@ class graph_designer_dialog(DpgItem):
 
     def _get_edges_at(
         self, nid: int, label: str, is_input: bool
-    ) -> list[tuple[int, int]]:
-        """The edges connected to a terminal."""
+    ) -> list[tuple[int, int, int]]:
+        """The edges connected to a terminal, as (source, target, key)."""
         if is_input:
-            edges, key = self._g.in_edges(nid, data=True), "input"
+            edges, side = self._g.in_edges(nid, keys=True, data=True), "input"
         else:
-            edges, key = self._g.out_edges(nid, data=True), "output"
+            edges, side = self._g.out_edges(nid, keys=True, data=True), "output"
 
-        return [(src, dst) for src, dst, data in edges if data[key] == label]
+        return [(src, dst, key) for src, dst, key, data in edges if data[side] == label]
 
-    def _get_edge_for_link(self, link: Any) -> tuple[int, int]:
+    def _get_edge_for_link(self, link: Any) -> tuple[int, int, int]:
         """Resolve whatever dpg hands us for a link to an edge in our graph."""
         if isinstance(link, (list, tuple)):
             # Some dpg versions report links as their two attributes
-            source, _ = self._get_output_terminal_for(link[0])
-            target, _ = self._get_input_terminal_for(link[1])
-            if source and target and self._g.has_edge(source.nid, target.nid):
-                return (source.nid, target.nid)
+            source, output = self._get_output_terminal_for(link[0])
+            target, input = self._get_input_terminal_for(link[1])
+            if source and target:
+                for edge in self._get_edges_at(source.nid, output, False):
+                    if edge[1] == target.nid and self._g.edges[edge]["input"] == input:
+                        return edge
 
             return None
 
-        for src, dst, data in self._g.edges(data=True):
+        for src, dst, key, data in self._g.edges(keys=True, data=True):
             if data["link"] == link:
-                return (src, dst)
+                return (src, dst, key)
 
         return None
 
-    def _remove_edge(self, src: int, dst: int) -> None:
-        if not self._g.has_edge(src, dst):
+    def _remove_edge(self, src: int, dst: int, key: int) -> None:
+        if not self._g.has_edge(src, dst, key):
             return
 
-        data = self._g.edges[src, dst]
+        data = self._g.edges[src, dst, key]
         if dpg.does_item_exist(data["link"]):
             dpg.delete_item(data["link"])
 
-        self._g.remove_edge(src, dst)
+        self._g.remove_edge(src, dst, key)
         self._notify_connections(self._get_node(src))
         self._notify_connections(self._get_node(dst))
 
@@ -478,9 +485,6 @@ class graph_designer_dialog(DpgItem):
                 )
             )
             return False
-
-        if self._g.has_edge(source.nid, target.nid):
-            self.unlink_terminal(target, input, True)
 
         if nx.has_path(self._g, target.nid, source.nid):
             self.show_message(µ("Link would create a cycle", "msg"))
@@ -590,7 +594,7 @@ class graph_designer_dialog(DpgItem):
 
     def _on_okay(self) -> None:
         try:
-            nodes = self.build_nodes()
+            created, released = self.build_nodes()
         except ValueError as e:
             self.show_message(str(e))
             return
@@ -599,8 +603,12 @@ class graph_designer_dialog(DpgItem):
             self.show_message(str(e))
             return
 
-        logger.info(µ("Created {count} nodes", "log").format(count=len(nodes)))
-        self._callback(nodes)
+        logger.info(
+            µ("Created {created} and released {released} nodes", "log").format(
+                created=len(created), released=len(released)
+            )
+        )
+        self._callback(created, released)
         self._on_close()
         yay()
 
@@ -642,11 +650,15 @@ class graph_designer_dialog(DpgItem):
         if not self._link_allowed(source, output, target, input):
             return
 
-        # Terminals are 1:1 except for shared inputs, so whatever was connected
-        # before gets dropped
+        # Terminals are 1:1 except for shared inputs and inputs linked to the
+        # same node more than once, so whatever was connected before gets dropped
         replaced = self._get_edges_at(source.nid, output, False)
         if input not in target.shared_inputs:
-            replaced += self._get_edges_at(target.nid, input, True)
+            replaced += [
+                edge
+                for edge in self._get_edges_at(target.nid, input, True)
+                if edge[0] != source.nid
+            ]
 
         for edge in replaced:
             self._remove_edge(*edge)
@@ -687,10 +699,10 @@ class graph_designer_dialog(DpgItem):
         if node.nid not in self._g:
             return
 
-        for src, dst in list(self._g.in_edges(node.nid)) + list(
-            self._g.out_edges(node.nid)
+        for edge in list(self._g.in_edges(node.nid, keys=True)) + list(
+            self._g.out_edges(node.nid, keys=True)
         ):
-            self._remove_edge(src, dst)
+            self._remove_edge(*edge)
 
         self._g.remove_node(node.nid)
         node.destroy()
@@ -718,6 +730,7 @@ class graph_designer_dialog(DpgItem):
             self.remove_node(node)
 
         self._g.clear()
+        self._loaded.clear()
         self._spawn_pos = (40.0, 40.0)
         self.show_message()
 
@@ -728,7 +741,7 @@ class graph_designer_dialog(DpgItem):
 
         layout: GraphLayout[GraphNode] = GraphLayout(
             lambda nid, pos: GraphNode(pos, self._g.nodes[nid]["type"].__name__),
-            self._g,
+            nx.DiGraph(self._g),
             horizontal=True,
             node_spacing=280.0,
         )
@@ -750,21 +763,23 @@ class graph_designer_dialog(DpgItem):
         return type(node) in _loadable_nodes and not isinstance(node, Action)
 
     def load_hierarchy(self, root: HIRCNode) -> None:
-        """Add an existing hierarchy to the canvas, e.g. to create a similar one.
+        """Add an existing hierarchy to the canvas to edit it.
 
-        The loaded nodes get new IDs, so creating them adds a copy that is
-        attached to the same parent as `root`. Events bring the hierarchy they
-        play. Actions target the loaded copy of a node if there is one, and the
-        existing node otherwise, which is also used for whatever the designer
-        cannot load.
-
-        Every node is linked to one parent terminal only, so a child that is
-        used more than once, e.g. by several branches of a decision tree, is
-        only linked the first time.
+        The loaded nodes keep their IDs and are updated in place once the graph
+        is applied. Events bring the hierarchy they play. Actions target the
+        loaded node if there is one, and a reference to the existing node
+        otherwise, which is also used for whatever the designer cannot load.
+        Nodes that are also played by events outside of the canvas are marked,
+        since editing them affects those events as well.
         """
         loaded: dict[int, GraphDesignerNode] = {}
 
         def load(node: HIRCNode) -> GraphDesignerNode:
+            designer_node = self._get_node(node.id)
+            if designer_node:
+                # Already on the canvas, including its links
+                return designer_node
+
             designer_node = _loadable_nodes[type(node)].from_node(self._bnk, node)
             self.add_node(designer_node)
             loaded[node.id] = designer_node
@@ -778,7 +793,7 @@ class graph_designer_dialog(DpgItem):
         def load_link(
             source: GraphDesignerNode, output: str, nid: int, input: str
         ) -> bool:
-            target = loaded.get(nid)
+            target = self._get_node(nid)
             node = self._bnk.get(nid)
 
             if target is None:
@@ -797,21 +812,14 @@ class graph_designer_dialog(DpgItem):
                         )
                         return False
 
-            elif self._g.has_edge(source.nid, target.nid) or (
-                input not in target.shared_inputs
-                and self._get_edges_at(target.nid, input, True)
-            ):
-                logger.warning(
-                    µ(
-                        "{node} is used more than once, linking it only once", "log"
-                    ).format(node=node)
-                )
-                return False
-
             self.link_nodes(source, output, target, input)
-            return bool(self._get_edges_at(source.nid, output, False))
+            return any(
+                edge[1] == target.nid
+                for edge in self._get_edges_at(source.nid, output, False)
+            )
 
         load(root)
+        self._loaded.update(loaded)
 
         for nid, designer_node in loaded.items():
             parent = getattr(self._bnk[nid], "parent", 0)
@@ -822,10 +830,37 @@ class graph_designer_dialog(DpgItem):
             ):
                 self._link_to_parent(designer_node, parent)
 
+        self._mark_shared(loaded)
         self.auto_layout()
 
-    def build_nodes(self) -> list[HIRCNode]:
-        """Turn the graph into HIRC nodes and add them to the soundbank.
+    def _mark_shared(self, loaded: dict[int, GraphDesignerNode]) -> None:
+        events_on_canvas = {
+            n.source_id for n in loaded.values() if isinstance(n, EventNode)
+        }
+        others: dict[int, set[int]] = {
+            nid: {e.id for e in self._bnk.find_events_for(nid)} - events_on_canvas
+            for nid in loaded
+        }
+
+        for nid, node in loaded.items():
+            # Children are played by their parent's events too, mark the
+            # topmost node only
+            parent = getattr(self._bnk[nid], "parent", 0)
+            if others[nid] - others.get(parent, set()):
+                node.mark_shared(len(others[nid]))
+
+    def build_nodes(self) -> tuple[list[HIRCNode], list[HIRCNode]]:
+        """Apply the graph to the soundbank.
+
+        New nodes are created and added to the bank, loaded ones are updated
+        in place. Loaded nodes that were removed from the canvas or lost their
+        parent are released: they are detached from their old parent, but stay
+        in the bank.
+
+        Returns
+        -------
+        tuple[list[HIRCNode], list[HIRCNode]]
+            The created and the released nodes.
 
         Raises
         ------
@@ -835,26 +870,41 @@ class graph_designer_dialog(DpgItem):
         if not self._g:
             raise ValueError(µ("There is nothing to create", "msg"))
 
+        nodes = [self._get_node(nid) for nid in nx.topological_sort(self._g)]
         names: set[str] = set()
-        for nid, data in self._g.nodes(data=True):
-            node: GraphDesignerNode = data["node"]
+
+        for node in nodes:
+            if node.source_id and node.source_id not in self._bnk:
+                raise ValueError(
+                    µ("{node} is no longer part of the soundbank", "msg").format(
+                        node=node
+                    )
+                )
 
             msg = node.validate(self._bnk, *self._get_id_map(node))
             if msg:
                 raise ValueError(f"{node}: {msg}")
 
-            if node.name:
+            # Loaded play and stop events share their name
+            if node.name and not node.source_id:
                 if node.name in names:
                     raise ValueError(
                         µ("{name} is used more than once", "msg").format(name=node.name)
                     )
                 names.add(node.name)
 
+        edited = {nid: self._bnk[nid] for nid in self._loaded if nid in self._bnk}
+        old_parents = {nid: getattr(n, "parent", 0) for nid, n in edited.items()}
+        on_canvas = {n.source_id for n in nodes if n.source_id}
         created: list[HIRCNode] = []
 
-        for nid in nx.topological_sort(self._g):
-            node = self._get_node(nid)
-            ret = node.make_node(self._bnk, *self._get_id_map(node))
+        for node in nodes:
+            if node.source_id:
+                ret = node.update_node(
+                    self._bnk, self._bnk[node.source_id], *self._get_id_map(node)
+                )
+            else:
+                ret = node.make_node(self._bnk, *self._get_id_map(node))
 
             for obj in ret if isinstance(ret, (list, tuple)) else [ret]:
                 if obj is None:
@@ -876,8 +926,26 @@ class graph_designer_dialog(DpgItem):
 
                 created.append(obj)
 
-        self._bnk.add_nodes(*created)
-        return created
+        released: list[HIRCNode] = []
+        for nid, hirc in edited.items():
+            if nid not in on_canvas and hasattr(hirc, "parent"):
+                hirc.parent = 0
+
+            old, new = old_parents[nid], getattr(hirc, "parent", 0)
+            if old != new:
+                # Parents on the canvas have dropped it already
+                parent = self._bnk.get(old)
+                if old not in on_canvas and hasattr(parent, "detach"):
+                    parent.detach(hirc)
+
+            if (old and not new) or nid not in on_canvas:
+                released.append(hirc)
+
+        if created:
+            # Regenerates the bank's index, which takes a while for large banks
+            self._bnk.add_nodes(*created)
+
+        return created, released
 
     def show_message(self, msg: str = None, color: style.RGBA = style.red) -> None:
         """Show or hide the notification label. Pass ``msg=None`` to hide."""

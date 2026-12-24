@@ -12,7 +12,11 @@ from yonder.types import (
     PlaylistTreeItem,
 )
 from yonder.gui.localization import μ
-from yonder.gui.designer.graph_designer_node import GraphDesignerNode, can_reference
+from yonder.gui.designer.graph_designer_node import (
+    GraphDesignerNode,
+    can_reference,
+    update_children,
+)
 from yonder.gui.widgets import add_music_playlist_editor
 
 
@@ -53,7 +57,8 @@ class MRSCNode(GraphDesignerNode):
         for leaf in self.playlist.leaves():
             if leaf.item.segment_id:
                 label = self._playlist_editor.get_playlist_item_label(leaf.item)
-                link(label, leaf.item.segment_id)
+                if not link(label, leaf.item.segment_id):
+                    self._kept.append(leaf.item.segment_id)
 
     def build(self, parent: str | int, pos: tuple[float, float] = None) -> None:
         super().build(parent, pos)
@@ -89,12 +94,14 @@ class MRSCNode(GraphDesignerNode):
         if self.playlist.item.ers_type_enum == RandomSequenceMode.Inherit:
             return µ("Playlist root cannot have mode 'Inherit'")
 
-        if not (input_map.get("Playback") or input_map.get("Event")):
+        if not self.source_id and not (
+            input_map.get("Playback") or input_map.get("Event")
+        ):
             # The root of a music hierarchy has no parent, so it has to be
             # driven by an event instead
             return µ("Not connected to a parent or an event")
 
-        if not any(output_map.values()):
+        if self._children_missing(output_map):
             logger.warning(µ("No segments connected"))
 
         return super().validate(bnk, input_map, output_map)
@@ -102,20 +109,39 @@ class MRSCNode(GraphDesignerNode):
     def make_node(
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
     ) -> MusicRandomSequenceContainer:
-        parent = input_map.get("Playback", 0)
+        return MusicRandomSequenceContainer.new(
+            self.node_id(),
+            playlist=self._resolve_playlist(output_map),
+            props=self.properties,
+            parent=input_map.get("Playback", 0),
+        )
 
-        # Resolve the leaf items against the segments connected to our terminals
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: MusicRandomSequenceContainer,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        ret = super().update_node(bnk, node, input_map, output_map)
+        children = list(node.children)
+        before = {p.segment_id for p in node.playlist_items}
+
+        # The playlist was loaded with all of its items' settings
+        node.set_playlist(self._resolve_playlist(output_map))
+        after = {p.segment_id for p in node.playlist_items}
+        node.children.items = update_children(children, before, after)
+        return ret
+
+    def _resolve_playlist(self, output_map: dict[str, int]) -> PlaylistTreeItem:
+        """The playlist with its leaves pointing to the segments linked to them."""
         playlist = self.playlist.copy()
         for leaf in playlist.leaves():
             label = self._playlist_editor.get_playlist_item_label(leaf.item)
-            leaf.item.segment_id = output_map.get(label, 0)
+            kept = leaf.item.segment_id if leaf.item.segment_id in self._kept else 0
+            leaf.item.segment_id = output_map.get(label, kept)
 
-        return MusicRandomSequenceContainer.new(
-            self.node_id(),
-            playlist=playlist,
-            props=self.properties,
-            parent=parent,
-        )
+        return playlist
 
     # === DPG callbacks =================================================
 

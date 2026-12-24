@@ -19,12 +19,18 @@ def demo(demo_bank_path) -> Soundbank:
 def designer(demo: Soundbank, dpg_ctx):
     from yonder.gui.dialogs.graph_designer import graph_designer_dialog
 
-    created = []
+    created, released = [], []
+
+    def on_applied(new: list, freed: list) -> None:
+        created.extend(new)
+        released.extend(freed)
+
     # Like the app, which deletes the dialog by its alias
     dlg = graph_designer_dialog(
-        demo, created.extend, add_default_nodes=False, tag="graph_designer"
+        demo, on_applied, add_default_nodes=False, tag="graph_designer"
     )
     dlg.created = created
+    dlg.released = released
     return dlg
 
 
@@ -69,12 +75,12 @@ def test_designer_templates(designer, tmp_path, template: str):
 
     bnk = designer._bnk
     get_templates()[template](designer, bnk)
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert message(designer), "unconfigured nodes must be refused"
     assert not designer.created
 
     configure_nodes(designer, tmp_path)
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert not message(designer)
     assert designer.created
     assert not dpg.does_item_exist(designer.tag)
@@ -90,7 +96,7 @@ def test_designer_template_ids(designer, tmp_path):
 
     get_templates()["Simple Sound"](designer, designer._bnk)
     configure_nodes(designer, tmp_path)
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
 
     # Like any other new node, not a dpg item counter that is the same every session
     for node in designer.created:
@@ -103,7 +109,7 @@ def test_designer_music_segment_duration(designer, tmp_path):
 
     get_templates()["Music"](designer, designer._bnk)
     configure_nodes(designer, tmp_path)
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
 
     segments = [n for n in designer.created if isinstance(n, MusicSegment)]
     assert len(segments) == 2
@@ -153,7 +159,7 @@ def test_designer_link_and_unlink(designer):
     # A free slot for the next child
     assert rsc.get_terminals(False) == ["Item 0", "Item 1"]
 
-    link_item = designer._g.edges[rsc.nid, sound.nid]["link"]
+    link_item = designer._g.edges[rsc.nid, sound.nid, 0]["link"]
     designer._on_unlink_nodes(designer._t("canvas"), link_item, None)
     assert not designer._g.has_edge(rsc.nid, sound.nid)
     assert rsc.get_terminals(False) == ["Item 0"]
@@ -199,7 +205,7 @@ def test_designer_event_and_action_share_target(designer, tmp_path):
     sound = designer.add_node(SoundNode)
     sound._on_wem_path_changed(None, write_wem(tmp_path), None)
     link(designer, rsc, "Item 0", sound, "Playback")
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert not message(designer), message(designer)
 
     created = {n.id: n for n in designer.created}
@@ -244,7 +250,7 @@ def test_designer_duplicate_names(designer, tmp_path):
     default_nodes(designer, designer._bnk)
     configure_nodes(designer, tmp_path)
 
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert "more than once" in message(designer)
     assert not designer.created
 
@@ -258,7 +264,7 @@ def test_designer_clear(designer):
     assert not designer._g
     assert not any(dpg.does_item_exist(n.node_tag) for n in nodes)
 
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert message(designer)
 
 
@@ -283,7 +289,7 @@ def test_designer_custom_amx_and_bus(designer, tmp_path):
     link(designer, rsc, "Item 0", sound, "Playback")
     assert designer._g.number_of_edges() == 3
 
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert not message(designer)
     by_type = {type(n): n for n in designer.created}
     new_amx = by_type[ActorMixer]
@@ -358,7 +364,7 @@ def test_designer_action_verbs(designer, tmp_path, verb):
     # Wwise uses only some of the scopes
     trigger(action._wtag("action_scope"), action.action_scope.name)
 
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert not message(designer), message(designer)
     (new_action,) = [
         n for n in designer.created if isinstance(n, Action) and n.id == action.nid
@@ -390,15 +396,19 @@ def created(dlg, type_name: str) -> list:
 def test_designer_load_sound_event(designer):
     from yonder.enums import PropID
     from yonder.gui.designer import AMXNode, EventNode, RSCNode, SoundNode
+    from dpg_helpers import trigger
 
     bnk = designer._bnk
     designer.load_hierarchy(bnk["Play_s123456789"])
 
     (event,) = by_type(designer, EventNode)
     assert event.name == "s123456789"
+    # Renaming would change the ID
+    assert not dpg.get_item_configuration(event._wtag("name"))["enabled"]
     (rsc,) = by_type(designer, RSCNode)
+    assert rsc.nid == 1001
     sounds = by_type(designer, SoundNode)
-    assert len(sounds) == 2
+    assert [s.nid for s in sounds] == [1002, 1003]
     assert all(s.wem_path and s.duration == pytest.approx(2.0) for s in sounds)
     assert sounds[0].properties == {PropID.Volume: -3.0}
 
@@ -407,35 +417,56 @@ def test_designer_load_sound_event(designer):
     assert amx.node_id() == bnk[1001].parent
     assert designer._g.has_edge(amx.nid, rsc.nid)
 
-    # The original's name is still taken
-    click(designer.tag, "Create")
-    assert "already contains" in message(designer)
-
-    rename_event(designer, "s987654321")
-    click(designer.tag, "Create")
+    trigger(rsc._wtag("loop_count"), 3)
+    sounds[0].properties = {PropID.Pitch: 100.0}
+    designer.remove_node(sounds[1])
+    click(designer.tag, "Apply")
     assert not message(designer), message(designer)
 
-    (new_rsc,) = created(designer, "RandomSequenceContainer")
-    assert new_rsc.id not in (1001,)
-    assert new_rsc.parent == amx.node_id()
-    assert new_rsc.id in bnk[amx.node_id()].children
-    assert sorted(new_rsc.children) == sorted(n.id for n in created(designer, "Sound"))
-    for snd in created(designer, "Sound"):
-        assert snd.get_property(PropID.Volume) == -3.0
-        # The copies play the same audio
-        assert snd.source_id in (1002 + 100000, 1003 + 100000)
-    assert "Play_s987654321" in bnk
+    # Edited in place
+    assert not designer.created
+    assert bnk[1001].loop_count == 3
+    assert list(bnk[1001].children) == [1002]
+    assert [p.play_id for p in bnk[1001].playlist] == [1002]
+    assert bnk[1002].get_property(PropID.Volume) is None
+    assert bnk[1002].get_property(PropID.Pitch) == 100.0
+    assert bnk[1002].source_id == 1002 + 100000
+
+    # Removed from the hierarchy, but still in the bank
+    assert designer.released == [bnk[1003]]
+    assert bnk[1003].parent == 0
 
     bnk.solve()
-    assert bnk.verify() <= 1
+    assert bnk.verify() <= 2
+
+
+def test_designer_load_and_extend(designer, tmp_path):
+    from yonder.gui.designer import RSCNode, SoundNode
+    from helpers import write_test_wem
+
+    bnk = designer._bnk
+    designer.load_hierarchy(bnk[1001])
+    (rsc,) = by_type(designer, RSCNode)
+
+    sound = designer.add_node(SoundNode)
+    sound._on_wem_path_changed(None, write_test_wem(tmp_path / "x.wem"), None)
+    link(designer, rsc, "Item 2", sound, "Playback")
+    click(designer.tag, "Apply")
+    assert not message(designer), message(designer)
+
+    (new,) = designer.created
+    assert new.parent == 1001
+    assert list(bnk[1001].children) == [1002, 1003, new.id]
+    assert not designer.released
 
 
 def test_designer_load_music_event(designer):
-    from yonder.enums import MarkerId
+    from yonder.enums import MarkerId, PropID
     from yonder.gui.designer import AMXNode, MRSCNode, MSCNode, MSNode, MTNode
 
     bnk = designer._bnk
     bnk[2012].set_marker("yonder_cue", 500.0)
+    tree = bnk[2010].get_flat_tree(string_keys=False)
     designer.load_hierarchy(bnk["Play_m123456789"])
 
     for cls in (MSCNode, MRSCNode, MSNode, MTNode):
@@ -443,21 +474,21 @@ def test_designer_load_music_event(designer):
     # Music hierarchies have no actor mixer
     assert not by_type(designer, AMXNode)
 
-    rename_event(designer, "m987654321")
-    click(designer.tag, "Create")
+    (mrsc,) = by_type(designer, MRSCNode)
+    mrsc.properties = {PropID.Volume: -6.0}
+    click(designer.tag, "Apply")
     assert not message(designer), message(designer)
+    assert not designer.created and not designer.released
 
-    (msc,) = created(designer, "MusicSwitchContainer")
-    (mrsc,) = created(designer, "MusicRandomSequenceContainer")
-    (seg,) = created(designer, "MusicSegment")
-    (track,) = created(designer, "MusicTrack")
-    assert list(msc.get_flat_tree(string_keys=False).values()) == [mrsc.id]
-    assert [p.segment_id for p in mrsc.playlist_items if p.segment_id] == [seg.id]
-    assert list(seg.children) == [track.id]
+    assert bnk[2010].get_flat_tree(string_keys=False) == tree
+    assert [p.segment_id for p in bnk[2011].playlist_items if p.segment_id] == [2012]
+    assert bnk[2011].get_property(PropID.Volume) == -6.0
+    seg = bnk[2012]
+    assert list(seg.children) == [2013]
     assert seg.get_marker_pos(MarkerId.LoopEnd) == 1000.0
     assert "yonder_cue" in [m.string for m in seg.markers]
     assert seg.duration == pytest.approx(2000.0, abs=1.0)
-    assert track.sources[0].media_information.source_id == 2013 + 100000
+    assert bnk[2013].sources[0].media_information.source_id == 2013 + 100000
 
     bnk.solve()
     assert bnk.verify() <= 1
@@ -468,6 +499,7 @@ def test_designer_load_switch_and_layer_containers(designer):
     from yonder.gui.designer import LCNode, SCNode
 
     bnk = designer._bnk
+    bnk[1010].switch_params[0].fade_in_time = 250
     designer.load_hierarchy(bnk[1010])
     designer.load_hierarchy(bnk[1020])
 
@@ -477,17 +509,18 @@ def test_designer_load_switch_and_layer_containers(designer):
     assert switches == {calc_hash("yonder_switch_a"), calc_hash("yonder_switch_b")}
     (lc,) = by_type(designer, LCNode)
     assert [lc.layer_assignments[f"Item {i}"] for i in (0, 1)] == ["Layer 0"] * 2
+    layer = bnk[1020].layers[0].layer_id
 
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert not message(designer), message(designer)
+    assert not designer.created
 
-    (new_sc,) = created(designer, "SwitchContainer")
-    for switch in ("yonder_switch_a", "yonder_switch_b"):
-        (child,) = new_sc.get_nodes_for_switch(switch)
-        assert child in [n.id for n in created(designer, "Sound")]
-    (new_lc,) = created(designer, "LayerContainer")
-    assert len(new_lc.children) == 2
-    assert len(new_lc.layers) == 1
+    for switch, child in (("yonder_switch_a", 1011), ("yonder_switch_b", 1012)):
+        assert bnk[1010].get_nodes_for_switch(switch) == [child]
+    # What the designer doesn't show is kept
+    assert bnk[1010].switch_params[0].fade_in_time == 250
+    assert sorted(bnk[1020].children) == [1021, 1022]
+    assert [lay.layer_id for lay in bnk[1020].layers] == [layer]
 
 
 def test_designer_load_child_of_container(designer):
@@ -496,15 +529,29 @@ def test_designer_load_child_of_container(designer):
     bnk = designer._bnk
     designer.load_hierarchy(bnk[1002])
 
-    # The copy goes where the original is
+    # Attached where the original is
     (ref,) = by_type(designer, ReferenceNode)
     assert ref.node_id() == 1001
 
-    click(designer.tag, "Create")
+    click(designer.tag, "Apply")
     assert not message(designer), message(designer)
-    (snd,) = created(designer, "Sound")
-    assert snd.parent == 1001
-    assert snd.id in bnk[1001].children
+    assert bnk[1002].parent == 1001
+    assert 1002 in bnk[1001].children
+
+
+def test_designer_unlink_from_outside_parent(designer):
+    from yonder.gui.designer import SoundNode
+
+    # Unlinking a node from a parent outside of the canvas detaches it
+    bnk = designer._bnk
+    designer.load_hierarchy(bnk[1002])
+    (sound,) = by_type(designer, SoundNode)
+    designer.unlink_terminal(sound, "Playback", True)
+    click(designer.tag, "Apply")
+    assert not message(designer), message(designer)
+    assert bnk[1002].parent == 0
+    assert 1002 not in bnk[1001].children
+    assert designer.released == [bnk[1002]]
 
 
 def test_designer_load_event_actions(designer):
@@ -512,6 +559,8 @@ def test_designer_load_event_actions(designer):
     from yonder.hash import calc_hash
     from yonder.gui.designer import ActionNode, ReferenceNode, RSCNode
     from yonder.types import Action, Event
+    from yonder.types.action import ActionParamsExceptEntry
+    from dpg_helpers import trigger
 
     bnk = designer._bnk
     rsc, bus = bnk[1001], bnk[2000]
@@ -521,14 +570,15 @@ def test_designer_load_event_actions(designer):
         Action.new_set_prop(1052, bus, PropID.Volume, -6.0, value_min=-1.0),
         Action.new_set_state(1053, "yonder_state_group", "yonder_state_a"),
     ]
+    actions[2].params.except_.exceptions.append(ActionParamsExceptEntry(1002))
     bnk.add_nodes(*actions, Event.new("Play_x", [a.id for a in actions]))
     designer.load_hierarchy(bnk["Play_x"])
 
     pause, set_volume, set_state = by_type(designer, ActionNode)
-    (rsc_copy,) = by_type(designer, RSCNode)
+    (rsc_node,) = by_type(designer, RSCNode)
     (bus_ref,) = by_type(designer, ReferenceNode)
-    # Actions target the copy if there is one, otherwise the original
-    assert designer._g.has_edge(pause.nid, rsc_copy.nid)
+    # Actions target the loaded node if there is one, otherwise the original
+    assert designer._g.has_edge(pause.nid, rsc_node.nid)
     assert designer._g.has_edge(set_volume.nid, bus_ref.nid)
     assert bus_ref.node_id() == bus.id
     assert set_volume.params["value"] == -6.0
@@ -537,18 +587,64 @@ def test_designer_load_event_actions(designer):
     assert set_state.action_verb == ActionVerb.SetState
     assert set_state.params["state_value"] == calc_hash("yonder_state_a")
 
-    rename_event(designer, "y")
-    click(designer.tag, "Create")
+    trigger(set_volume._wtag("value"), -3.0)
+    designer.remove_node(set_state)
+    click(designer.tag, "Apply")
+    assert not message(designer), message(designer)
+    assert not designer.created
+
+    assert bnk["Play_x"].actions == [1050, 1051, 1052]
+    assert bnk[1051].external_id == 1001
+    value = bnk[1052].params.set_ak_prop.randomizer_modifier
+    assert (value.base, value.min) == (-3.0, -1.0)
+    # Only what the node shows is changed
+    assert bnk[1052].params.except_.exceptions[0].object_id == 1002
+    assert designer.released == [bnk[1053]]
+
+
+def test_designer_load_action_verb_changed(designer):
+    from yonder.enums import ActionVerb
+    from yonder.gui.designer import ActionNode
+    from yonder.types import Action, Event
+    from dpg_helpers import trigger
+
+    bnk = designer._bnk
+    bnk.add_nodes(
+        Action.new_play(1050, 1001),
+        Action.new_pause(1051, 1001),
+        Event.new("Play_x", [1050, 1051]),
+    )
+    designer.load_hierarchy(bnk["Play_x"])
+
+    (pause,) = by_type(designer, ActionNode)
+    trigger(pause._wtag("action_verb"), "Stop")
+    click(designer.tag, "Apply")
+    assert not message(designer), message(designer)
+    assert bnk[1051].action_type_enum.verb() == ActionVerb.Stop
+    assert bnk[1051].external_id == 1001
+
+
+def test_designer_load_event_retarget(designer):
+    from yonder.gui.designer import EventNode, SCNode
+
+    bnk = designer._bnk
+    designer.load_hierarchy(bnk["Play_s123456789"])
+    designer.load_hierarchy(bnk[1010])
+
+    (event,) = by_type(designer, EventNode)
+    (sc,) = by_type(designer, SCNode)
+    link(designer, event, "Play/Stop", sc, "Event")
+    click(designer.tag, "Apply")
     assert not message(designer), message(designer)
 
-    new = {n.id: n for n in designer.created}
-    assert new[pause.nid].external_id == rsc_copy.nid
-    assert new[set_volume.nid].external_id == bus.id
-    assert new[set_state.nid].params == actions[3].params
+    assert bnk[1030].external_id == 1010
+    # The stop event follows
+    assert bnk[1031].external_id == 1010
+    assert bnk["Play_s123456789"].actions == [1030]
 
 
-def test_designer_load_child_used_twice(designer, caplog):
-    from yonder.gui.designer import SCNode
+def test_designer_load_child_used_twice(designer, logged_errors):
+    from yonder.gui.designer import SCNode, SoundNode
 
     bnk = designer._bnk
     sc = bnk[1010]
@@ -557,8 +653,178 @@ def test_designer_load_child_used_twice(designer, caplog):
     designer.load_hierarchy(sc)
 
     (node,) = by_type(designer, SCNode)
-    assert len([v for v in node.switches.values() if v]) == 2
-    assert "used more than once" in caplog.text
+    (sound,) = [s for s in by_type(designer, SoundNode) if s.nid == 1011]
+    assert len([v for v in node.switches.values() if v]) == 3
+    assert designer._g.number_of_edges(node.nid, sound.nid) == 2
+
+    click(designer.tag, "Apply")
+    assert not message(designer), message(designer)
+    for switch in ("yonder_switch_a", "yonder_switch_b"):
+        assert 1011 in sc.get_nodes_for_switch(switch)
+
+
+def test_designer_link_same_node_twice(designer):
+    from yonder.gui.designer import RSCNode, SoundNode
+
+    rsc = designer.add_node(RSCNode)
+    other = designer.add_node(RSCNode)
+    sound = designer.add_node(SoundNode)
+    link(designer, rsc, "Item 0", sound, "Playback")
+    link(designer, rsc, "Item 1", sound, "Playback")
+    assert designer._g.number_of_edges(rsc.nid, sound.nid) == 2
+
+    # A different parent replaces both
+    link(designer, other, "Item 0", sound, "Playback")
+    assert not designer._g.has_edge(rsc.nid, sound.nid)
+
+
+def test_designer_load_marks_shared_nodes(designer):
+    from yonder.gui.designer import RSCNode, SoundNode
+    from yonder.types import Action, Event
+
+    bnk = designer._bnk
+    bnk.add_nodes(Action.new_play(1050, 1001), Event.new("Play_other", [1050]))
+    bnk.regenerate_tree()
+    designer.load_hierarchy(bnk["Play_s123456789"])
+
+    (rsc,) = by_type(designer, RSCNode)
+    shared = rsc._wtag("shared")
+    assert dpg.does_item_exist(shared)
+    # Stop_s123456789 and Play_other
+    assert "2" in dpg.get_value(shared)
+    # Only the topmost node is marked
+    for sound in by_type(designer, SoundNode):
+        assert not dpg.does_item_exist(sound._wtag("shared"))
+
+
+def test_designer_load_twice(designer):
+    from yonder.gui.designer import RSCNode, SoundNode
+
+    bnk = designer._bnk
+    designer.load_hierarchy(bnk[1002])
+    designer.load_hierarchy(bnk[1001])
+
+    assert len(by_type(designer, RSCNode)) == 1
+    assert [s.nid for s in by_type(designer, SoundNode)] == [1002, 1003]
+
+
+def test_designer_released_after_clear(designer):
+    bnk = designer._bnk
+    designer.load_hierarchy(bnk[1001])
+    designer.clear()
+    assert not designer._loaded
+
+
+def test_designer_track_sources(designer, tmp_path):
+    from yonder.gui.designer import MSNode, MTNode
+    from helpers import write_test_wem
+    from dpg_helpers import trigger
+
+    bnk = designer._bnk
+    designer.load_hierarchy(bnk[2012])
+    (seg,) = by_type(designer, MSNode)
+    (track,) = by_type(designer, MTNode)
+    assert track.sources[0].index == 0
+
+    trigger(track._wtag("add_source"), set_value=False)
+    assert len(track.sources) == 2
+    track._on_wem_path_changed(None, write_test_wem(tmp_path / "b.wem"), 1)
+    track.sources[1].play_at = 2000.0
+    assert track.duration == pytest.approx(3.0)
+
+    click(designer.tag, "Apply")
+    assert not message(designer), message(designer)
+
+    mt = bnk[2013]
+    assert len(mt.sources) == 2
+    assert mt.sources[0].media_information.source_id == 2013 + 100000
+    clip = next(p for p in mt.playlist if p.source_id != 2013 + 100000)
+    assert clip.play_at == 2000.0
+
+
+def test_designer_track_source_removed(designer, tmp_path):
+    from yonder.gui.designer import MTNode
+    from helpers import write_test_wem
+
+    bnk = designer._bnk
+    designer.load_hierarchy(bnk[2012])
+    (track,) = by_type(designer, MTNode)
+    track._on_add_source()
+    track._on_wem_path_changed(None, write_test_wem(tmp_path / "b.wem"), 1)
+    track._on_remove_source(None, None, 0)
+
+    click(designer.tag, "Apply")
+    assert not message(designer), message(designer)
+    (source,) = bnk[2013].sources
+    assert source.media_information.source_id != 2013 + 100000
+    assert [p.source_id for p in bnk[2013].playlist] == [
+        source.media_information.source_id
+    ]
+
+
+def test_designer_arrange_tracks(designer, logged_errors):
+    from yonder.gui.designer import MSNode
+    from dpg_helpers import trigger
+
+    bnk = designer._bnk
+    designer.load_hierarchy(bnk[2012])
+    (seg,) = by_type(designer, MSNode)
+
+    trigger(seg._wtag("arrange"), set_value=False)
+    assert dpg.does_item_exist(seg._wtag("arranger_window"))
+    assert seg._arranger is not None
+
+    designer.remove_node(seg)
+    assert not dpg.does_item_exist(seg._wtag("arranger_window"))
+
+
+def test_designer_arrange_without_tracks(designer, logged_errors):
+    from yonder.gui.designer import MSNode
+    from dpg_helpers import trigger
+
+    seg = designer.add_node(MSNode)
+    trigger(seg._wtag("arrange"), set_value=False)
+    assert not dpg.does_item_exist(seg._wtag("arranger_window"))
+
+
+def test_designer_apply_unchanged_quirks(designer):
+    """Vanilla quirks the designer cannot show survive applying."""
+    from yonder.enums import ActionScope, PropID, ValueMeaning
+    from yonder.types import Action, Event
+    from yonder.types.base_types import PlaylistItem, TrackSrcInfo
+
+    bnk = designer._bnk
+    # A playlist entry for a sound from another bank
+    bnk[1001].playlist.items.append(PlaylistItem(999))
+    # A clip posting an event instead of playing a source
+    bnk[2013].playlist.append(TrackSrcInfo(event_id=12345, play_at=500.0))
+    # A child the decision tree doesn't refer to
+    bnk[2010].children.add(998)
+    # A switch played by a sound from another bank
+    bnk[1010].attach(997, "yonder_switch_a")
+    # An action affecting everything, and one with a setting it doesn't use
+    reset = Action.new_reset_prop(1051, 2000, PropID.Volume)
+    reset.params.set_ak_prop.value_meaning = ValueMeaning.Offset
+    bnk.add_nodes(
+        Action.new_unmute(1050, 0, scope=ActionScope.All),
+        reset,
+        Event.new("Play_x", [1050, 1051]),
+    )
+    before = {n.id: n.to_dict() for n in bnk.hirc.objects}
+
+    for root in ("Play_s123456789", "Play_m123456789", "Play_x", 1010):
+        designer.load_hierarchy(bnk[root])
+    designer.build_nodes()
+
+    changed = [n for n in bnk.hirc.objects if n.to_dict() != before[n.id]]
+    assert not changed
+
+
+def test_update_children():
+    from yonder.gui.designer.graph_designer_node import update_children
+
+    # 3 is not referred to and stays, 4 is referred to but not a child
+    assert update_children([1, 2, 3], {1, 2, 4}, {1, 4, 5}) == [1, 3, 5]
 
 
 def test_designer_can_load():
@@ -569,3 +835,31 @@ def test_designer_can_load():
     assert graph_designer_dialog.can_load(Event(1))
     assert not graph_designer_dialog.can_load(Action.new_play(1, 2))
     assert not graph_designer_dialog.can_load(ActorMixer(1))
+
+
+def test_designer_apply_unchanged_real_bank(real_bank_path, dpg_ctx):
+    """Loading and applying a hierarchy without touching it changes nothing."""
+    import networkx as nx
+    from yonder.gui.dialogs.graph_designer import graph_designer_dialog
+    from yonder.types import Event
+
+    bnk = Soundbank.load(real_bank_path)
+    events = [n for n in bnk.hirc.objects if isinstance(n, Event)][:30]
+
+    # Comparing the whole bank takes ages for the main banks
+    affected = set()
+    for event in events:
+        for nid in nx.descendants(bnk.tree, event.id) | {event.id}:
+            affected |= {nid, getattr(bnk.get(nid), "parent", 0)}
+    before = {nid: bnk[nid].to_dict() for nid in affected if nid in bnk}
+
+    for event in events:
+        dlg = graph_designer_dialog(
+            bnk, lambda *args: None, add_default_nodes=False, tag="graph_designer"
+        )
+        dlg.load_hierarchy(event)
+        dlg.build_nodes()
+        dlg._on_close()
+
+    changed = [bnk[nid] for nid, data in before.items() if bnk[nid].to_dict() != data]
+    assert not changed, changed[:10]

@@ -2,7 +2,7 @@ from typing import Any, ClassVar, Callable
 
 from yonder import Soundbank
 from yonder.util import logger
-from yonder.hash import lookup_name
+from yonder.hash import calc_hash, lookup_name
 from yonder.types import HIRCNode, SwitchContainer
 from yonder.game import get_selected_game
 from yonder.gui.designer.graph_designer_node import GraphDesignerNode
@@ -50,6 +50,8 @@ class SCNode(GraphDesignerNode):
                 if link(label, child):
                     self._switch_widgets[label].value = group.switch_id
                     num_linked += 1
+                else:
+                    self._kept.append(child)
 
         self._on_switch_changed(None, None, None)
 
@@ -116,10 +118,10 @@ class SCNode(GraphDesignerNode):
             if output_map.get(terminal) and not state:
                 return µ("Switch for {terminal} not set").format(terminal=terminal)
 
-        if "Playback" not in input_map:
+        if self._playback_missing(input_map):
             return µ("Playback not connected")
 
-        if not any(output_map.values()):
+        if self._children_missing(output_map):
             logger.warning(µ("No switches connected"))
 
         return super().validate(bnk, input_map, output_map)
@@ -142,6 +144,40 @@ class SCNode(GraphDesignerNode):
             props=self.properties,
             parent=parent,
         )
+
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: SwitchContainer,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        ret = super().update_node(bnk, node, input_map, output_map)
+        node.group_id = calc_hash(self.switch_group)
+
+        linked: dict[int, list[int]] = {}
+        for terminal, state in self.switches.items():
+            child = output_map.get(terminal)
+            if child:
+                linked.setdefault(calc_hash(state), []).append(child)
+
+        # Children without a switch are not shown in the designer and stay. The
+        # others keep their switch params, e.g. their fade times.
+        assigned = {nid for group in node.switch_groups for nid in group.nodes}
+        wanted = {nid for nodes in linked.values() for nid in nodes}
+        for child in assigned - wanted - set(self._kept):
+            node.detach(child)
+
+        for group in node.switch_groups:
+            # Keep the order of the nodes that stay
+            stay = linked.get(group.switch_id, []) + self._kept
+            group.nodes = [nid for nid in group.nodes if nid in stay]
+
+        for switch, children in linked.items():
+            for child in children:
+                node.attach(child, switch)
+
+        return ret
 
     # === Helpers =======================================================
 

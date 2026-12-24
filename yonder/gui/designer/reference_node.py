@@ -129,7 +129,10 @@ class ReferenceNode(GraphDesignerNode):
         node = self._node_selector.selected_node
 
         if child and isinstance(node, HIRCNode):
-            if hasattr(node, "attach"):
+            if child in getattr(node, "children", ()):
+                # Still attached, e.g. a loaded node
+                pass
+            elif hasattr(node, "attach"):
                 node.attach(child)
             else:
                 logger.warning(f"{node} cannot adopt #{child}")

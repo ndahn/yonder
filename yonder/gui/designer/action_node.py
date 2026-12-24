@@ -68,6 +68,19 @@ _NO_SCOPE_VERBS = (ActionVerb.PlayEvent, ActionVerb.SetState, ActionVerb.SetSwit
 _NO_TARGET_VERBS = _NO_SCOPE_VERBS + (ActionVerb.SetGameParameter,)
 
 
+# The fields of `ActionParams` the node stands for, and the param that has to
+# be shown for them if they depend on the verb
+_SHOWN_PARAMS = {
+    "fade_curve": None,
+    "resume": None,
+    "switch_group_id": None,
+    "switch_state_id": None,
+    "set_ak_prop": "value",
+    "set_game_parameter": "value",
+    "seek": "position",
+}
+
+
 def _default_meaning(verb: ActionVerb) -> ValueMeaning:
     # Same as the constructors in `Action`, which depend on what is being set
     return ValueMeaning.Offset if verb in _SET_PROP_VERBS else ValueMeaning.Default
@@ -157,6 +170,7 @@ class ActionNode(GraphDesignerNode):
             rand = value.randomizer_modifier
             p.update(value=rand.base, value_min=rand.min, value_max=rand.max)
             p["meaning"] = ValueMeaning(value.value_meaning)
+            p["bypass_transition"] = bool(getattr(value, "bypass_transition", 0))
 
         if seek := getattr(params, "seek", None):
             p["position"] = seek.randomizer_modifier.base
@@ -422,7 +436,9 @@ class ActionNode(GraphDesignerNode):
         if "Event" not in input_map:
             return µ("Event not connected")
 
-        if verb not in _NO_TARGET_VERBS and not output_map.get("Target"):
+        # The All scopes affect everything, e.g. to mute all sounds
+        targeted = self.action_scope in (ActionScope.Target, ActionScope.TargetLocal)
+        if verb not in _NO_TARGET_VERBS and targeted and not output_map.get("Target"):
             return µ("Target not connected")
 
         if verb == ActionVerb.PlayEvent and not self.params["event"]:
@@ -535,6 +551,31 @@ class ActionNode(GraphDesignerNode):
             action.set_property(prop, value)
 
         return action
+
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: Action,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        ret = super().update_node(bnk, node, input_map, output_map)
+        fresh = self.make_node(bnk, input_map, output_map)
+        node.external_id = fresh.external_id
+        if "is_bus" in self.used_params:
+            node.is_bus = fresh.is_bus
+
+        if node.action_type != fresh.action_type:
+            node.action_type = fresh.action_type
+            node.params = fresh.params
+        elif not isinstance(node.params, str):
+            # Only take what the node shows, e.g. exceptions stay as they are
+            for attr, param in _SHOWN_PARAMS.items():
+                shown = param is None or param in self.used_params
+                if shown and hasattr(fresh.params, attr):
+                    setattr(node.params, attr, getattr(fresh.params, attr))
+
+        return ret
 
     # === Helpers =======================================================
 
