@@ -33,6 +33,8 @@ class edit_state_path_dialog(DpgItem):
         Omit the leaf node reference picker when True.
     node_id : int, optional
         Pre-selected leaf node ID.
+    raw : bool
+        Pass the keys as integer hashes to ``callback`` instead of names.
     modal : bool
         If True, the dialog will be modal.
     title : str
@@ -50,6 +52,7 @@ class edit_state_path_dialog(DpgItem):
         state_path: list[str] = None,
         hide_node_id: bool = False,
         node_id: int = None,
+        raw: bool = False,
         modal: bool = True,
         title: str = "Edit State Path",
         tag: str = None,
@@ -74,6 +77,7 @@ class edit_state_path_dialog(DpgItem):
         self._callback = callback
         self._state_path = state_path
         self._hide_node_id = hide_node_id
+        self._raw = raw
         self._leaf_node_id: int = node_id or 0
         self._window: str = None
         self._state_inputs: dict[int, add_state_value_input] = {}
@@ -168,17 +172,15 @@ class edit_state_path_dialog(DpgItem):
             self.show_message(µ("Leaf node ID not set", "msg"))
             return
 
-        keys: list[int] = []
+        keys: list[int | str] = []
         for arg in self._arguments:
-            key = self._state_inputs[arg].string_value
-            if not key:
+            widget = self._state_inputs[arg]
+            if not widget.string_value:
                 self.show_message(µ("Keys must not be empty", "msg"))
                 return
 
-            keys.append(self._state_inputs[arg].value)
-
-        if not self._raw:
-            keys = [lookup_name(k, f"#{k}") for k in keys]
+            # Labels keep "*" and new names, see parse_state_path
+            keys.append(widget.value if self._raw else widget.string_value)
 
         self.show_message()
         self._callback(self._tag, keys, self._leaf_node_id)
