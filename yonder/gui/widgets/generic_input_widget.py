@@ -248,7 +248,6 @@ def add_generic_widget(
 
             dpg.add_input_text(
                 default_value=shorten_path(default) if default else "",
-                decimal=True,
                 readonly=readonly,
                 enabled=not readonly,
                 callback=cb,
