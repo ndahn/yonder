@@ -216,3 +216,19 @@ def test_action_change_target_invalid(demo: Soundbank, dpg_ctx, logged_errors):
     assert logged_errors
     logged_errors.clear()
 
+
+# === Random sequence container ===
+
+
+def test_rsc_playlist_is_readonly(demo: Soundbank, dpg_ctx):
+    rsc = demo[1001]
+    panel = NodePanel(demo, rsc)
+    table = f"{panel.tag}/randomsequencecontainer/playlist/table"
+    # Items can be jumped to, but not replaced here
+    inputs = find_items(
+        table,
+        type="mvInputText",
+        predicate=lambda i: str(dpg.get_item_alias(i)).endswith("/text_input"),
+    )
+    assert len(inputs) == len(rsc.playlist.items)
+    assert not select_buttons(table)

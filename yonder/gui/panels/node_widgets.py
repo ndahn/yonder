@@ -1502,11 +1502,13 @@ def _create_attributes_randomsequencecontainer(
 ) -> None:
     def create_playlist_row(item: tuple[int, int], idx: int) -> None:
         target = bnk.get(item[0])
+        # TODO The playlist can't be edited here yet
         add_node_link(
             bnk,
             target,
             on_structure_changed,
             on_node_selected,
+            allow_select=False,
             width=220,
             user_data=user_data,
         )
