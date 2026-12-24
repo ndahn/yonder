@@ -64,3 +64,30 @@ def test_generic_large_int_widget(window):
     )
     trigger(tag, str(2**40 + 1))
     assert values == [2**40 + 1]
+
+
+# === Choice dialogs ===
+
+
+def test_simple_choice_dialog(dpg_ctx):
+    from yonder.gui.dialogs.choice_dialog import simple_choice_dialog
+    from dpg_helpers import click
+
+    picks = []
+    dlg = simple_choice_dialog(
+        "Pick", ["A", "B"], lambda s, a, u: picks.append((s, a, u)), user_data=7
+    )
+    click(dlg.tag, "B")
+    assert picks == [(dlg.tag, 1, 7)]
+    assert not dpg.does_item_exist(dlg.tag)
+
+
+def test_simple_combo_dialog(dpg_ctx):
+    from yonder.gui.dialogs.choice_dialog import simple_combo_dialog
+    from dpg_helpers import click
+
+    picks = []
+    dlg = simple_combo_dialog("Pick", ["A", "B"], lambda s, a, u: picks.append((s, a)))
+    dpg.set_value(dlg._t("choice"), "B")
+    click(dlg.tag, "Okay")
+    assert picks == [(dlg.tag, "B")]

@@ -33,13 +33,13 @@ class simple_choice_dialog(DpgItem):
                 dpg.delete_item(dialog)
                 dpg.split_frame()
 
-            callback(tag, choice, user_data)
+            callback(self.tag, choice, user_data)
 
         def on_cancel() -> None:
             dpg.delete_item(dialog)
             dpg.split_frame()
             if cancel_val is not _undefined:
-                callback(tag, cancel_val, user_data)
+                callback(self.tag, cancel_val, user_data)
 
         with dpg.window(
             label=title,
@@ -104,13 +104,13 @@ class simple_combo_dialog(DpgItem):
             # Delete first, otherwise chaining into other modal dialogs won't work
             dpg.delete_item(dialog)
             dpg.split_frame()
-            callback(tag, choice, user_data)
+            callback(self.tag, choice, user_data)
 
         def on_cancel() -> None:
             dpg.delete_item(dialog)
             dpg.split_frame()
             if cancel_val is not _undefined:
-                callback(tag, cancel_val, user_data)
+                callback(self.tag, cancel_val, user_data)
 
         with dpg.window(
             label=title,

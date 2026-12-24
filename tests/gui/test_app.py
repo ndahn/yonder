@@ -201,7 +201,7 @@ def test_delete_tree(loaded):
 
 
 @pytest.mark.parametrize("choice, deleted", [("Yes", True), ("No", False)])
-def test_delete_event_with_related(loaded, choice: str, deleted: bool):
+def test_delete_event_with_related(loaded, choice: str, deleted: bool, caplog):
     app = loaded
     play_evt = next(
         e for e in app.bnk.query(node_type=Event) if e.name.startswith("Play_s")
@@ -212,8 +212,14 @@ def test_delete_event_with_related(loaded, choice: str, deleted: bool):
 
     app.jump_to_node(play_evt)
     app.node_delete()
+    # Nothing happened yet
+    assert play_evt.id in app.bnk
+    assert "Deleted" not in caplog.text
+
     dialog = find_dialog("Delete related play/stop events?")
     click(dialog, choice)
+    assert f"Deleted {play_evt}" in caplog.text
+    assert (f"Deleted {stop_evt}" in caplog.text) == deleted
 
     assert play_evt.id not in app.bnk
     assert (stop_evt.id not in app.bnk) == deleted

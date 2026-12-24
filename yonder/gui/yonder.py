@@ -2113,9 +2113,14 @@ class BanksOfYonder(DpgItem):
             if cascade:
                 for n in nodes:
                     self.bnk.delete_subtree(n)
+                    logger.info(
+                        µ("Deleted {node} and exclusive children").format(node=n)
+                    )
             else:
                 # Deleting all in one will be faster
                 self.bnk.delete_nodes(*nodes)
+                for n in nodes:
+                    logger.info(µ("Deleted {node}", "log").format(node=n))
 
         def on_delete_related_choice(sender: str, choice: int, related: list[Event]) -> None:
             if choice == 0:
@@ -2145,7 +2150,6 @@ class BanksOfYonder(DpgItem):
 
         parent = self.bnk.get_parent(self._selected_node)
         self._do_delete_node(self._selected_node, False)
-        logger.info(µ("Deleted {node}", "log").format(node=self._selected_node))
 
         self._on_node_selected(None, True, parent)
         self.regenerate()
@@ -2157,10 +2161,6 @@ class BanksOfYonder(DpgItem):
         with loading_indicator(µ("Working...")):
             parent = self.bnk.get_parent(self._selected_node)
             self._do_delete_node(self._selected_node, True)
-
-        logger.info(
-            µ("Deleted {node} and exclusive children").format(node=self._selected_node)
-        )
 
         self._on_node_selected(None, True, parent)
         self.regenerate()
