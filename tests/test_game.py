@@ -22,9 +22,6 @@ def test_ac6_regbin_key():
     assert len(get_game_objects(Game.ArmoredCore6).regbin_key) == 32
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: guess_game fails for unknown regulation files"
-)
 def test_guess_game_unknown_regulation(tmp_path: Path):
     (tmp_path / "regulation.bin").write_bytes(bytes(range(256)) * 4)
     assert guess_game(tmp_path) is None
