@@ -92,7 +92,7 @@ class export_sounds_dialog(DpgItem):
                 for w in wems:
                     try:
                         ret = shutil.copy(w, self._output_dir)
-                        done.append(ret)
+                        done.append(Path(ret))
                     except Exception as e:
                         logger.error(f"Failed to copy {w}: {e}")
 

@@ -39,18 +39,7 @@ def export_dialog(dpg_ctx, monkeypatch):
     return dlg
 
 
-@pytest.mark.parametrize(
-    "convert",
-    [
-        True,
-        pytest.param(
-            False,
-            marks=pytest.mark.xfail(
-                strict=True, reason="BUG: exporting sounds without converting fails"
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("convert", [True, False])
 def test_export_sounds(
     export_dialog, demo_bank_path: Path, file_dialogs, tmp_path: Path, convert
 ):
