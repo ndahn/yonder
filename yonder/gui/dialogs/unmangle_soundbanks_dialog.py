@@ -41,21 +41,19 @@ class unmangle_soundbanks_dialog(DpgItem):
     def selected_game(self) -> Game:
         try:
             return Game[dpg.get_value(self._t("selected_game"))]
-        except ValueError:
+        except KeyError:
             return None
 
     def _on_banks_path_changed(self, sender: str, path: Path, user_data: Any) -> None:
+        self._banks_path = path
         game = guess_game(path)
         if game is not None:
             self._show_message()
-            self._banks_path = path
             dpg.set_value(self._t("selected_game"), game.name)
-            dpg.enable_item(self._t("button_okay"))
         else:
+            # The user can still select the game manually
             self._show_message(µ("Could not detect a supported game"))
-            self._banks_path = None
             dpg.set_value(self._t("selected_game"), "-")
-            dpg.disable_item(self._t("button_okay"))
 
     def _on_output_folder_changed(
         self, sender: str, path: Path, user_data: Any
@@ -63,10 +61,6 @@ class unmangle_soundbanks_dialog(DpgItem):
         self._output_path = path
 
     def _locate_bank(self, bnk_name: str) -> Path:
-        user = list(self._banks_path.glob(f"**/{bnk_name}.bnk"))
-        if user:
-            return user[0]
-
         try:
             return next(self._banks_path.glob(f"**/{bnk_name}.bnk"))
         except StopIteration:
@@ -74,7 +68,6 @@ class unmangle_soundbanks_dialog(DpgItem):
 
     def _load_bank_copy(self, path: Path) -> Soundbank:
         out_path = self._output_path.resolve()
-
 
         # Do all work on a copy
         if path.parent.resolve() != out_path:
@@ -88,22 +81,16 @@ class unmangle_soundbanks_dialog(DpgItem):
                 dest.unlink()
 
             # Make a fresh copy
-            if path.is_dir():
-                shutil.copytree(path, out_path)
-            else:
-                shutil.copy(path, out_path)
-
+            shutil.copy(path, out_path)
             path = out_path / path.name
-        
-        if not path.is_dir():
-            bnk2json = get_config().locate_bnk2json()
-            path = unpack_soundbank(bnk2json, path)
 
+        bnk2json = get_config().locate_bnk2json()
+        path = unpack_soundbank(bnk2json, path)
         return Soundbank.load(path)
 
     def _on_okay(self) -> None:
         game = self.selected_game
-        if not game:
+        if not game or not self._banks_path:
             self._show_message(µ("Select a valid game path first"))
             return
 

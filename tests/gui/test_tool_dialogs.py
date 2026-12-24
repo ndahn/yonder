@@ -166,3 +166,61 @@ def test_convert_wavs_validation(convert_dialog, file_dialogs, wavs):
     dlg = convert_dialog
     click(dlg.tag, "Beat it!")
     assert message(dlg) == "No wave files selected"
+
+
+# === Unmangle soundbanks ===
+
+
+@pytest.fixture
+def unmangle(gui_config, dpg_ctx, demo_bank_path: Path, tmp_path: Path, monkeypatch):
+    import shutil
+    from yonder.gui.dialogs import unmangle_soundbanks_dialog as module
+
+    # Unpacking needs rewwise, so "unpack" the demo bank instead
+    def fake_unpack(bnk2json, path: Path) -> Path:
+        dest = path.parent / path.stem
+        shutil.copytree(demo_bank_path.parent, dest)
+        return dest
+
+    calls = []
+    monkeypatch.setattr(module, "unpack_soundbank", fake_unpack)
+    monkeypatch.setattr(module, "unmangle_soundbanks", lambda *args: calls.append(args))
+    gui_config.bnk2json_exe = str(write_test_wav(tmp_path / "bnk2json.exe"))
+
+    banks = tmp_path / "game"
+    banks.mkdir()
+    for name in ("cs_main", "cs_smain"):
+        (banks / f"{name}.bnk").write_bytes(b"BKHD")
+
+    dlg = module.unmangle_soundbanks_dialog()
+    dlg.calls = calls
+    dlg.banks = banks
+    return dlg
+
+
+def test_unmangle(unmangle, file_dialogs, tmp_path: Path):
+    from yonder.enums import Game
+
+    dlg = unmangle
+    pick_path(dlg.tag, "Banks dir", file_dialogs, dlg.banks)
+    # Not detected, but the game can be chosen manually
+    assert message(dlg) == "Could not detect a supported game"
+    click(dlg.tag, "Unmangle!")
+    assert message(dlg) == "Select a valid game path first"
+
+    trigger(dlg._t("selected_game"), "EldenRing")
+    trigger(dlg._t("repack"), False)
+    pick_path(dlg.tag, "Output dir", file_dialogs, tmp_path / "out")
+    (tmp_path / "out").mkdir()
+    click(dlg.tag, "Unmangle!")
+
+    ((main, smain, game),) = dlg.calls
+    assert game == Game.EldenRing
+    assert main.bnk_dir == tmp_path / "out" / "cs_main"
+    assert smain.bnk_dir == tmp_path / "out" / "cs_smain"
+    # The originals are left alone
+    assert sorted(p.name for p in dlg.banks.iterdir()) == [
+        "cs_main.bnk",
+        "cs_smain.bnk",
+    ]
+    assert not dpg.does_item_exist(dlg.tag)
