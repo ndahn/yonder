@@ -154,6 +154,22 @@ class create_batch_sound_builder_dialog(DpgItem):
         g.name = name
         self._w_groups.refresh()
 
+    def _on_group_removed(self, idx: int) -> None:
+        del self._groups[idx]
+
+        if not self._groups:
+            # The editor always needs a group to work on
+            group = BatchGroup(self._new_group_name())
+            self._groups.append(group)
+            self._w_groups.append(group)
+
+        selected = self._selected_group
+        if idx < selected or selected >= len(self._groups):
+            selected -= 1
+
+        self.select_group(selected)
+        self._w_groups.select(selected)
+
     def _on_track_added(self, track: Path) -> None:
         g = self._groups[self._selected_group]
         g.soundfiles.append(track)
@@ -490,7 +506,7 @@ class create_batch_sound_builder_dialog(DpgItem):
                             self._group_to_row,
                             new_item=lambda cb: cb(BatchGroup(self._new_group_name())),
                             on_add=lambda s, a, u: self._groups.append(a[1]),
-                            on_remove=lambda s, a, u: self._groups.pop(a[0]),
+                            on_remove=lambda s, a, u: self._on_group_removed(a[0]),
                             on_select=lambda s, a, u: self.select_group(a[0]),
                             selected_row_color=style.muted_ocean,
                             height=300,

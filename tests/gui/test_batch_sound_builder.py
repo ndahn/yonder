@@ -239,10 +239,6 @@ def test_clear_sounds(builder, file_dialogs, wems):
     assert dlg.groups[0].layers == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: removing a group leaves the editor pointing at the wrong group",
-)
 def test_remove_selected_group(builder, file_dialogs, wems):
     dlg = builder
     dlg.groups[0].name = "100200300"
@@ -263,3 +259,25 @@ def test_default_groups(bnk: Soundbank, dpg_ctx, wems):
     dlg = create_batch_sound_builder_dialog(bnk, None, groups)
     assert dpg.get_value(dlg._t("name")) == "100200300"
     assert dlg._w_soundfiles.audiofiles == wems[:1]
+
+
+def test_remove_group_before_selected(builder):
+    dlg = builder
+    dlg.groups[0].name = "100200300"
+    click(dlg.tag, "Add Group")
+    select_group(dlg, 1)
+    trigger(dlg._t("name"), "s100200400")
+
+    click_remove(groups_table(dlg), 0)
+    assert dpg.get_value(dlg._t("name")) == "100200400"
+    trigger(dlg._t("name"), "s100200500")
+    assert [g.name for g in dlg.groups] == ["100200500"]
+
+
+def test_remove_last_group(builder):
+    dlg = builder
+    click_remove(groups_table(dlg), 0)
+    assert len(dlg.groups) == 1
+    assert dlg._w_groups.items == dlg.groups
+    trigger(dlg._t("name"), "s100200500")
+    assert dlg.groups[0].name == "100200500"
