@@ -94,6 +94,18 @@ class _BgmInfo:
             self.battle
         )
 
+        battle = None
+        # The battle track is optional
+        if self.battle.track:
+            battle = BgmTrack(
+                self.battle.track,
+                self.battle.loop_info,
+                self.battle.trims,
+                self.fadein,
+                bat_default,
+                [bat_ctrl_normal, bat_ctrl_battle],
+            )
+
         return AreaBgm(
             BgmTrack(
                 self.regular.track,
@@ -103,14 +115,7 @@ class _BgmInfo:
                 reg_default,
                 [reg_ctrl_normal, reg_ctrl_battle],
             ),
-            BgmTrack(
-                self.battle.track,
-                self.battle.loop_info,
-                self.battle.trims,
-                self.fadein,
-                bat_default,
-                [bat_ctrl_normal, bat_ctrl_battle],
-            ),
+            battle,
             self.intro,
         )
 
@@ -320,7 +325,9 @@ Area tree:
         dpg.show_item(self._t("location_args_group"))
         self.show_message()
 
-    def _on_area_val_changed(self, sender: str, value: tuple[int, str], idx: int) -> None:
+    def _on_area_val_changed(
+        self, sender: str, value: tuple[int, str], idx: int
+    ) -> None:
         self.local_args[idx] = value[1]
         self._update_summary()
 
@@ -346,7 +353,9 @@ Area tree:
         self.area_args.append(arg)
         done(arg)
 
-    def _on_local_arg_name_changed(self, sender: str, value: tuple[int, str], idx: int) -> None:
+    def _on_local_arg_name_changed(
+        self, sender: str, value: tuple[int, str], idx: int
+    ) -> None:
         _, name = value
         self.area_args[idx] = name
         self._area_states_table.items[idx] = name
@@ -649,7 +658,7 @@ Area tree:
             return
 
         if not self._bgm_tracks:
-            self.show_messageµ("No tracks added", "msg")
+            self.show_message(µ("No tracks added", "msg"))
             return
 
         for key in self.local_args:
@@ -665,10 +674,19 @@ Area tree:
 
         seen: set[tuple[str]] = set()
         for idx, entry in enumerate(self._bgm_tracks):
-            path = tuple(entry.state_path.values())
+            if not entry.regular.track:
+                self.show_message(
+                    µ("Branch {idx} has no regular track", "msg").format(idx=idx)
+                )
+                return
+
+            # Entries may still hold values of states that were removed since
+            path = tuple(entry.state_path.get(arg, _WILDCARD) for arg in self.area_args)
             if path in seen:
                 self.show_message(µ("State path {idx} is redundant").format(idx=idx))
                 return
+
+            seen.add(path)
 
         self.show_message()
 

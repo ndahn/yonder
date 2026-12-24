@@ -261,9 +261,6 @@ def test_area_bgm_validation(area_bnk: Soundbank, area_dialog, file_dialogs, wem
     assert not dlg.created
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: the area bgm dialog crashes when no tracks were added"
-)
 def test_area_bgm_without_tracks(area_bnk: Soundbank, area_dialog):
     dlg = area_dialog
     select_area_master(dlg, area_bnk)
@@ -272,9 +269,6 @@ def test_area_bgm_without_tracks(area_bnk: Soundbank, area_dialog):
     assert area_message(dlg) == "No tracks added"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: the area bgm dialog accepts redundant state paths"
-)
 def test_area_bgm_redundant_paths(area_bnk: Soundbank, area_dialog, file_dialogs, wems):
     dlg = area_dialog
     select_area_master(dlg, area_bnk)
@@ -286,10 +280,6 @@ def test_area_bgm_redundant_paths(area_bnk: Soundbank, area_dialog, file_dialogs
     assert area_message(dlg) == "State path 1 is redundant"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: the area bgm dialog creates music tracks without audio for missing tracks",
-)
 def test_area_bgm_missing_track(area_bnk: Soundbank, area_dialog, file_dialogs, wems):
     dlg = area_dialog
     select_area_master(dlg, area_bnk)
