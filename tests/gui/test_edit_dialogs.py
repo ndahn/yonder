@@ -270,3 +270,75 @@ def test_compare_nodes_single(demo: Soundbank, dpg_ctx):
     assert dpg.get_value(dlg._t("node_b_title")) == str(a)
     assert not dpg.get_value(dlg._t("node_a_title"))
     assert not shown_lines(dlg, "a")
+
+
+# === Loop point candidates ===
+
+
+@pytest.fixture
+def loop_signal():
+    import numpy as np
+
+    # A few seconds of a chord that repeats every second
+    framerate = 8000
+    t = np.arange(4 * framerate) / framerate
+    sig = 0.3 * np.sin(2 * np.pi * 220 * t) + 0.2 * np.sin(2 * np.pi * 3 * t)
+    return sig.astype(np.float32), framerate
+
+
+def test_loop_candidates_apply(dpg_ctx, loop_signal):
+    from yonder.gui.dialogs.loop_point_candidates_dialog import (
+        loop_point_candidates_dialog,
+    )
+
+    sig, framerate = loop_signal
+    applied = []
+    dlg = loop_point_candidates_dialog(
+        sig, framerate, on_apply=lambda s, loop, u: applied.append(loop)
+    )
+    candidates = dlg._candidates
+    assert candidates
+    assert dlg.selected_index == 0
+    for c in candidates:
+        assert 0.0 <= c.start <= c.end <= 4000.0
+
+    # Editing a row selects it, bounds stay ordered and on the signal
+    last = len(candidates) - 1
+    trigger(candidates[last].end_input, 99999.0)
+    assert dlg.selected_index == last
+    assert candidates[last].end == pytest.approx(4000.0)
+    trigger(candidates[last].start_input, 5000.0)
+    assert candidates[last].start == candidates[last].end
+
+    trigger(candidates[last].start_input, 1000.0)
+    click(dlg.tag, "Apply")
+    assert applied == [(1000.0, pytest.approx(4000.0))]
+    assert not dpg.does_item_exist(dlg.tag)
+
+
+def test_loop_candidates_current(dpg_ctx, loop_signal):
+    from yonder.gui.dialogs.loop_point_candidates_dialog import (
+        loop_point_candidates_dialog,
+    )
+
+    sig, framerate = loop_signal
+    dlg = loop_point_candidates_dialog(
+        sig, framerate, current_loop_points=(500.0, 3500.0)
+    )
+    current = dlg._candidates[0]
+    assert (current.start, current.end) == (500.0, 3500.0)
+    assert not current.editable
+    assert dlg.loop_points == (500.0, 3500.0)
+
+    # The rows are a radio group
+    trigger(current.check, False)
+    assert dpg.get_value(current.check)
+    if len(dlg._candidates) > 1:
+        trigger(dlg._candidates[1].check, True)
+        assert dlg.selected_index == 1
+        assert not dpg.get_value(current.check)
+
+    # Searching again without refining keeps the current loop as the first row
+    trigger(dlg._t("mode_refine"), False)
+    assert dlg._candidates[0].label == "Current"
+    dlg.close()

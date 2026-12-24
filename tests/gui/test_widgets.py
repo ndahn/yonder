@@ -66,6 +66,24 @@ def test_generic_large_int_widget(window):
     assert values == [2**40 + 1]
 
 
+def test_generic_enum_widget(window):
+    from yonder.enums import RtpcType
+    from yonder.gui.widgets.generic_input_widget import add_generic_widget
+
+    values = []
+    tag = add_generic_widget(
+        RtpcType,
+        "Type",
+        lambda s, a, u: values.append(a),
+        default=RtpcType.GameParameter,
+        parent=window,
+    )
+    assert dpg.get_value(tag) == RtpcType.GameParameter.name
+
+    trigger(tag, RtpcType.Modulator.name)
+    assert values == [RtpcType.Modulator]
+
+
 # === Choice dialogs ===
 
 
