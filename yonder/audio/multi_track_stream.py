@@ -402,6 +402,11 @@ class MultiTrackStream(pyo.PyoObject):
         if self.isPlaying():
             self._start_at(pos)
 
+    def isPlaying(self, all: bool = False) -> bool:
+        # pyo starts objects as soon as they are created, the clock however only
+        # runs between play and stop
+        return self._clock.isPlaying()
+
     def play(self, dur: int = 0, delay: int = 0) -> None:
         self._loops_played = 0
         self._clock.play()
