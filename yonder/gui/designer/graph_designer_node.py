@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import Any, Callable, ClassVar, Iterable
 from functools import cache
+from pathlib import Path
+import wave
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
@@ -16,9 +18,11 @@ from yonder.types import (
     MusicSwitchContainer,
     MusicTrack,
 )
-from yonder.enums import PropID
+from yonder.enums import PropID, SourceType
 from yonder.types.mixins import PropertyMixin
-from yonder.gui import style, Icons, µ
+from yonder.wem import get_wem_metadata, wav2wem
+from yonder.util import get_temp_dir
+from yonder.gui import style, Icons, µ, get_config
 from yonder.gui.widgets import DpgItem, add_properties_table
 
 
@@ -74,6 +78,37 @@ def can_reference(source: type[HIRCNode], target: type[HIRCNode]) -> bool:
     return hasattr(source, "attach")
 
 
+def update_children(
+    children: Iterable[int], before: set[int], after: set[int]
+) -> list[int]:
+    """Apply the change of a container's references from `before` to `after` to
+    its children. Vanilla containers sometimes have children they don't refer
+    to, or refer to nodes that aren't their children, which both stay."""
+    ret = (set(children) - (before - after)) | (after - before)
+    return sorted(c for c in ret if c > 0)
+
+
+def get_audio_duration(path: Path) -> float:
+    """Length of a wav or wem file in seconds, 0 if there is none."""
+    if not path or not path.is_file():
+        return 0.0
+
+    if path.suffix == ".wem":
+        return get_wem_metadata(path)["duration"]
+
+    with wave.open(str(path)) as f:
+        return f.getnframes() / f.getframerate()
+
+
+def add_audio(bnk: Soundbank, path: Path, source_type: SourceType) -> Path:
+    """Add a wav or wem file to the bank, returns where the wem ended up."""
+    if path.suffix == ".wav":
+        path = wav2wem(get_config().locate_wwise(), path, get_temp_dir())[0]
+
+    # Wems are renamed to their source ID when added
+    return bnk.add_wem(path, source_type)
+
+
 @cache
 def _node_theme(color: style.RGBA) -> str:
     with dpg.theme() as theme:
@@ -101,10 +136,11 @@ def _node_theme(color: style.RGBA) -> str:
 class GraphDesignerNode:
     """Base class for the nodes shown in the graph designer.
 
-    One designer node stands for one HIRC node that is about to be created.
-    It owns the dpg node widget, the terminals links can be attached to, and
-    knows how to turn itself into an actual `HIRCNode` once the user is happy
-    with the graph.
+    One designer node stands for one HIRC node, either one that is about to be
+    created or one that was loaded from the soundbank to be edited. It owns the
+    dpg node widget, the terminals links can be attached to, and knows how to
+    turn itself into an actual `HIRCNode` once the user is happy with the
+    graph.
 
     Deriving classes are registered automatically by their `node_type` and
     should fill in the class variables plus whatever of the hooks below they
@@ -114,9 +150,9 @@ class GraphDesignerNode:
     - `link_valid` to decide which links are acceptable
     - `on_connections_changed` to add/remove terminals on the fly
     - `make_node` to create the HIRC node (and apply the widget values)
-    - `connect` if the default "parent attaches child" is not what the link means
     - `validate` to refuse building until the node is configured properly
     - `from_node` and `load_links` to load an existing HIRC node
+    - `update_node` to apply the widget values to the loaded node again
 
     Terminals are identified by a label that is unique per node and direction.
     Their dpg tags are derived from the node id, so they survive as long as
@@ -153,6 +189,10 @@ class GraphDesignerNode:
 
     def __init__(self, bnk: Soundbank, nid: str | int = 0):
         self.nid = int(nid) if nid else bnk.new_id()
+        # The node this one was loaded from, see from_node, and the IDs it
+        # refers to that could not be loaded, which are kept as they are
+        self.source_id: int = None
+        self._kept: list[int] = []
         self.name: str = ""
         self.properties: dict[PropID, float] = {}
         self._editor: str | int = None
@@ -180,7 +220,7 @@ class GraphDesignerNode:
 
     def node_id(self) -> Hash:
         """Name or ID the HIRC node will be created with."""
-        return self.name or self.nid
+        return self.source_id or self.name or self.nid
 
     # === Terminals =====================================================
 
@@ -326,6 +366,16 @@ class GraphDesignerNode:
 
         self._group_terminals()
 
+    def mark_shared(self, num_events: int) -> None:
+        """Warn that changes also affect events outside of the designer."""
+        dpg.add_text(
+            µ("Also used by {num} other events").format(num=num_events),
+            color=style.yellow,
+            wrap=self.body_width,
+            parent=self._wtag("body"),
+            tag=self._wtag("shared"),
+        )
+
     def _group_terminals(self) -> None:
         # Move all outputs to the end, same order
         for label in self._outputs:
@@ -387,6 +437,8 @@ class GraphDesignerNode:
                     width=self.body_width,
                     callback=self._on_name_changed,
                     show=self.show_name_field,
+                    # Renaming would change the ID, which the node panel takes care of
+                    enabled=not self.source_id,
                     tag=self._wtag("name"),
                 )
 
@@ -449,12 +501,14 @@ class GraphDesignerNode:
 
     @classmethod
     def from_node(cls, bnk: Soundbank, node: HIRCNode) -> GraphDesignerNode:
-        """A new designer node set up like an existing HIRC node.
+        """A designer node for editing an existing HIRC node.
 
         Deriving classes extend this to take over their own settings. The links
-        are restored once the node is built, see `load_links`.
+        are restored once the node is built, see `load_links`, and the changes
+        are applied by `update_node`.
         """
-        ret = cls(bnk)
+        ret = cls(bnk, node.id)
+        ret.source_id = node.id
         if isinstance(node, PropertyMixin):
             ret.properties = {p.prop_enum: p.value for p in node.properties}
 
@@ -485,8 +539,15 @@ class GraphDesignerNode:
             label = terminal.format(len(linked))
             if link(label, child, input):
                 linked.append((label, child))
+            else:
+                self._kept.append(child)
 
         return linked
+
+    def _linked(self, output_map: dict[str, int], prefix: str) -> list[int]:
+        """The IDs linked to the terminals starting with `prefix`, in terminal order."""
+        labels = [t for t in self.get_terminals(False) if t.startswith(prefix)]
+        return [output_map[t] for t in labels if output_map.get(t)]
 
     def build_body(self) -> None:
         """Add widgets to the node's static attribute. For deriving classes."""
@@ -528,18 +589,54 @@ class GraphDesignerNode:
         if self.node_type is None:
             return µ("{node} cannot be created", "msg").format(node=self.title)
 
-        if self.name and self.name in bnk:
+        if self.name and self.name in bnk and not self.source_id:
             return µ("The soundbank already contains {name}", "msg").format(
                 name=self.name
             )
 
         return None
 
+    def _playback_missing(self, input_map: dict[str, int]) -> bool:
+        """For `validate`: a new node without a parent would be unreachable,
+        while a loaded one is simply released."""
+        return "Playback" not in input_map and not self.source_id
+
+    def _children_missing(self, output_map: dict[str, int]) -> bool:
+        """For `validate`: an empty new container is most likely a mistake,
+        while loaded ones may well be empty."""
+        return not any(output_map.values()) and not self.source_id
+
     def make_node(
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
     ) -> HIRCNode:
         """Create the HIRC node this designer node stands for and links it to its children."""
         raise NotImplementedError()
+
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: HIRCNode,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        """Apply the designer's state to the node this one was loaded from.
+
+        Only what the designer shows is changed, everything else the node holds
+        is kept. Deriving classes extend this with their own settings and links.
+        Returns the nodes that had to be created on the way, if any.
+        """
+        if isinstance(node, PropertyMixin):
+            for prop in [p.prop_enum for p in node.properties]:
+                if prop not in self.properties:
+                    node.remove_property(prop)
+
+            for prop, value in self.properties.items():
+                node.set_property(prop, value)
+
+        if hasattr(node, "parent") and "Playback" in self.get_terminals(True):
+            node.parent = input_map.get("Playback", 0)
+
+        return []
 
     def __str__(self) -> str:
         return f"[{self.title}] {self.name or f'#{self.nid}'}"

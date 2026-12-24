@@ -2345,12 +2345,13 @@ class BanksOfYonder(DpgItem):
             dpg.focus_item(tag)
             return DpgItem.get_instance(tag)
 
-        def on_graph_created(nodes: list[HIRCNode]) -> None:
-            self.add_pinned_objects(nodes)
+        def on_graph_applied(created: list[HIRCNode], released: list[HIRCNode]) -> None:
+            # Released nodes are no longer part of any hierarchy, but still there
+            self.add_pinned_objects(created + released)
             self.regenerate()
 
         dlg = graph_designer_dialog(
-            self.bnk, on_graph_created, add_default_nodes=add_default_nodes, tag=tag
+            self.bnk, on_graph_applied, add_default_nodes=add_default_nodes, tag=tag
         )
         center_window(tag)
         return dlg

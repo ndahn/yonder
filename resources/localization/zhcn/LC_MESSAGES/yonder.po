@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 15:28+0100\n"
+"POT-Creation-Date: 2026-12-24 15:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: zh_CN\n"
@@ -171,6 +171,11 @@ msgstr "未连接播放/停止"
 
 #: ../../yonder/gui/designer/graph_designer_node.py
 #, python-brace-format
+msgid "Also used by {num} other events"
+msgstr "另有 {num} 个事件也在使用"
+
+#: ../../yonder/gui/designer/graph_designer_node.py
+#, python-brace-format
 msgctxt "msg"
 msgid "{node} cannot be created"
 msgstr "无法创建 {node}"
@@ -231,12 +236,26 @@ msgid "{seconds:.1f}s total"
 msgstr "共 {seconds:.1f} 秒"
 
 #: ../../yonder/gui/designer/ms_node.py
+msgctxt "button"
+msgid "Arrange Tracks"
+msgstr "编排音轨"
+
+#: ../../yonder/gui/designer/ms_node.py
 msgid "Markers"
 msgstr "标记"
 
 #: ../../yonder/gui/designer/ms_node.py
 msgid "No tracks connected"
 msgstr "未连接任何音轨"
+
+#: ../../yonder/gui/designer/ms_node.py
+msgctxt "log"
+msgid "No tracks with audio connected"
+msgstr "未连接带有音频的音轨"
+
+#: ../../yonder/gui/designer/ms_node.py
+msgid "Arrange Tracks"
+msgstr "编排音轨"
 
 #: ../../yonder/gui/designer/msc_node.py
 msgid "Decision tree has no decisions"
@@ -259,6 +278,11 @@ msgstr "未连接任何分支"
 #: ../../yonder/gui/panels/node_widgets.py
 msgid "Decision Tree"
 msgstr "决策树"
+
+#: ../../yonder/gui/designer/mt_node.py
+msgctxt "button"
+msgid "+ Source"
+msgstr "+ 音源"
 
 #: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
 msgid "No wem selected"
@@ -829,6 +853,7 @@ msgid "No switch assigned to source #{idx}"
 msgstr "音源 #{idx} 未分配开关"
 
 #: ../../yonder/gui/dialogs/edit_markers_dialog.py
+#: ../../yonder/gui/dialogs/graph_designer.py
 #: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
 #: ../../yonder/gui/yonder.py
 msgctxt "button"
@@ -943,11 +968,6 @@ msgid "Clear"
 msgstr "清除"
 
 #: ../../yonder/gui/dialogs/graph_designer.py
-msgctxt "button"
-msgid "Create"
-msgstr "创建"
-
-#: ../../yonder/gui/dialogs/graph_designer.py
 msgid "Palette"
 msgstr "面板"
 
@@ -975,8 +995,8 @@ msgstr "该连接会形成循环"
 #: ../../yonder/gui/dialogs/graph_designer.py
 #, python-brace-format
 msgctxt "log"
-msgid "Created {count} nodes"
-msgstr "已创建 {count} 个节点"
+msgid "Created {created} and released {released} nodes"
+msgstr "已创建 {created} 个节点，释放 {released} 个节点"
 
 #: ../../yonder/gui/dialogs/graph_designer.py
 #, python-brace-format
@@ -985,15 +1005,15 @@ msgid "Could not load {node}: {error}"
 msgstr "无法加载 {node}：{error}"
 
 #: ../../yonder/gui/dialogs/graph_designer.py
-#, python-brace-format
-msgctxt "log"
-msgid "{node} is used more than once, linking it only once"
-msgstr "{node} 被多次使用，仅连接一次"
-
-#: ../../yonder/gui/dialogs/graph_designer.py
 msgctxt "msg"
 msgid "There is nothing to create"
 msgstr "没有可创建的内容"
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{node} is no longer part of the soundbank"
+msgstr "{node} 已不在音效库中"
 
 #: ../../yonder/gui/dialogs/graph_designer.py
 #, python-brace-format
@@ -3061,4 +3081,16 @@ msgstr "已添加区域音轨 {name}"
 #~ msgctxt "msg"
 #~ msgid "{num} names still have to be changed"
 #~ msgstr "仍有 {num} 个名称需要修改"
+
+#~ msgctxt "button"
+#~ msgid "Create"
+#~ msgstr "创建"
+
+#~ msgctxt "log"
+#~ msgid "Created {count} nodes"
+#~ msgstr "已创建 {count} 个节点"
+
+#~ msgctxt "log"
+#~ msgid "{node} is used more than once, linking it only once"
+#~ msgstr "{node} 被多次使用，仅连接一次"
 

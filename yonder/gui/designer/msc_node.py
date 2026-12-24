@@ -11,7 +11,10 @@ from yonder.types import (
 )
 from yonder.types.base_types import DecisionTreeNode, GameSync
 from yonder.gui.localization import μ
-from yonder.gui.designer.graph_designer_node import GraphDesignerNode
+from yonder.gui.designer.graph_designer_node import (
+    GraphDesignerNode,
+    update_children,
+)
 from yonder.gui.widgets import add_decision_tree_editor
 
 
@@ -47,7 +50,9 @@ class MSCNode(GraphDesignerNode):
     ) -> None:
         for _, branch in self._tree_editor.branches():
             if branch.node_id > 0:
-                link(self._tree_editor.get_branch_label(branch), branch.node_id)
+                label = self._tree_editor.get_branch_label(branch)
+                if not link(label, branch.node_id):
+                    self._kept.append(branch.node_id)
 
     def build(self, parent: str | int, pos: tuple[float, float] = None) -> None:
         super().build(parent, pos)
@@ -94,12 +99,14 @@ class MSCNode(GraphDesignerNode):
             if 999999 in path:
                 return µ("Branch key for {path} not set").format(path=path)
 
-        if not (input_map.get("Playback") or input_map.get("Event")):
+        if not self.source_id and not (
+            input_map.get("Playback") or input_map.get("Event")
+        ):
             # The root of a music hierarchy has no parent, so it has to be
             # driven by an event instead
             return µ("Not connected to a parent or an event")
 
-        if not any(output_map.values()):
+        if self._children_missing(output_map):
             # make_node prunes the branches that don't lead anywhere, which
             # would leave us with an empty tree
             return µ("No branches connected")
@@ -114,7 +121,8 @@ class MSCNode(GraphDesignerNode):
         # Resolve the leaves against the nodes connected to our terminals
         for _, branch in self._tree_editor.branches():
             label = self._tree_editor.get_branch_label(branch)
-            branch.node_id = output_map.get(label, 0)
+            kept = branch.node_id if branch.node_id in self._kept else 0
+            branch.node_id = output_map.get(label, kept)
 
         # The tree is already exactly what the user built, so take it as is instead
         # of replaying it branch by branch
@@ -126,13 +134,34 @@ class MSCNode(GraphDesignerNode):
         node.tree_depth = len(node.arguments)
         node.tree_mode = self._tree.tree_mode
         node.tree = deepcopy(self._tree.tree)
-        self._prune_tree(node, node.tree, 0)
+        if not self.source_id:
+            # Vanilla trees have branches that lead nowhere to play nothing
+            self._prune_tree(node, node.tree, 0)
 
         for child_id in node.get_flat_tree(string_keys=False).values():
             if child_id > 0:
                 node.children.add(child_id)
 
         return node
+
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: MusicSwitchContainer,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        ret = super().update_node(bnk, node, input_map, output_map)
+        before = set(node.get_flat_tree(string_keys=False).values())
+
+        # Only the decision tree is edited here, e.g. the transition rules stay
+        tree = self.make_node(bnk, input_map, output_map)
+        for field in ("arguments", "group_types", "tree_depth", "tree_mode", "tree"):
+            setattr(node, field, getattr(tree, field))
+
+        after = set(node.get_flat_tree(string_keys=False).values())
+        node.children.items = update_children(node.children, before, after)
+        return ret
 
     # === Helpers =======================================================
 

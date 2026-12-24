@@ -1,10 +1,15 @@
 from typing import Any, Callable, ClassVar
+from copy import copy
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
 from yonder.util import logger
 from yonder.enums import PlaybackMode, RandomMode
-from yonder.gui.designer.graph_designer_node import GraphDesignerNode, can_reference
+from yonder.gui.designer.graph_designer_node import (
+    GraphDesignerNode,
+    can_reference,
+    update_children,
+)
 from yonder.gui.localization import μ
 from yonder.types import HIRCNode, RandomSequenceContainer
 
@@ -43,7 +48,9 @@ class RSCNode(GraphDesignerNode):
     def load_links(
         self, bnk: Soundbank, node: RandomSequenceContainer, link: Callable
     ) -> None:
-        self._load_children(node.children, "Item {}", link)
+        # Items are playlist entries. Children outside of the playlist are not
+        # shown and stay as they are, see update_node.
+        self._load_children([p.play_id for p in node.playlist], "Item {}", link)
 
     def build_body(self) -> None:
         dpg.add_combo(
@@ -102,10 +109,10 @@ class RSCNode(GraphDesignerNode):
     def validate(
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
     ) -> str:
-        if "Playback" not in input_map:
+        if self._playback_missing(input_map):
             return µ("Playback not connected")
 
-        if not any(output_map.values()):
+        if self._children_missing(output_map):
             logger.warning(µ("No items connected"))
 
         return super().validate(bnk, input_map, output_map)
@@ -130,6 +137,33 @@ class RSCNode(GraphDesignerNode):
             props=self.properties,
             parent=parent,
         )
+
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: RandomSequenceContainer,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        ret = super().update_node(bnk, node, input_map, output_map)
+        node.mode = self.mode.value
+        node.random_mode = self.random_mode.value
+        node.loop_count = self.loop_count
+
+        # Items that stay keep their settings, e.g. their weight
+        items = {item.play_id: item for item in node.playlist}
+        children = list(node.children)
+        node.playlist.items = []
+
+        for child in self._linked(output_map, "Item"):
+            node.add_playlist_item(child)
+            if child in items:
+                node.playlist.items[-1] = copy(items[child])
+
+        node.playlist.items += [copy(items[child]) for child in self._kept]
+        after = {item.play_id for item in node.playlist}
+        node.children.items = update_children(children, set(items), after)
+        return ret
 
     # === DPG callbacks =================================================
 

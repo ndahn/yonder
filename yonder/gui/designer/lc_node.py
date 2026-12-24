@@ -31,11 +31,15 @@ class LCNode(GraphDesignerNode):
 
     def load_links(self, bnk: Soundbank, node: LayerContainer, link: Callable) -> None:
         for label, child in self._load_children(node.children, "Item {}", link):
-            # Each child has a single layer in the designer
-            layers = node.get_layers_for(child)
-            layer = f"Layer {node.layers.index(layers[0])}" if layers else NO_LAYER
+            layer = self._shown_layer(node, child)
             dpg.set_value(self._layer_widgets[label], layer)
             self._on_layer_changed(None, layer, label)
+
+    @staticmethod
+    def _shown_layer(node: LayerContainer, child: int) -> str:
+        # Each child has a single layer in the designer, its first one
+        layers = node.get_layers_for(child) if child in node.children else []
+        return f"Layer {node.layers.index(layers[0])}" if layers else NO_LAYER
 
     def add_terminal(
         self,
@@ -87,10 +91,10 @@ class LCNode(GraphDesignerNode):
     def validate(
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
     ) -> str:
-        if "Playback" not in input_map:
+        if self._playback_missing(input_map):
             return µ("Playback not connected")
 
-        if not any(output_map.values()):
+        if self._children_missing(output_map):
             logger.warning(µ("No items connected"))
 
         return super().validate(bnk, input_map, output_map)
@@ -113,6 +117,44 @@ class LCNode(GraphDesignerNode):
                 lc.attach(child, layer_id)
 
         return lc
+
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: LayerContainer,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        ret = super().update_node(bnk, node, input_map, output_map)
+        # The layer labels are indices into the layers the node had when loaded
+        layers = list(node.layers)
+        wanted = {
+            output_map[t]: layer
+            for t, layer in self.layer_assignments.items()
+            if output_map.get(t)
+        }
+
+        for child in set(node.children) - set(wanted) - set(self._kept):
+            node.detach(child)
+
+        for child, layer in wanted.items():
+            current = self._shown_layer(node, child)
+            node.children.add(child)
+            if layer == current:
+                # Leaves the child's other layers and its curves alone
+                continue
+
+            if current != NO_LAYER:
+                node.remove_from_layer(child, layers[int(current.split()[-1])].layer_id)
+
+            if layer != NO_LAYER:
+                idx = int(layer.split()[-1])
+                layer_id = (
+                    layers[idx].layer_id if idx < len(layers) else calc_hash(layer)
+                )
+                node.assign_layer(child, layer_id)
+
+        return ret
 
     # === Helpers =======================================================
 

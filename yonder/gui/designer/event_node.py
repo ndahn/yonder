@@ -27,6 +27,8 @@ class EventNode(GraphDesignerNode):
         self.name = name
 
         self.extra_actions: list[str] = []
+        # The action standing in for Play/Stop, if loaded
+        self._own_action: int = None
 
     @classmethod
     def from_node(cls, bnk: Soundbank, node: Event) -> "EventNode":
@@ -43,8 +45,13 @@ class EventNode(GraphDesignerNode):
         extras = []
 
         for action in node.get_action_nodes(bnk):
-            if not target_linked and action.action_type_enum in own_types:
-                target_linked = link("Play/Stop", action.external_id, "Event")
+            if (
+                not target_linked
+                and action.action_type_enum in own_types
+                and link("Play/Stop", action.external_id, "Event")
+            ):
+                target_linked = True
+                self._own_action = action.id
             else:
                 extras.append(action.id)
 
@@ -91,11 +98,12 @@ class EventNode(GraphDesignerNode):
     def validate(
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
     ) -> str:
-        if not self.name:
+        if not self.name and not self.source_id:
             # Events are posted by name, an ID only event can never fire
             return µ("Name not set")
 
-        if not output_map.get("Play/Stop"):
+        # Loaded events may well do something else entirely
+        if not output_map.get("Play/Stop") and not self.source_id:
             return µ("Play/Stop not connected")
 
         return super().validate(bnk, input_map, output_map)
@@ -117,3 +125,43 @@ class EventNode(GraphDesignerNode):
         stop_evt = Event.new(f"Stop_{self.node_id()}", [stop_act.id])
 
         return (play_evt, play_act, stop_evt, stop_act)
+
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: Event,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        ret = super().update_node(bnk, node, input_map, output_map)
+        target = output_map.get("Play/Stop", 0)
+        own: Action = bnk.get(self._own_action)
+
+        if not target:
+            own = None
+        elif own is None:
+            if node.get_name("").startswith("Stop_"):
+                own = Action.new_stop(bnk.new_id(), target)
+            else:
+                own = Action.new_play(bnk.new_id(), target, bank_id=bnk.bank_id)
+            ret.append(own)
+
+        elif own.external_id != target:
+            # The paired play or stop event refers to the same node
+            for prefix in ("Play_", "Stop_"):
+                paired = bnk.get(f"{prefix}{self.name}")
+                if paired is None or paired is node:
+                    continue
+
+                for action in paired.get_action_nodes(bnk):
+                    if action.external_id == own.external_id:
+                        action.external_id = target
+
+            own.external_id = target
+
+        own = [own.id] if own else []
+        actions = own + self._linked(output_map, "Extra") + self._kept
+        if sorted(actions) != sorted(node.actions):
+            # Otherwise keep the order, the kept actions may have been anywhere
+            node.actions = actions
+        return ret

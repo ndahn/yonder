@@ -1,16 +1,17 @@
 from typing import Any, ClassVar
 from pathlib import Path
-import wave
 
 from yonder import Soundbank
 from yonder.types import HIRCNode, Sound
 from yonder.enums import SourceType
-from yonder.wem import get_wem_metadata, wav2wem
-from yonder.util import get_temp_dir
-from yonder.gui import μ, get_config
+from yonder.gui import μ
 from yonder.gui.helpers import get_sound_path
 from yonder.gui.widgets import add_generic_widget
-from yonder.gui.designer.graph_designer_node import GraphDesignerNode
+from yonder.gui.designer.graph_designer_node import (
+    GraphDesignerNode,
+    add_audio,
+    get_audio_duration,
+)
 
 
 class SoundNode(GraphDesignerNode):
@@ -31,14 +32,15 @@ class SoundNode(GraphDesignerNode):
         super().__init__(bnk, nid)
 
         self.wem_path: Path = wem_path
-        self._duration = 0.0
+        self._duration = get_audio_duration(wem_path)
+        # The wem of the loaded sound, which is kept unless another one is picked
+        self._loaded_path: Path = None
 
     @classmethod
     def from_node(cls, bnk: Soundbank, node: Sound) -> "SoundNode":
         ret = super().from_node(bnk, node)
-        ret._on_wem_path_changed(
-            None, get_sound_path(bnk, node.source_id, node.source_type), None
-        )
+        ret._loaded_path = get_sound_path(bnk, node.source_id, node.source_type)
+        ret._on_wem_path_changed(None, ret._loaded_path, None)
         return ret
 
     @property
@@ -64,10 +66,11 @@ class SoundNode(GraphDesignerNode):
     def validate(
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
     ) -> str:
-        if not self.wem_path:
+        # A loaded sound keeps its source even if its wem can't be found
+        if not self.wem_path and not self.source_id:
             return µ("No wem selected")
 
-        if "Playback" not in input_map:
+        if self._playback_missing(input_map):
             return µ("Playback not connected")
 
         return super().validate(bnk, input_map, output_map)
@@ -76,31 +79,36 @@ class SoundNode(GraphDesignerNode):
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
     ) -> Sound:
         # TODO effects
-        parent = input_map.get("Playback", 0)
-
-        wem = self.wem_path
-        if wem.suffix == ".wav":
-            wem = wav2wem(get_config().locate_wwise(), wem, get_temp_dir())[0]
-
-        # Wems are renamed to their source ID when added
-        wem = bnk.add_wem(wem, SourceType.Embedded)
-
         return Sound.new(
             self.node_id(),
-            wem,
+            add_audio(bnk, self.wem_path, SourceType.Embedded),
             SourceType.Embedded,
             props=self.properties,
-            parent=parent,
+            parent=input_map.get("Playback", 0),
         )
+
+    def update_node(
+        self,
+        bnk: Soundbank,
+        node: Sound,
+        input_map: dict[str, int],
+        output_map: dict[str, int],
+    ) -> list[HIRCNode]:
+        ret = super().update_node(bnk, node, input_map, output_map)
+
+        if self.wem_path and self.wem_path != self._loaded_path:
+            # The prefetch snippet of the old wem doesn't fit the new one
+            source_type = node.source_type
+            if source_type == SourceType.PrefetchStreaming:
+                source_type = SourceType.Streaming
+
+            wem = add_audio(bnk, self.wem_path, source_type)
+            node.set_source_from_wem(wem, source_type)
+
+        return ret
 
     # === DPG callbacks =================================================
 
     def _on_wem_path_changed(self, sender: str, wem_path: Path, user_data: Any) -> None:
         self.wem_path = wem_path
-
-        if wem_path:
-            if wem_path.suffix == ".wem":
-                self._duration = get_wem_metadata(wem_path)["duration"]
-            else:
-                with wave.open(wem_path) as f:
-                    self._duration = f.getnframes() / f.getframerate()
+        self._duration = get_audio_duration(wem_path)

@@ -310,8 +310,10 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             other.parent = self.id
             other = other.id
 
-        pid = self.playlist_items[-1] + 1 if self.playlist_items else 0
-        self.add_playlist_item(pid, int(other))
+        # The first item is the root of the playlist tree, the segments go below
+        root = self.playlist_items[0] if self.playlist_items else 0
+        pid = max((p.playlist_item_id for p in self.playlist_items), default=0) + 1
+        self.add_playlist_item(pid, int(other), parent=root)
 
         logger.warning("Don't forget to adjust the new playlist item details!")
 

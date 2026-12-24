@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 15:28+0100\n"
+"POT-Creation-Date: 2026-12-24 15:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -166,6 +166,11 @@ msgid "Play/Stop not connected"
 msgstr ""
 
 #: ../../yonder/gui/designer/graph_designer_node.py
+#, python-brace-format
+msgid "Also used by {num} other events"
+msgstr ""
+
+#: ../../yonder/gui/designer/graph_designer_node.py
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
 #: ../../yonder/gui/dialogs/new_soundbank_dialog.py
@@ -227,11 +232,25 @@ msgid "{seconds:.1f}s total"
 msgstr ""
 
 #: ../../yonder/gui/designer/ms_node.py
+msgctxt "button"
+msgid "Arrange Tracks"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
 msgid "Markers"
 msgstr ""
 
 #: ../../yonder/gui/designer/ms_node.py
 msgid "No tracks connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
+msgctxt "log"
+msgid "No tracks with audio connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
+msgid "Arrange Tracks"
 msgstr ""
 
 #: ../../yonder/gui/designer/msc_node.py
@@ -254,6 +273,11 @@ msgstr ""
 
 #: ../../yonder/gui/designer/msc_node.py
 msgid "No branches connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/mt_node.py
+msgctxt "button"
+msgid "+ Source"
 msgstr ""
 
 #: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
@@ -923,11 +947,6 @@ msgid "Clear"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/graph_designer.py
-msgctxt "button"
-msgid "Create"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/graph_designer.py
 msgid "Palette"
 msgstr ""
 
@@ -955,7 +974,7 @@ msgstr ""
 #: ../../yonder/gui/dialogs/graph_designer.py
 #, python-brace-format
 msgctxt "log"
-msgid "Created {count} nodes"
+msgid "Created {created} and released {released} nodes"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/graph_designer.py
@@ -965,14 +984,14 @@ msgid "Could not load {node}: {error}"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/graph_designer.py
-#, python-brace-format
-msgctxt "log"
-msgid "{node} is used more than once, linking it only once"
+msgctxt "msg"
+msgid "There is nothing to create"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
 msgctxt "msg"
-msgid "There is nothing to create"
+msgid "{node} is no longer part of the soundbank"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/graph_designer.py
@@ -2565,6 +2584,7 @@ msgid "Section"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/edit_markers_dialog.py
+#: ../../yonder/gui/dialogs/graph_designer.py
 #: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
 #: ../../yonder/gui/yonder.py
 msgctxt "button"
