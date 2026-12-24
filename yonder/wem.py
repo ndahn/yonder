@@ -168,6 +168,7 @@ def get_wem_metadata(wem: Path) -> dict:
         "duration": samples / sample_rate,
         "filesize": filesize,
         "codec": codec,
+        "data_offset": data_offset,
     }
 
 
@@ -188,6 +189,23 @@ def create_prefetch_snippet(
     audio = audio[: int(length)]
     audio.export(str(out_file), format="wav")
     return Path(out_file)
+
+
+def create_prefetch_wem(wem: Path, length: float = 200, *, out_file: Path) -> Path:
+    """Copy the beginning of a streamed wem for its bank to prefetch.
+
+    Wwise keeps the first part of a streamed sound in the bank so it can start
+    playing right away, and continues reading the stream file where that copy
+    ends. The copy is therefore the leading bytes of the same file: its header
+    plus about `length` milliseconds of audio at the file's average byte rate.
+    """
+    meta = get_wem_metadata(wem)
+    size = meta["data_offset"] + int(meta["avg_bps"] * length / 1000)
+
+    with wem.open("rb") as f:
+        out_file.write_bytes(f.read(size))
+
+    return out_file
 
 
 def trim_silence(

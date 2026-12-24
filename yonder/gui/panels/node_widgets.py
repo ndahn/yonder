@@ -50,7 +50,7 @@ from yonder.enums import (
     PlaybackMode,
     GroupType,
 )
-from yonder.wem import wav2wem, wem2wav, create_prefetch_snippet
+from yonder.wem import wav2wem, create_prefetch_wem
 from yonder.gui import style
 from yonder.gui.config import get_config
 from yonder.gui.helpers import GraphCurve, get_sound_path
@@ -498,10 +498,8 @@ def add_change_source_type(
         return any(wem.is_relative_to(d) for d in own_dirs)
 
     def add_prefetch_snippet(wem: Path) -> None:
-        # The snippet is the beginning of the streamed sound, stored in the bank
-        wav = wem2wav(get_config().locate_vgmstream(), wem)[0]
-        create_prefetch_snippet(wav, out_file=bnk.bnk_dir / wem.name)
-        wav.unlink()
+        snippet = create_prefetch_wem(wem, out_file=bnk.bnk_dir / wem.name)
+        source.media_information.in_memory_media_size = snippet.stat().st_size
 
     def move_sound_file(new_source_type: SourceType) -> None:
         prefetch = SourceType.PrefetchStreaming

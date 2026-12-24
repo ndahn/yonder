@@ -270,8 +270,13 @@ def test_sound_source_to_streaming(demo: Soundbank, dpg_ctx, gui_config, new_typ
     assert snd.bank_source_data.source_type == SourceType[new_type]
     assert streamed_wem(demo, sid).read_bytes() == full
     if new_type == "PrefetchStreaming":
-        # A shorter snippet stays in the bank
-        assert 0 < embedded.stat().st_size < len(full)
+        # The bank keeps the beginning of the streamed file
+        snippet = embedded.read_bytes()
+        assert 0 < len(snippet) < len(full)
+        assert full.startswith(snippet)
+        assert snd.bank_source_data.media_information.in_memory_media_size == len(
+            snippet
+        )
     else:
         assert not embedded.exists()
 
