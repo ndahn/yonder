@@ -130,6 +130,9 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             hpf_cents=ctx.get_effective_hpf(),
             lpf_cents=ctx.get_effective_lpf(),
             pitch_cents=props.get(PropID.Pitch, 0.0),
+            # Trims are in ms, the sign of the end trim isn't known
+            begin_trim=props.get(PropID.TrimInTime, 0.0) / 1000,
+            end_trim=abs(props.get(PropID.TrimOutTime, 0.0)) / 1000,
             loop_start=props.get(PropID.LoopStart, 0.0) / 1000,
             loop_end=props.get(PropID.LoopEnd, 0.0) / 1000,
             xfade=props.get(PropID.LoopCrossfadeDuration, 50.0) / 1000,
@@ -161,12 +164,6 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         loop_start = props.get(PropID.LoopStart, 0) / 1000
         loop_end = props.get(PropID.LoopEnd, 0) / 1000
         stream.set_loop_points(loop_start, loop_end)
-
-        if PropID.TrimInTime in props:
-            stream.current_clip.begin_trim_offset = props.get(PropID.TrimInTime)
-
-        if PropID.TrimOutTime in props:
-            stream.current_clip.end_trim_offset = props.get(PropID.TrimOutTime)
 
         stream.xfade = props.get(PropID.LoopCrossfadeDuration, 0) / 1000
         stream.volume = ctx.get_effective_volume()

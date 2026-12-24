@@ -149,6 +149,19 @@ def test_sound_loops(audio, bank):
     release(audio, snd, ctx)
 
 
+def test_sound_trims(audio, bank):
+    # Trims are in ms, a quarter second off each end
+    snd = make_sound(bank, 1000, 440, TrimInTime=250.0, TrimOutTime=-250.0)
+    ctx = PlayContext(bank)
+
+    snd.play(ctx)
+    assert snd.pyo_state().output.duration == pytest.approx(0.5)
+    rec = record(audio, snd, ctx, 0.7)
+    assert rec.level(0.05, 0.45, 440) == pytest.approx(AMP, rel=0.05)
+    assert rec.loudness(0.55, 0.7) == 0
+    release(audio, snd, ctx)
+
+
 def test_context_volume_adds_up(audio, bank):
     snd = make_sound(bank, 1000, 440, Volume=-3.0)
     ctx = PlayContext(bank, properties={PropID.Volume: -3.0})
