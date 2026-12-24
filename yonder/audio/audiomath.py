@@ -43,13 +43,18 @@ def hz_to_lpf(hz: float) -> float:
     if hz < 0:
         raise ValueError("Value must be >= 0")
 
-    for key in range(101):
-        upper = WwiseCutoffFrequencies[key]
-        lower = WwiseCutoffFrequencies.get(key + 1, 0.0)
-        if upper > hz > lower:
-            return upper + (upper - hz) / (upper - lower)
+    if hz >= WwiseCutoffFrequencies[0]:
+        return 0.0
 
-    return 0.0
+    # The table falls from 20 kHz at 0 to 17 Hz at 100, interpolate between the
+    # two entries that enclose hz
+    for key in range(100):
+        upper = WwiseCutoffFrequencies[key]
+        lower = WwiseCutoffFrequencies[key + 1]
+        if upper >= hz >= lower:
+            return key + (upper - hz) / (upper - lower)
+
+    return 100.0
 
 
 def hpf_to_hz(val: float) -> float:
@@ -262,9 +267,9 @@ def fade_edges(signal: np.ndarray, n_samples: int) -> np.ndarray:
     if n_samples <= 0:
         return signal
 
-    ramp = np.linspace(
-        0.0, 1.0, n_samples, endpoint=False, dtype=signal.dtype
-    )[:, np.newaxis]
+    ramp = np.linspace(0.0, 1.0, n_samples, endpoint=False, dtype=signal.dtype)[
+        :, np.newaxis
+    ]
 
     signal = signal.copy()  # never touch the caller's array
     signal[:n_samples] *= ramp
