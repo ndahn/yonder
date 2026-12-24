@@ -77,10 +77,12 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
     @property
     def duration(self) -> float:
+        """Where the last clip ends on the track's timeline, in ms."""
         # TODO depends on the music track type
-        return sum(
-            x.play_at + x.source_duration - x.begin_trim_offset - x.end_trim_offset
-            for x in self.playlist
+        # play_at is where the untrimmed source would begin, end trims are negative
+        return max(
+            (x.play_at + x.source_duration + x.end_trim_offset for x in self.playlist),
+            default=0.0,
         )
 
     @property
@@ -237,8 +239,21 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         ctx = my_pyo.ctx
         props = ctx.properties
 
+        # The stream works in seconds, places clips where their trimmed part
+        # begins and cuts positive end trims. Wwise's end trims are negative
+        playlist = [
+            TrackSrcInfo(
+                source_id=clip.source_id,
+                play_at=(clip.play_at + clip.begin_trim_offset) / 1000,
+                begin_trim_offset=clip.begin_trim_offset / 1000,
+                end_trim_offset=-clip.end_trim_offset / 1000,
+                source_duration=clip.source_duration / 1000,
+            )
+            for clip in self.playlist
+        ]
+
         return MultiTrackStream(
-            list(self.playlist),
+            playlist,
             ctx.get_wav_for_source,
             loop_count=props.get(PropID.Loop, -1),
             volume_db=ctx.get_effective_volume(),
