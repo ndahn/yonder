@@ -1033,6 +1033,9 @@ class add_track_arranger(DpgItem):
             self._rows.insert(index, self._make_row(Path(path)))
             self._rebuild()
 
+            if self._on_track_added:
+                self._on_track_added(self._tag, (index, Path(path)), self._user_data)
+
     def _on_row_remove(self, sender: str, app_data: Any, row: _Row) -> None:
         index = self._rows.index(row)
         dpg.hide_item(row.popup)
