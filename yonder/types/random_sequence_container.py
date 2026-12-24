@@ -153,7 +153,8 @@ class RandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         return RandomMode(self.random_mode)
 
     def _build_pyo(self, my_pyo: PlaybackState) -> pyo.InputFader:
-        fader = pyo.InputFader(pyo.Sig(0))
+        # Faders have as many channels as their first input
+        fader = pyo.InputFader(pyo.Sig([0, 0]))
         my_pyo.cache["fader"] = fader
         return pyo.Sig(fader)
 
@@ -190,7 +191,7 @@ class RandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             )
             / 1000
         )
-        
+
         child = ctx.bank.get(playlist_item.play_id)
         if child:
             child.play(ctx)
