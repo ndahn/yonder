@@ -15,7 +15,8 @@ from yonder.audio.loop_points import find_loops
 from yonder.audio.multi_track_stream import MultiTrackStream
 from yonder.audio.simple_player import SimplePlayer
 from yonder.audio.wavesignal import minmax_envelope, read_wav, to_channels, write_wav
-from yonder.types.base_types import TrackSrcInfo
+from yonder.enums import ClipAutomationType
+from yonder.types.base_types import ClipAutomation, RTPCGraphPoint, TrackSrcInfo
 
 from helpers import rms, tone_level, write_test_wav
 
@@ -225,6 +226,81 @@ def test_stream_pos_trigger(audio, tones):
     assert len(hits) == 1
     assert hits[0] == pytest.approx(1.5, abs=0.01)
     del func
+
+
+def _fade_in(seconds: float, clip_index: int = 0) -> ClipAutomation:
+    points = [RTPCGraphPoint(0.0, 0.0), RTPCGraphPoint(seconds, 1.0)]
+    return ClipAutomation(clip_index, ClipAutomationType.FadeIn, len(points), points)
+
+
+def test_stream_clip_automation_follows_timeline(audio, tones):
+    stream = MultiTrackStream.from_source_ids(
+        [1, 2], tones.get, clip_automations=[_fade_in(0.5)]
+    )
+    stream.play()
+    data = audio.record(stream, 1.0)
+    # Linear from 0 at the start to 1 after half a second. The curve is read a
+    # buffer behind the clock
+    assert level(audio, data, 0.0, 0.1, 440) == pytest.approx(AMP * 0.1, rel=0.2)
+    assert level(audio, data, 0.6, 0.9, 440) == pytest.approx(AMP, rel=0.05)
+
+    # The curve belongs to the timeline, not to when playback started
+    stream.seek(0.6)
+    data = audio.record(stream, 0.2)
+    assert level(audio, data, 0.05, 0.2, 440) == pytest.approx(AMP, rel=0.05)
+
+    stream.seek(0.0)
+    data = audio.record(stream, 0.2)
+    assert level(audio, data, 0.05, 0.15, 440) < AMP / 3
+    stream.stop()
+
+
+def test_stream_clip_automation_targets_one_clip(audio, tones):
+    points = [RTPCGraphPoint(0.0, -6.0206)]
+    volume = ClipAutomation(1, ClipAutomationType.Volume, 1, points)
+    fade_out = ClipAutomation(
+        1,
+        ClipAutomationType.FadeOut,
+        2,
+        [RTPCGraphPoint(0.5, 1.0), RTPCGraphPoint(1.0, 0.0)],
+    )
+    stream = MultiTrackStream.from_source_ids(
+        [1, 2], tones.get, clip_automations=[volume, fade_out]
+    )
+    stream.play()
+    data = audio.record(stream, 2.0)
+
+    # Both gains apply to the second clip only
+    assert level(audio, data, 0.1, 0.9, 440) == pytest.approx(AMP, rel=0.05)
+    assert level(audio, data, 1.1, 1.4, 880) == pytest.approx(AMP / 2, rel=0.05)
+    assert level(audio, data, 1.85, 1.95, 880) < AMP / 10
+
+
+def test_stream_clip_automation_with_pitch(audio, tones):
+    # Twice the speed runs through the curve twice as fast
+    stream = MultiTrackStream.from_source_ids(
+        1, tones.get, pitch_cents=1200, clip_automations=[_fade_in(0.5)]
+    )
+    stream.play()
+    data = audio.record(stream, 0.45)
+    assert level(audio, data, 0.3, 0.45, 880) == pytest.approx(AMP, rel=0.05)
+
+
+def test_stream_filter_automation(audio, tones):
+    # The most restrictive of property and automation wins
+    points = [RTPCGraphPoint(0.0, 50.0)]
+    hpf = ClipAutomation(0, ClipAutomationType.HPF, 1, points)
+    stream = MultiTrackStream.from_source_ids(1, tones.get, clip_automations=[hpf])
+    stream.play()
+    data = audio.record(stream, 0.5)
+    filtered = level(audio, data, 0.2, 0.5, 440)
+    assert filtered < AMP / 5
+
+    # A stronger property filter still applies
+    stream.hpf = 70.0
+    data = audio.record(stream, 0.4)
+    assert level(audio, data, 0.2, 0.4, 440) < filtered / 2
+    stream.stop()
 
 
 # === SimplePlayer ========================================================

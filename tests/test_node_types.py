@@ -6,6 +6,7 @@ import pytest
 from yonder.enums import (
     ActionType,
     AttenuationProperty,
+    ClipAutomationType,
     CurveInterpolation,
     CurveScaling,
     GroupType,
@@ -39,6 +40,7 @@ from yonder.types.base_types import (
     MusicTransitionRule,
     MusicTransNodeParams,
     RTPCGraphPoint,
+    TrackSrcInfo,
 )
 from yonder.types.serialization import verify_values
 from yonder.audio.audiomath import eval_curve
@@ -340,6 +342,29 @@ def test_music_track_set_trims():
 
     with pytest.raises(ValueError):
         mt.set_trims(0.0, 1.0)
+
+
+def test_music_track_clip_automation():
+    mt = MusicTrack.new(1)
+    mt.add_source(12345, 1000, 10000.0, begin_trim=500.0, end_trim=1000.0)
+    points = [RTPCGraphPoint(0.0, 0.0), RTPCGraphPoint(1.0, 1.0)]
+
+    # Automations refer to playlist entries, several can share one
+    fade = mt.add_clip_automation(ClipAutomationType.FadeIn, points)
+    vol = mt.add_clip_automation(ClipAutomationType.Volume, points)
+    assert fade.clip_index == vol.clip_index == 0
+    verify_values(mt, True)
+
+
+def test_music_track_duration():
+    mt = MusicTrack.new(1)
+    mt.add_source(12345, 1000, 10000.0, begin_trim=500.0, end_trim=1000.0)
+    # The trimmed clip starts at 0
+    assert mt.duration == 8500.0
+
+    # Clips without a source only post an event
+    mt.playlist.append(TrackSrcInfo(source_id=0, play_at=20000.0))
+    assert mt.duration == 8500.0
 
 
 def test_music_track_new_with_trims(fake_wem_metadata, tmp_path: Path):

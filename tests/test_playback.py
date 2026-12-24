@@ -14,7 +14,7 @@ from yonder import util
 from yonder.audio import PlayContext
 from yonder.audio.hirc_player import HIRCPlayer
 from yonder.audio.wavesignal import write_wav
-from yonder.enums import GroupType, PropID, RandomSequenceMode
+from yonder.enums import ClipAutomationType, GroupType, PropID, RandomSequenceMode
 from yonder.hash import calc_hash
 from yonder.types import (
     Action,
@@ -30,7 +30,7 @@ from yonder.types import (
     Soundbank,
     SwitchContainer,
 )
-from yonder.types.base_types import RTPCGraphPoint
+from yonder.types.base_types import RTPCGraphPoint, TrackSrcInfo
 
 from helpers import build_demo_bank, rms, tone_level, write_test_wav
 
@@ -344,6 +344,24 @@ def test_segment_stops_at_its_duration(audio, bank):
     assert rec.level(0.1, 0.45, 440) == pytest.approx(AMP, rel=0.05)
     assert rec.loudness(0.55, 1.0) == 0
     assert not seg.is_playing()
+    release(audio, seg, ctx)
+
+
+def test_track_clip_automation(audio, bank):
+    seg = make_segment(bank, 1000, 440, duration=1.0)
+    track: MusicTrack = bank.get(1001)
+    # Clips without a source post an event, playback skips them
+    track.playlist.insert(0, TrackSrcInfo(source_id=0, play_at=300.0))
+    track.add_clip_automation(
+        ClipAutomationType.Volume, [RTPCGraphPoint(0.0, -6.0206)], clip_index=1
+    )
+    assert track.duration == pytest.approx(1000.0)
+    ctx = PlayContext(bank)
+
+    seg.play(ctx)
+    rec = record(audio, seg, ctx, 1.2)
+    assert rec.level(0.1, 0.9, 440) == pytest.approx(AMP / 2, rel=0.05)
+    assert rec.loudness(1.05, 1.2) == 0
     release(audio, seg, ctx)
 
 

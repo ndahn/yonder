@@ -1,6 +1,7 @@
 from typing import Callable
 from pathlib import Path
 import math
+import numpy as np
 import pyo
 from pyo import sndinfo
 
@@ -19,7 +20,7 @@ from .audiomath import (
     amp_to_db,
     cents_to_speed,
     speed_to_cents,
-    make_envelope,
+    sample_curve,
 )
 
 
@@ -110,6 +111,9 @@ class MultiTrackStream(pyo.PyoObject):
 
     # Shortest ramp an envelope makes, so hard switches don't click
     _DECLICK = 0.002
+
+    # Clip automations are sampled this many times per timeline second
+    _AUTOMATION_RATE = 100
 
     def __init__(
         self,
@@ -205,45 +209,48 @@ class MultiTrackStream(pyo.PyoObject):
         source: pyo.PyoObject,
         clip_automations: list[ClipAutomation],
     ) -> list[pyo.PyoObject]:
-        envelopes = []
+        automations = []
         gain_signal = self._gain_ctrl
         hpf_signal = self._hpf_ctrl
         lpf_signal = self._lpf_ctrl
 
-        if not clip_automations:
-            clip_automations = []
+        for auto in clip_automations or []:
+            if not auto.graph_points or not 0 <= auto.clip_index < len(self._playlist):
+                continue
 
-        for clip in clip_automations:
-            if clip.auto_type == ClipAutomationType.Volume:
-                env = make_envelope(clip.graph_points, CurveScaling.DB, db_to_amp)
+            if auto.auto_type == ClipAutomationType.Volume:
+                sig = self._follow_automation(auto, CurveScaling.DB, db_to_amp, 1.0)
+                gain_signal = gain_signal * sig
 
-                # SigTo ──┐
-                #         ├─(×)──┐
-                # env1 ───┘      ├─(×)──> out signal
-                # env2 ──────────┘
-                gain_signal *= env
-                envelopes.append(env)
-
-            elif clip.auto_type in (
+            elif auto.auto_type in (
                 ClipAutomationType.FadeIn,
                 ClipAutomationType.FadeOut,
             ):
                 # fades are already normalized to 0..1, no conversion needed
-                env = make_envelope(clip.graph_points, CurveScaling.None_, None)
-                gain_signal *= env
-                envelopes.append(env)
+                sig = self._follow_automation(auto, CurveScaling.None_, None, 1.0)
+                gain_signal = gain_signal * sig
 
-            elif clip.auto_type == ClipAutomationType.HPF:
+            elif auto.auto_type == ClipAutomationType.HPF:
                 # clip y-axis is percent (0-100), which interpolates linearly;
-                # the log-frequency behavior lives inside the percent->hz table
-                env = make_envelope(clip.graph_points, CurveScaling.None_, hpf_to_hz)
-                hpf_signal *= env
-                envelopes.append(env)
+                # the log-frequency behavior lives inside the percent->hz table.
+                # The most restrictive of property and automation wins
+                neutral = hpf_to_hz(0.0)
+                sig = self._follow_automation(
+                    auto, CurveScaling.None_, hpf_to_hz, neutral
+                )
+                hpf_signal = pyo.Max(hpf_signal, sig)
 
-            elif clip.auto_type == ClipAutomationType.LPF:
-                env = make_envelope(clip.graph_points, CurveScaling.None_, lpf_to_hz)
-                lpf_signal *= env
-                envelopes.append(env)
+            elif auto.auto_type == ClipAutomationType.LPF:
+                neutral = lpf_to_hz(0.0)
+                sig = self._follow_automation(
+                    auto, CurveScaling.None_, lpf_to_hz, neutral
+                )
+                lpf_signal = pyo.Min(lpf_signal, sig)
+
+            else:
+                continue
+
+            automations.append(sig)
 
             # NOTE: ClipAutomation and attenuation do not support pitch
 
@@ -256,7 +263,7 @@ class MultiTrackStream(pyo.PyoObject):
 
         return [
             source,
-            *envelopes,
+            *automations,
             hp,
             lp,
             pre_master,
@@ -379,6 +386,35 @@ class MultiTrackStream(pyo.PyoObject):
     def xfade(self, val: float) -> None:
         self._xfade = max(val, 0.0)
         self._rearm()
+
+    def _follow_automation(
+        self,
+        auto: ClipAutomation,
+        scaling: CurveScaling,
+        convert: Callable[[float], float],
+        neutral: float,
+    ) -> pyo.PyoObject:
+        """A signal following a clip automation along the track's timeline.
+
+        The curve is sampled into a table that is read at the clock's position,
+        so it stays in place when seeking, looping or changing the pitch. Its
+        x-axis is seconds from the start of the (trimmed) clip, outside of the
+        clip it is `neutral`.
+        """
+        clip = self._playlist[auto.clip_index]
+        start, end = clip.play_at, self._clip_end(clip)
+        samples = sample_curve(auto.graph_points, scaling, convert)
+        x, y = np.array(samples).T
+
+        rate = self._AUTOMATION_RATE
+        times = np.arange(int(self._track_duration * rate) + 2) / rate
+        values = np.interp(times - start, x, y)
+        values[(times < start) | (times > end)] = neutral
+
+        table = pyo.DataTable(len(values), init=values.tolist())
+        # Clipped, the clock can be a little negative or past the end
+        pos = pyo.Clip(self._clock, 0.0, self._track_duration)
+        return pyo.Pointer(table, pos / (len(values) / rate))
 
     # === Position ======================================================
 

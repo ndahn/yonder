@@ -2,7 +2,6 @@ from __future__ import annotations
 from typing import Callable
 import math
 import numpy as np
-import pyo
 
 from yonder.types.base_types import RTPCGraphPoint
 from yonder.enums import (
@@ -103,41 +102,43 @@ def _scaling_domain(scaling: CurveScaling) -> tuple[Callable, Callable]:
     return lambda v: v, lambda v: v
 
 
-def make_envelope(
+def sample_curve(
     points: list[RTPCGraphPoint],
     scaling: CurveScaling = CurveScaling.None_,
     out_conv: Callable[[float], float] = None,
-    resolution: int = 8,
-) -> pyo.Linseg:
+    resolution: int = 20,
+) -> list[tuple[float, float]]:
+    """Sample a curve into (x, value) breakpoints, `resolution` per unit of x.
+
+    Linear interpolation between the breakpoints gets close to the curve's own
+    shapes. Before the first and after the last point the curve is constant.
+    """
     # scaling picks the domain interpolation happens in.
     # out_conv is a separate, final step converting the curve's native unit
     # (dB, percent, ...) into whatever unit the pyo chain expects (amp, hz)
     to_domain, from_domain = _scaling_domain(scaling)
     if not out_conv:
-        out_conv = lambda v: v
+
+        def out_conv(v: float) -> float:
+            return v
 
     def value_at(p: RTPCGraphPoint, nxt: RTPCGraphPoint, t: float) -> float:
         y = interpolate(p.interpolation, t, to_domain(p.to), to_domain(nxt.to))
         return out_conv(from_domain(y))
 
-    segs = []
-    if points[0].from_ > 0.0:
-        # Constant before first point
-        segs.append((0.0, out_conv(points[0].to)))
-
+    samples = []
     for p, nxt in zip(points[:-1], points[1:]):
         span = nxt.from_ - p.from_
         if span <= 0.0:
             continue
 
-        n = int(span * resolution)
+        n = max(1, int(span * resolution))
         for i in range(n):
             t = i / n
-            segs.append((p.from_ + t * span, value_at(p, nxt, t)))
+            samples.append((p.from_ + t * span, value_at(p, nxt, t)))
 
-    # Extrapolate past final point
-    segs.append((points[-1].from_, out_conv(points[-1].to)))
-    return pyo.Linseg(segs)
+    samples.append((points[-1].from_, out_conv(points[-1].to)))
+    return samples
 
 
 def eval_curve(

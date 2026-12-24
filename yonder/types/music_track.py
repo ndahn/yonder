@@ -1,5 +1,5 @@
 from __future__ import annotations
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import ClassVar, Callable
 from pathlib import Path
 import pyo
@@ -81,7 +81,11 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         # TODO depends on the music track type
         # play_at is where the untrimmed source would begin, end trims are negative
         return max(
-            (x.play_at + x.source_duration + x.end_trim_offset for x in self.playlist),
+            (
+                x.play_at + x.source_duration + x.end_trim_offset
+                for x in self.playlist
+                if x.source_id
+            ),
             default=0.0,
         )
 
@@ -210,9 +214,12 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         self,
         clip_type: ClipAutomationType,
         points: list[RTPCGraphPoint],
+        clip_index: int = 0,
     ) -> ClipAutomation:
+        """Automate a clip of the playlist. The x-axis of the points is in seconds
+        from the start of the trimmed clip."""
         clip = ClipAutomation(
-            len(self.clip_items),
+            clip_index,
             clip_type,
             graph_points=points,
         )
@@ -240,16 +247,29 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         props = ctx.properties
 
         # The stream works in seconds, places clips where their trimmed part
-        # begins and cuts positive end trims. Wwise's end trims are negative
-        playlist = [
-            TrackSrcInfo(
-                source_id=clip.source_id,
-                play_at=(clip.play_at + clip.begin_trim_offset) / 1000,
-                begin_trim_offset=clip.begin_trim_offset / 1000,
-                end_trim_offset=-clip.end_trim_offset / 1000,
-                source_duration=clip.source_duration / 1000,
+        # begins and cuts positive end trims. Wwise's end trims are negative.
+        # Clips without a source only post an event and are left out
+        playlist = []
+        new_index = {}
+        for idx, clip in enumerate(self.playlist):
+            if not clip.source_id:
+                continue
+
+            new_index[idx] = len(playlist)
+            playlist.append(
+                TrackSrcInfo(
+                    source_id=clip.source_id,
+                    play_at=(clip.play_at + clip.begin_trim_offset) / 1000,
+                    begin_trim_offset=clip.begin_trim_offset / 1000,
+                    end_trim_offset=-clip.end_trim_offset / 1000,
+                    source_duration=clip.source_duration / 1000,
+                )
             )
-            for clip in self.playlist
+
+        automations = [
+            replace(auto, clip_index=new_index[auto.clip_index])
+            for auto in self.clip_items
+            if auto.clip_index in new_index
         ]
 
         return MultiTrackStream(
@@ -260,6 +280,7 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             hpf_cents=ctx.get_effective_hpf(),
             lpf_cents=ctx.get_effective_lpf(),
             pitch_cents=props.get(PropID.Pitch, 0.0),
+            clip_automations=automations,
             loop_start=props.get(PropID.LoopStart, 0.0) / 1000,
             loop_end=props.get(PropID.LoopEnd, 0.0) / 1000,
             xfade=props.get(PropID.LoopCrossfadeDuration, 50.0) / 1000,
