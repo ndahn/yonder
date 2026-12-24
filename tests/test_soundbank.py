@@ -558,3 +558,17 @@ def test_delete_unused_wems(small: SmallBank):
     assert not unused.exists()
     assert used.exists()
     assert other.exists()
+
+
+def test_copy_event_keeps_source_intact(small: SmallBank, bank_dir: Path):
+    from yonder.transfer import copy_event
+
+    small.play.params.bank_id = small.bnk.bank_id
+    other = Soundbank.from_dict(bank_dir / "other.json", empty_bank_data())
+    other.bank_id = 12345
+
+    copy_event(small.bnk, other, small.event, "Play_yonder_test_copy")
+
+    assert small.play.params.bank_id == small.bnk.bank_id
+    assert other[small.play.id].params.bank_id == 12345
+    assert small.event.name == "Play_yonder_test_event"

@@ -86,11 +86,6 @@ def test_copy_is_new_object(rsc: RandomSequenceContainer):
     assert rsc.id == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: DataNode.copy is shallow, so nested data (properties, children, "
-    "playlists, ...) is shared with the original",
-)
 def test_copy_is_deep(rsc: RandomSequenceContainer):
     other = rsc.copy()
     other.set_property(PropID.Volume, 10.0)
@@ -98,6 +93,30 @@ def test_copy_is_deep(rsc: RandomSequenceContainer):
 
     assert rsc.get_property(PropID.Volume) == -6.0
     assert rsc.children.items == [10, 11]
+
+
+def test_copy_skips_runtime_attributes(rsc: RandomSequenceContainer):
+    rsc._pyo = object()
+    other = rsc.copy()
+    assert not other.is_pyo_initialized()
+
+
+def test_copy_name():
+    snd = Sound.new("yonder_test_sound")
+    other = snd.copy()
+    other.name = "yonder_test_other"
+
+    assert snd.name == "yonder_test_sound"
+    assert other.id != snd.id
+
+
+def test_copy_section(empty_bank):
+    bkhd = empty_bank.bkhd
+    other = bkhd.copy()
+    other.padding.append(1)
+
+    assert other.to_dict() != bkhd.to_dict()
+    assert type(other) is type(bkhd)
 
 
 def test_merge():
