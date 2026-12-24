@@ -52,9 +52,6 @@ def test_select_actormixer(amx_dialog):
     assert not dpg.does_item_exist(dlg.tag)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="BUG: shortening the actor mixer filter does not widen it"
-)
 def test_select_actormixer_filter_widens(amx_dialog):
     dlg = amx_dialog
     short, long = id_prefixes()

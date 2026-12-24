@@ -563,8 +563,8 @@ class select_actormixer(select_nodes_dialog):
         matching = set()
 
         for info in self._summary.actormixers.values():
-            row = self._row_tags.get(info.nid)
-            if not row:
+            # Search everything that can be listed, not only the rows shown right now
+            if not info.bank:
                 continue
 
             if all(eval_filter(info, p) for p in parts):
