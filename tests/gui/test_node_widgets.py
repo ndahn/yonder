@@ -444,6 +444,70 @@ def test_event_action_target(demo: Soundbank, dpg_ctx):
     assert action.external_id == 1020
 
 
+# === States ===
+
+
+@pytest.fixture
+def state(demo: Soundbank):
+    return node_of_type(demo, "State")
+
+
+def values_table(panel: NodePanel) -> int | str:
+    (table,) = [
+        t
+        for t in find_items(panel.tag, type="mvTable")
+        if find_items(t, label="+ Value", type="mvButton")
+    ]
+    return table
+
+
+def test_state_values(demo: Soundbank, state, dpg_ctx):
+    from yonder.enums import PropID
+    from yonder.types.serialization import verify_values
+
+    panel = NodePanel(demo, state)
+    table = values_table(panel)
+    count = len(state.parameters)
+
+    click(table, "+ Value")
+    assert len(state.parameters) == len(state.values) == count + 1
+
+    combos = find_items(table, type="mvCombo")
+    trigger(combos[-1], PropID.Pitch.name)
+    assert state.parameters[-1] == PropID.Pitch
+
+    # Properties must be unique
+    trigger(combos[0], PropID.Pitch.name)
+    assert state.parameters[0] != PropID.Pitch
+
+    floats = find_items(table, type="mvInputFloat")
+    trigger(floats[-1], 50.0)
+    assert state.values[-1] == 50.0
+    verify_values(state, True)
+
+
+def test_state_remove_value(demo: Soundbank, state, dpg_ctx):
+    from dpg_helpers import click_remove
+
+    panel = NodePanel(demo, state)
+    count = len(state.parameters)
+    click_remove(values_table(panel), 0)
+    assert len(state.parameters) == len(state.values) == count - 1
+
+
+def test_state_references_are_links(demo: Soundbank, state, dpg_ctx):
+    panel = NodePanel(demo, state)
+    (refs,) = [
+        t
+        for t in find_items(panel.tag, type="mvTable")
+        if dpg.get_item_label(dpg.get_item_parent(t)) == "References"
+        or not find_items(t, type="mvCombo")
+    ][:1]
+    assert find_items(refs, type="mvInputText")
+    # Selecting a different referee is not supported
+    assert not select_buttons(refs)
+
+
 # === Music switch container ===
 
 

@@ -1712,7 +1712,9 @@ def _create_attributes_state(
             for p in node.parameters
         ]
 
-        add_node_link(bnk, ref_node, on_structure_changed, on_node_selected)
+        add_node_link(
+            bnk, ref_node, on_structure_changed, on_node_selected, allow_select=False
+        )
         dpg.add_text(", ".join(params))
 
     def param_to_row(param: tuple[int, float], idx: int) -> None:
