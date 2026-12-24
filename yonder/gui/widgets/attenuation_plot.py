@@ -199,8 +199,9 @@ class add_attenuation_plot(DpgItem):
     def set_distance_angle(
         self, dist: float, angle: float, fire_callback: bool = True
     ) -> None:
-        x = dist * math.cos(angle)
-        y = dist * math.sin(angle)
+        # Degrees, like the position callback reports them
+        x = dist * math.cos(math.radians(angle))
+        y = dist * math.sin(math.radians(angle))
         dpg.set_value(self._t("drag_point"), (x, y))
 
         if fire_callback and self._on_position_changed:

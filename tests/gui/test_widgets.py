@@ -184,3 +184,86 @@ def test_curve_add_remove_points(curve_widget):
 
     trigger(curve_widget._t("remove"), set_value=False)
     assert len(curve_widget.changes[-1]) == 3
+
+
+# === Flags ===
+
+
+def test_flag_checkboxes(window):
+    from enum import IntFlag
+    from yonder.gui.widgets.generic_input_widget import add_generic_widget
+
+    class Opts(IntFlag):
+        NONE = 0
+        A = 1
+        B = 2
+        C = 4
+
+    values = []
+    tag = add_generic_widget(
+        Opts, "Opts", lambda s, a, u: values.append(a), default=Opts.A, parent=window
+    )
+    assert dpg.get_value(f"{tag}_A")
+    assert not dpg.get_value(f"{tag}_B")
+
+    trigger(f"{tag}_C", True)
+    assert values[-1] == Opts.A | Opts.C
+    assert dpg.get_value(f"{tag}_numeric") == 5
+
+    trigger(f"{tag}_A", False)
+    assert values[-1] == Opts.C
+
+    # Typing the number sets the boxes
+    trigger(f"{tag}_numeric", 3)
+    assert values[-1] == Opts.A | Opts.B
+    assert dpg.get_value(f"{tag}_A") and dpg.get_value(f"{tag}_B")
+    assert not dpg.get_value(f"{tag}_C")
+
+
+# === Attenuation plot and node palette ===
+
+
+def test_attenuation_plot(window):
+    from yonder.gui.widgets.attenuation_plot import add_attenuation_plot
+    from yonder.types import Attenuation
+
+    positions = []
+    with dpg.group(parent=window):
+        plot = add_attenuation_plot(
+            Attenuation.new(1234), lambda s, pos, u: positions.append(pos)
+        )
+
+    plot.set_distance_angle(50.0, 90.0)
+    x, y = dpg.get_value(plot._t("drag_point"))[:2]
+    assert (x, y) == (pytest.approx(0.0, abs=1e-6), pytest.approx(50.0))
+
+    # Dragging beyond the max distance is clamped, positions are reported in degrees
+    dpg.set_value(plot._t("drag_point"), (300.0, 0.0))
+    trigger(plot._t("drag_point"), set_value=False)
+    assert positions[-1] == (pytest.approx(300.0), pytest.approx(0.0))
+    assert dpg.get_value(plot._t("drag_point"))[0] == pytest.approx(100.0)
+
+    plot.reset()
+    assert positions[-1] == (0, 0)
+    plot.add_attenuation(Attenuation.new(5678))
+    plot.remove_attenuation(0)
+    plot.clear()
+
+
+def test_node_palette(window):
+    from yonder.gui.widgets.node_palette import add_node_palette
+    from yonder.types import RandomSequenceContainer, Sound
+    from dpg_helpers import find_items, flush_frames
+
+    picked = []
+    with dpg.group(parent=window):
+        palette = add_node_palette(
+            {"Sounds": [Sound, RandomSequenceContainer]},
+            lambda s, tp, u: picked.append(tp),
+        )
+    flush_frames()
+
+    buttons = find_items(palette.tag, type="mvImageButton")
+    assert len(buttons) == 2
+    trigger(buttons[1], set_value=False)
+    assert picked == [RandomSequenceContainer]

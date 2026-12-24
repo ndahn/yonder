@@ -38,11 +38,10 @@ class add_node_palette(DpgItem):
         container_kwargs.setdefault("autosize_y", True)
 
         self._palette = palette
-        self._is_enabled_hook = is_enabled or (lambda t: True)
-        self._get_icon_hook = get_icon or Icons.get_type_icon_tag
-        self._get_color_hook = get_color or (
-            lambda t: style.type_colors.get(t.__name__, style.white)
-        )
+        # See _is_enabled, _get_icon and _get_color for the defaults
+        self._is_enabled_hook = is_enabled
+        self._get_icon_hook = get_icon
+        self._get_color_hook = get_color
 
         self._callback = callback
         self._user_data = user_data
