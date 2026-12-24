@@ -118,11 +118,10 @@ class add_interpolation_curve(DpgItem):
                     user_data="x",
                     tag=self._t("point_x"),
                 )
+                # Volume and attenuation curves have negative values
                 dpg.add_input_float(
                     default_value=p0.to,
                     width=140,
-                    min_value=0.0,
-                    min_clamped=True,
                     callback=self._on_point_value_changed,
                     user_data="y",
                     tag=self._t("point_y"),

@@ -116,3 +116,47 @@ def test_incomplete_int_enum(window):
     trigger(widget._t("value"), 7)
     assert values[-1] == 7
     assert dpg.get_value(widget._t("combo")) == "<unknown>"
+
+
+# === Interpolation curves ===
+
+
+@pytest.fixture
+def curve_widget(window):
+    from yonder.enums import CurveInterpolation
+    from yonder.gui.helpers import GraphCurve
+    from yonder.gui.widgets.interpolation_curve import add_interpolation_curve
+    from yonder.types.base_types import RTPCGraphPoint
+
+    curve = GraphCurve(
+        "None_",
+        [
+            RTPCGraphPoint(0.0, 0.0, CurveInterpolation.Linear),
+            RTPCGraphPoint(10.0, -6.0, CurveInterpolation.Linear),
+            RTPCGraphPoint(20.0, -12.0, CurveInterpolation.Linear),
+        ],
+    )
+    changes = []
+    widget = add_interpolation_curve(curve, lambda s, c, u: changes.append(c))
+    widget.changes = changes
+    return widget
+
+
+def test_curve_negative_values(curve_widget):
+    # Attenuation and volume curves go below 0
+    assert not dpg.get_item_configuration(curve_widget._t("point_y"))["min_clamped"]
+
+    curve_widget.select_point(1)
+    trigger(curve_widget._t("point_y"), -24.0)
+    assert curve_widget.changes[-1][1].to == -24.0
+
+
+def test_curve_add_remove_points(curve_widget):
+    curve_widget.select_point(0)
+    trigger(curve_widget._t("add"), set_value=False)
+    curve = curve_widget.changes[-1]
+    assert len(curve) == 4
+    assert curve[1].coords == (5.0, -3.0)
+
+    trigger(curve_widget._t("remove"), set_value=False)
+    assert len(curve_widget.changes[-1]) == 3
