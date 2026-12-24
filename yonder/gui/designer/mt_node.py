@@ -32,6 +32,7 @@ class MTNode(GraphDesignerNode):
 
         self.wem_path: Path = wem_path
         self._duration = 0.0
+        self._segment: GraphDesignerNode = None
 
     def build_body(self) -> None:
         add_generic_widget(
@@ -66,6 +67,13 @@ class MTNode(GraphDesignerNode):
     @property
     def duration(self) -> float:
         return self._duration
+
+    def on_connections_changed(
+        self,
+        inputs: dict[str, GraphDesignerNode],
+        outputs: dict[str, GraphDesignerNode],
+    ) -> None:
+        self._segment = inputs.get("Playback")
 
     def validate(
         self, bnk: Soundbank, input_map: dict[str, int], output_map: dict[str, int]
@@ -110,3 +118,9 @@ class MTNode(GraphDesignerNode):
             else:
                 with wave.open(wem_path) as f:
                     self._duration = f.getnframes() / f.getframerate()
+        else:
+            self._duration = 0.0
+
+        # Segments show the length of their longest track
+        if hasattr(self._segment, "update_duration"):
+            self._segment.update_duration()

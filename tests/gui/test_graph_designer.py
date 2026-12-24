@@ -112,6 +112,23 @@ def test_designer_music_segment_duration(designer, tmp_path):
         assert segment.duration == pytest.approx(1000.0, abs=1.0)
 
 
+def test_designer_music_segment_duration_label(designer, tmp_path):
+    from yonder.gui.designer import MSNode, MTNode
+
+    segment = designer.add_node(MSNode)
+    track = designer.add_node(MTNode)
+    label = segment._wtag("duration")
+    assert dpg.get_value(label) == "0.0s total"
+
+    track._on_wem_path_changed(None, write_wem(tmp_path), None)
+    link(designer, segment, "Track 0", track, "Playback")
+    assert dpg.get_value(label) == "1.0s total"
+
+    # Tracks report later changes to their segment
+    track._on_wem_path_changed(None, None, None)
+    assert dpg.get_value(label) == "0.0s total"
+
+
 # === Editing the graph ===
 
 

@@ -51,8 +51,16 @@ class MSNode(GraphDesignerNode):
             default=0.0,
         )
 
+    def update_duration(self) -> None:
+        """Show the current duration, e.g. after a track's audio changed."""
+        if dpg.does_item_exist(self._wtag("duration")):
+            dpg.set_value(self._wtag("duration"), self._duration_text())
+
+    def _duration_text(self) -> str:
+        return µ("{seconds:.1f}s total").format(seconds=self.duration)
+
     def build_body(self) -> None:
-        dpg.add_text("0.0s total", tag=self._wtag("duration"))
+        dpg.add_text(self._duration_text(), tag=self._wtag("duration"))
 
         # TODO button to open track arranger
 
@@ -78,6 +86,7 @@ class MSNode(GraphDesignerNode):
             self.add_terminal(f"Track {i}", False)
 
         self._output_map = outputs
+        self.update_duration()
 
     def link_valid(
         self,
