@@ -151,6 +151,12 @@ def test_curve_negative_values(curve_widget):
     assert curve_widget.changes[-1][1].to == -24.0
 
 
+def test_curve_points_stay_sorted(curve_widget):
+    curve_widget.select_point(1)
+    trigger(curve_widget._t("point_x"), 50.0)
+    assert list(curve_widget.changes[-1].x) == sorted(curve_widget.changes[-1].x)
+
+
 def test_curve_add_remove_points(curve_widget):
     curve_widget.select_point(0)
     trigger(curve_widget._t("add"), set_value=False)
