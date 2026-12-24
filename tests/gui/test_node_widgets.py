@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from dearpygui import dearpygui as dpg
 
+from yonder.hash import calc_hash
 from yonder.types import HIRCNode, Soundbank
 
 from dpg_helpers import click, find_items, trigger
@@ -370,3 +371,43 @@ def test_sound_browse_then_change_type(
     # The new sound was moved
     assert streamed_wem(demo, 555).is_file()
     assert not (demo.bnk_dir / "555.wem").exists()
+
+
+# === Attenuation ===
+
+
+@pytest.fixture
+def attenuation(demo: Soundbank):
+    return node_of_type(demo, "Attenuation")
+
+
+def test_attenuation_cone(demo: Soundbank, attenuation, dpg_ctx):
+    from yonder.types.serialization import verify_values
+
+    panel = NodePanel(demo, attenuation)
+    trigger(f"{panel.tag}/atttenuation/cone_enabled", True)
+    assert attenuation.is_cone_enabled == 1
+
+    values = {
+        "inside_degrees": 90.0,
+        "outside_degrees": 180.0,
+        "outside_volume": -6.0,
+        "low_pass": 10.0,
+        "high_pass": 20.0,
+    }
+    for key, val in values.items():
+        trigger(f"{panel.tag}/atttenuation/{key}", val)
+        assert getattr(attenuation.cone_params, key) == val
+
+    verify_values(attenuation, True)
+    assert len(panel.changed) == 1 + len(values)
+
+
+def test_attenuation_curve_param(demo: Soundbank, attenuation, dpg_ctx):
+    panel = NodePanel(demo, attenuation)
+    assert attenuation.curves
+    trigger(f"{panel.tag}/attenuation/curve_param_1", "Curve #0")
+    assert attenuation.curves_to_use[1] == 0
+    trigger(f"{panel.tag}/attenuation/curve_param_1", "-")
+    assert attenuation.curves_to_use[1] == -1
+

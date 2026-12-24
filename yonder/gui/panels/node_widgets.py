@@ -1033,7 +1033,7 @@ def _create_attributes_attenuation(
                 label=µ("Cone enabled"),
                 default_value=(node.is_cone_enabled > 0),
                 callback=make_setter(
-                    node, "is_cone_enabled", base_tag, on_node_changed, user_data
+                    node, "is_cone_enabled", base_tag, on_node_changed, user_data, int
                 ),
                 tag=f"{base_tag}/atttenuation/cone_enabled",
             )
@@ -1045,7 +1045,11 @@ def _create_attributes_attenuation(
                 max_value=360.0,
                 max_clamped=True,
                 callback=make_setter(
-                    node, "inside_degrees", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/inside_degrees",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/inside_degrees",
             )
@@ -1057,7 +1061,11 @@ def _create_attributes_attenuation(
                 max_value=360.0,
                 max_clamped=True,
                 callback=make_setter(
-                    node, "outside_degrees", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/outside_degrees",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/outside_degrees",
             )
@@ -1069,7 +1077,11 @@ def _create_attributes_attenuation(
                 # max_value=90.0,
                 # max_clamped=True,
                 callback=make_setter(
-                    node, "outside_volume", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/outside_volume",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/outside_volume",
             )
@@ -1081,7 +1093,11 @@ def _create_attributes_attenuation(
                 max_value=100.0,
                 max_clamped=True,
                 callback=make_setter(
-                    node, "low_pass", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/low_pass",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/low_pass",
             )
@@ -1093,7 +1109,11 @@ def _create_attributes_attenuation(
                 max_value=100.0,
                 max_clamped=True,
                 callback=make_setter(
-                    node, "high_pass", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/high_pass",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/high_pass",
             )
