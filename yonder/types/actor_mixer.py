@@ -26,11 +26,9 @@ class ActorMixer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
     ) -> ActorMixer:
         obj = cls(
             nid,
-            NodeBaseParams(
-                override_bus_id=override_bus_id,
-                direct_parent_id=parent,
-            ),
+            NodeBaseParams(override_bus_id=override_bus_id),
         )
+        obj.parent = parent
 
         if props:
             for prop, val in props.items():
