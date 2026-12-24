@@ -230,30 +230,30 @@ def _create_widgets_stid(
     user_data: Any = None,
 ) -> str:
     def stid_to_row(entry: STIDSectionEntry, idx: int) -> None:
+        def on_bnk_id_changed(sender: str, value: str, cb_user_data: Any) -> None:
+            if not value:
+                return
+
+            entry.bnk_id = int(value)
+            if on_section_changed:
+                on_section_changed(base_tag, section, user_data)
+
+        def on_name_changed(sender: str, name: str, cb_user_data: Any) -> None:
+            entry.name = name
+            entry.name_length = len(name)
+            if on_section_changed:
+                on_section_changed(base_tag, section, user_data)
+
         dpg.add_input_text(
             default_value=str(entry.bnk_id),
             decimal=True,
             width=-1,
-            callback=make_setter(
-                section,
-                f"entries:{idx}/bnk_id",
-                on_section_changed,
-                base_tag,
-                user_data,
-                int,
-            ),
+            callback=on_bnk_id_changed,
         )
         dpg.add_input_text(
             default_value=entry.name,
             width=-1,
-            callback=make_setter(
-                section,
-                f"entries:{idx}/name",
-                on_section_changed,
-                base_tag,
-                user_data,
-                list,
-            ),
+            callback=on_name_changed,
         )
 
     def add_bnk_entry(done: Callable[[STIDSectionEntry], None]) -> None:
