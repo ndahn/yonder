@@ -121,6 +121,7 @@ def pick_node(root: int | str, node_id: int, index: int = -1) -> None:
 def test_change_actor_mixer(demo: Soundbank, dpg_ctx):
     from yonder.gui.widgets import DpgItem
     from yonder.types import ActorMixer
+    from yonder.gui.dialogs.edit_markers_dialog import edit_markers_dialog
     from dpg_helpers import new_windows
 
     old_amx, new_amx = demo.query(node_type=ActorMixer)
@@ -922,6 +923,69 @@ def test_segment_add_marker_after_removal(demo: Soundbank, dpg_ctx):
     assert len(seg.markers) == 3
     assert len({m.id for m in seg.markers}) == 3
     assert len(dpg.get_item_children(table, slot=1)) - 1 == 3
+
+
+def test_segment_rename_markers(demo: Soundbank, dpg_ctx, logged_errors):
+    from yonder.enums import MarkerId
+
+    seg = demo[2012]
+    panel = NodePanel(demo, seg)
+    table = marker_table(panel)
+    loop_end = next(m for m in seg.markers if m.id == MarkerId.LoopEnd)
+
+    # Inputs are the marker names, one per row
+    names = find_items(table, type="mvInputText")
+    trigger(names[1], "yonder_cue")
+    assert loop_end.id == calc_hash("yonder_cue")
+    assert loop_end.string == "yonder_cue"
+    assert loop_end.string_length == len("yonder_cue") + 1
+    assert panel.changed
+
+    # Loop markers are offered by name, but an id can't be used twice
+    panel.changed.clear()
+    trigger(names[1], MarkerId.LoopStart.name)
+    assert loop_end.id == calc_hash("yonder_cue")
+    assert not panel.changed
+    assert "already exists" in logged_errors.pop().getMessage()
+
+    trigger(names[1], MarkerId.LoopEnd.name)
+    assert loop_end.id == MarkerId.LoopEnd
+
+
+def test_segment_edit_loop_on_track(
+    demo: Soundbank, dpg_ctx, gui_config, monkeypatch, tmp_path
+):
+    from yonder.enums import MarkerId
+    from yonder.gui.dialogs.edit_markers_dialog import edit_markers_dialog
+    from yonder.gui.widgets import DpgItem, add_marker_editor, marker_editor
+    from helpers import write_test_wav
+    from dpg_helpers import new_windows
+
+    wav = tmp_path / "track.wav"
+    write_test_wav(wav, 2.0)
+    monkeypatch.setattr(marker_editor, "get_sound_path", lambda *args: wav)
+
+    seg = demo[2012]
+    panel = NodePanel(demo, seg)
+    editor = find_instance(f"{panel.tag}/musicsegment/markers", add_marker_editor)
+    assert editor.get_selected_track() is demo[2013]
+
+    before = set(dpg.get_windows())
+    click(editor.tag, "Edit on Track")
+    dlg = next(
+        inst
+        for w in new_windows(before)
+        if isinstance(inst := DpgItem.get_instance(w), edit_markers_dialog)
+    )
+    dlg._viz.set_loop_points((250.0, 1750.0))
+    click(dlg.tag, "Apply")
+
+    assert seg.get_marker_pos(MarkerId.LoopStart) == pytest.approx(250.0)
+    assert seg.get_marker_pos(MarkerId.LoopEnd) == pytest.approx(1750.0)
+    # The rows show the new positions
+    floats = find_items(marker_table(panel), type="mvInputFloat")
+    assert [dpg.get_value(f) for f in floats] == pytest.approx([250.0, 1750.0])
+    assert panel.changed
 
 
 def find_instance(root, cls):

@@ -203,7 +203,9 @@ class add_marker_editor(DpgItem):
     def _on_marker_renamed(
         self, sender: str, new_name: tuple[int, str], marker: MusicMarkerWwise
     ) -> None:
-        mid, name = new_name
+        mid, _ = new_name
+        # The reported name is "#hash" for names missing from the lookup table
+        name = DpgItem.get_instance(sender).string_value
 
         if any(m is not marker and m.id == mid for m in self.segment.markers):
             logger.error(
