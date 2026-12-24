@@ -61,7 +61,8 @@ class add_states_table(StateMixin, DpgItem):
         self._on_value_changed = on_value_changed
         self._user_data = user_data
         self._jump_to = jump_to
-        self._popups: list[str] = []
+        # Popups are not part of the rows they belong to, item -> popup
+        self._popups: dict[str | int, str] = {}
 
         if label:
             dpg.add_text(label)
@@ -71,7 +72,7 @@ class add_states_table(StateMixin, DpgItem):
         self._build()
 
     def destroy(self):
-        for popup in self._popups:
+        for popup in self._popups.values():
             self._delete_item(popup)
 
     # === Internal ======================================================
@@ -141,6 +142,12 @@ class add_states_table(StateMixin, DpgItem):
             name = lookup_name(h, f"#{h}")
             dpg.set_item_label(item_tag, name)
 
+        # Rows are rebuilt whenever a table refreshes, which leaves their popups
+        for item, old_popup in list(self._popups.items()):
+            if not dpg.does_item_exist(item):
+                self._delete_item(old_popup)
+                del self._popups[item]
+
         popup = self._t(f"{item_tag}_popup")
         with dpg.popup(
             item_tag,
@@ -156,7 +163,7 @@ class add_states_table(StateMixin, DpgItem):
                 width=120,
             )
 
-        self._popups.append(popup)
+        self._popups[item_tag] = popup
 
     # === Properties ======================================================
 

@@ -780,6 +780,23 @@ def test_states_add_group_and_value(demo: Soundbank, stateful, dpg_ctx):
     assert len(group.states) == 1
 
 
+def test_states_refresh_drops_popups(demo: Soundbank, stateful, dpg_ctx):
+    panel = NodePanel(demo, stateful)
+    widget = states_widget(panel)
+
+    def popups() -> list:
+        aliases = [dpg.get_item_alias(w) for w in dpg.get_windows()]
+        return [a for a in aliases if a.startswith(widget._t("")) and "popup" in a]
+
+    num_popups = len(popups())
+    assert num_popups
+
+    widget.refresh()
+    widget.refresh()
+    # Only the popups of the current rows remain
+    assert len(popups()) == num_popups
+
+
 def test_states_remove_property(demo: Soundbank, stateful, dpg_ctx):
     from yonder.enums import PropID
     from dpg_helpers import click_remove, find_dialog
