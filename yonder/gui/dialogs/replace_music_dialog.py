@@ -339,7 +339,7 @@ class replace_music_dialog(DpgItem):
                     if not wwise_exe:
                         wwise_exe = cfg.locate_wwise()
 
-                    path = wav2wem(wwise_exe, path, get_temp_dir())
+                    path = wav2wem(wwise_exe, path, get_temp_dir())[0]
 
                 wem_id = get_wem_id(path)
                 target_path = wem.parent / f"{wem_id}.wem"

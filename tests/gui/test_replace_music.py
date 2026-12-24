@@ -132,7 +132,6 @@ def test_delete_originals_keeps_used_wems(
     assert (bnk.bnk_dir / f"{SHARED_SOURCE}.wem").is_file()
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: replacing music with a wav fails")
 def test_replace_with_wav(
     bnk: Soundbank, dialog, file_dialogs, tmp_path: Path, monkeypatch
 ):
