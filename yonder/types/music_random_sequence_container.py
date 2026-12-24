@@ -404,23 +404,38 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
                 )
 
                 # TODO Not respecting Step modes, but should be fine for now
-                node.register_end_trigger(ctx, self._play_next, xfade, 1)
-                node.play(ctx)
-                fader.setInput(node.pyo(ctx).output, xfade)
-
-                # Wait for the fader to finish
-                if prev_node:
-                    prev_node.release_pyo(ctx, xfade + 0.1)
+                if node is prev_node:
+                    # A segment can't crossfade into itself, it starts over once
+                    # it has ended
+                    node.register_end_trigger(
+                        ctx, lambda ctx: self._enter_segment(ctx, node, xfade)
+                    )
+                else:
+                    self._enter_segment(ctx, node, xfade)
+                    # Wait for the fader to finish
+                    if prev_node:
+                        prev_node.release_pyo(ctx, xfade + 0.1)
 
                 break
             else:
                 logger.warning(f"Segment {item.segment_id} not found, skipping")
 
         if state.finished:
-            fader.setInput(pyo.Sig(0))
 
-            for cb in my_pyo.cache.pop("end_callbacks", []):
-                cb(ctx)
+            def finish(ctx: PlayContext) -> None:
+                fader.setInput(pyo.Sig(0))
+                for cb in my_pyo.cache.pop("end_callbacks", []):
+                    cb(ctx)
+
+            # We get here shortly before the last segment ends
+            if not prev_node or not prev_node.register_end_trigger(ctx, finish):
+                finish(ctx)
+
+    def _enter_segment(self, ctx: PlayContext, node: HIRCNode, xfade: float) -> None:
+        node.play(ctx)
+        # Segments only have something to trigger on once they are playing
+        node.register_end_trigger(ctx, self._play_next, xfade, 1)
+        self.pyo_state().cache["fader"].setInput(node.pyo(ctx).output, xfade)
 
     def register_end_trigger(
         self,
