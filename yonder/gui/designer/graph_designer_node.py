@@ -134,6 +134,9 @@ class GraphDesignerNode:
     color: ClassVar[style.RGBA] = None
     inputs: ClassVar[tuple[str, ...]] = ()
     outputs: ClassVar[tuple[str, ...]] = ()
+    # Inputs taking any number of links, e.g. a node played by an event can
+    # still be targeted by other actions
+    shared_inputs: ClassVar[tuple[str, ...]] = ("Event",)
     show_name_field: ClassVar[bool] = False
     body_width: ClassVar[int] = 140
 

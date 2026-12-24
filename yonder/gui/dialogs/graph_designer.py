@@ -96,8 +96,9 @@ class graph_designer_dialog(DpgItem):
 
     Nodes are added from the palette on the left, the "Add" menu, or by right
     clicking the canvas, and are wired up by dragging between their terminals.
-    Every terminal holds at most one link; containers that can take more than
-    one child grow a new slot whenever the last free one is used.
+    Every terminal holds at most one link, except for shared inputs like the
+    one events and actions connect to; containers that can take more than one
+    child grow a new slot whenever the last free one is used.
 
     Nothing is written to the soundbank until "Create" is pressed, at which
     point every node turns into an actual `HIRCNode`, the links are applied as
@@ -318,18 +319,16 @@ class graph_designer_dialog(DpgItem):
 
         return self._get_node(int(nid))
 
-    def _get_edge_at(self, nid: int, label: str, is_input: bool) -> tuple[int, int]:
-        """The edge occupying a terminal, if any. Terminals are 1:1."""
+    def _get_edges_at(
+        self, nid: int, label: str, is_input: bool
+    ) -> list[tuple[int, int]]:
+        """The edges connected to a terminal."""
         if is_input:
-            for src, dst, data in self._g.in_edges(nid, data=True):
-                if data["input"] == label:
-                    return (src, dst)
+            edges, key = self._g.in_edges(nid, data=True), "input"
         else:
-            for src, dst, data in self._g.out_edges(nid, data=True):
-                if data["output"] == label:
-                    return (src, dst)
+            edges, key = self._g.out_edges(nid, data=True), "output"
 
-        return None
+        return [(src, dst) for src, dst, data in edges if data[key] == label]
 
     def _get_edge_for_link(self, link: Any) -> tuple[int, int]:
         """Resolve whatever dpg hands us for a link to an edge in our graph."""
@@ -592,13 +591,14 @@ class graph_designer_dialog(DpgItem):
         if not self._link_allowed(source, output, target, input):
             return
 
-        # Terminals are 1:1, so whatever was connected before gets dropped
-        for edge in (
-            self._get_edge_at(source.nid, output, False),
-            self._get_edge_at(target.nid, input, True),
-        ):
-            if edge:
-                self._remove_edge(*edge)
+        # Terminals are 1:1 except for shared inputs, so whatever was connected
+        # before gets dropped
+        replaced = self._get_edges_at(source.nid, output, False)
+        if input not in target.shared_inputs:
+            replaced += self._get_edges_at(target.nid, input, True)
+
+        for edge in replaced:
+            self._remove_edge(*edge)
 
         link = dpg.add_node_link(
             source.get_output_terminal(output),
@@ -628,8 +628,7 @@ class graph_designer_dialog(DpgItem):
         if node.nid not in self._g:
             return
 
-        edge = self._get_edge_at(node.nid, label, is_input)
-        if edge:
+        for edge in self._get_edges_at(node.nid, label, is_input):
             self._remove_edge(*edge)
 
     def remove_node(self, node: GraphDesignerNode) -> None:

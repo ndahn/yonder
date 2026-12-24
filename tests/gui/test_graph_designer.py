@@ -157,6 +157,47 @@ def test_designer_link_and_unlink(designer):
     assert not dpg.does_item_exist(other.node_tag)
 
 
+def test_designer_event_and_action_share_target(designer, tmp_path):
+    from yonder.enums import ActionVerb
+    from yonder.gui.designer import (
+        ActionNode,
+        default_nodes,
+        EventNode,
+        RSCNode,
+        SoundNode,
+    )
+    from yonder.types import Action, Event
+    from dpg_helpers import trigger
+
+    default_nodes(designer, designer._bnk)
+    configure_nodes(designer, tmp_path)
+    event = next(n for n in designer_nodes(designer) if isinstance(n, EventNode))
+    rsc = next(n for n in designer_nodes(designer) if isinstance(n, RSCNode))
+
+    action = designer.add_node(ActionNode)
+    link(designer, event, "Extra0", action, "Event")
+    trigger(action._wtag("action_verb"), ActionVerb.Pause.name)
+    link(designer, action, "Target", rsc, "Event")
+
+    # Both point to the container, other terminals still take one link only
+    assert designer._g.has_edge(event.nid, rsc.nid)
+    assert designer._g.has_edge(action.nid, rsc.nid)
+
+    sound = designer.add_node(SoundNode)
+    sound._on_wem_path_changed(None, write_wem(tmp_path), None)
+    link(designer, rsc, "Item 0", sound, "Playback")
+    click(designer.tag, "Create")
+    assert not message(designer), message(designer)
+
+    created = {n.id: n for n in designer.created}
+    pause: Action = created[action.nid]
+    play_evt = next(
+        n for n in designer.created if isinstance(n, Event) and pause.id in n.actions
+    )
+    play: Action = created[play_evt.actions[0]]
+    assert pause.external_id == play.external_id == rsc.nid
+
+
 def test_designer_invalid_links(designer):
     from yonder.gui.designer import EventNode, RSCNode, SoundNode
 
