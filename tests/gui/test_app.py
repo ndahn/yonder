@@ -165,31 +165,79 @@ def test_copy_paste_hierarchy(loaded, clipboard):
         assert app.bnk[cid].parent == new_rsc.id
 
 
-@pytest.mark.parametrize("source", [1001, "Play_s123456789"])
-def test_paste_into_bank(loaded, clipboard, source):
+def test_paste_into_bank(loaded, clipboard):
     app = loaded
     num_nodes = len(app.bnk)
     num_pinned = len(app.get_pinned_objects())
 
-    app.jump_to_node(app.bnk[source])
+    app.jump_to_node(app.bnk[1001])
     app.node_copy_hierarchy()
     app._on_node_selected(None, True, None)
     trigger(app._t("menu/paste_clipboard"), set_value=False)
 
     new = app.bnk.hirc.objects[num_nodes:]
-    # The event comes with its action and the structure it plays
-    assert len(new) == (3 if source == 1001 else 5)
+    assert len(new) == 3
     root = new[0]
-    assert root.id != app.bnk[source].id
+    assert root.id != 1001
     # Not attached anywhere, but easy to find
     assert all(root.id not in getattr(n, "children", []) for n in app.bnk)
     assert len(app.get_pinned_objects()) == num_pinned + len(new)
-    if source == 1001:
-        assert root.parent == 0
-        assert sorted(root.children) == sorted(n.id for n in new[1:])
-    else:
-        # The copied event plays the copied action
-        assert root.actions == [new[1].id]
+    assert root.parent == 0
+    assert sorted(root.children) == sorted(n.id for n in new[1:])
+
+
+def test_paste_events(loaded, clipboard):
+    from yonder.hash import calc_hash
+
+    app = loaded
+    num_nodes = len(app.bnk)
+    app.jump_to_node(app.bnk["Play_s123456789"])
+    app.node_copy_hierarchy()
+    app._bank_paste_clipboard()
+
+    # The names have to be changed first
+    dlg = app._t("paste_events_dialog")
+    assert dpg.does_item_exist(dlg)
+    assert dpg.get_item_alias(find_dialog("Taken")) == dlg
+    click(dlg, "Paste")
+    assert len(app.bnk) == num_nodes
+
+    dpg.set_value(f"{dlg}/find", "s123")
+    dpg.set_value(f"{dlg}/replace", "s987")
+    click(dlg, "Replace in all names")
+    click(dlg, "Paste")
+    assert not dpg.does_item_exist(dlg)
+
+    # The event comes with its action and the structure it plays
+    new = app.bnk.hirc.objects[num_nodes:]
+    assert len(new) == 5
+    event = app.bnk["Play_s987456789"]
+    assert event.id == calc_hash("Play_s987456789")
+    action = app.bnk[event.actions[0]]
+    assert action in new
+    assert app.bnk[action.external_id] in new
+
+
+def test_paste_events_dialog(dpg_ctx, demo_bank_path: Path):
+    from yonder.gui.dialogs.paste_events_dialog import paste_events_dialog
+
+    bnk = Soundbank.load(demo_bank_path)
+    chosen = []
+    events = [Event.new("Play_a"), Event.new("Play_b"), Event(4242)]
+    dlg = paste_events_dialog(bnk, events, chosen.append)
+
+    # Names that are free can stay, unnamed events keep their IDs
+    assert not dpg.get_item_configuration(dlg._t("notification"))["show"]
+    trigger(dlg._t(f"name_{events[1].id}"), "Play_a")
+    assert dpg.get_value(dlg._t(f"status_{events[1].id}")) == "Used twice"
+    click(dlg.tag, "Paste")
+    assert not chosen
+
+    trigger(dlg._t(f"name_{events[1].id}"), "Play_s123456789")
+    assert dpg.get_value(dlg._t(f"status_{events[1].id}")) == "Taken"
+    trigger(dlg._t(f"name_{events[1].id}"), " Play_c ")
+    click(dlg.tag, "Paste")
+    assert chosen == [{events[0].id: "Play_a", events[1].id: "Play_c", 4242: "#4242"}]
 
 
 def test_paste_into_bank_keeps_external_parent(loaded, clipboard):

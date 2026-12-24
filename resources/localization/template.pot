@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 15:06+0100\n"
+"POT-Creation-Date: 2026-12-24 15:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1204,6 +1204,67 @@ msgstr ""
 
 #: ../../yonder/gui/dialogs/new_soundbank_dialog.py
 msgid "Onto Eternity!"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Events are posted by name, so each one needs a free name."
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Replace"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "With"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Replace in all names"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Copied"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "New name"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Status"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Paste"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Cancel"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Not set"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Taken"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Used twice"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "OK"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{num} names still have to be changed"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/rename_bank_dialog.py

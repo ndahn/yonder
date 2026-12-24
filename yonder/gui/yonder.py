@@ -31,6 +31,7 @@ from yonder.hash import (
     get_bank_lookup_table_path,
     get_active_lookup_table,
     add_lookup_name,
+    calc_hash,
 )
 from yonder.util import logger, unpack_soundbank, repack_soundbank, get_temp_dir
 from yonder.query import query_nodes
@@ -79,6 +80,7 @@ from .dialogs.create_boss_track_dialog import create_boss_track_dialog
 from .dialogs.create_area_bgm_dialog import create_area_bgm_dialog
 from .dialogs.replace_music_dialog import replace_music_dialog
 from .dialogs.export_sounds_dialog import export_sounds_dialog
+from .dialogs.paste_events_dialog import paste_events_dialog
 from .dialogs.rename_bank_dialog import rename_bank_dialog
 from .dialogs.compare_nodes_dialog import compare_nodes_dialog
 from .dialogs.unmangle_soundbanks_dialog import unmangle_soundbanks_dialog
@@ -2066,25 +2068,46 @@ class BanksOfYonder(DpgItem):
 
         self._paste_node_from_clipboard(self._selected_node)
 
-    def _paste_node_from_clipboard(self, parent: HIRCNode = None) -> HIRCNode:
+    def _paste_node_from_clipboard(self, parent: HIRCNode = None) -> None:
+        try:
+            data = json.loads(pyperclip.paste())
+        except json.JSONDecodeError:
+            raise ValueError("Clipboard does not contain a valid hierarchy")
+
+        if not isinstance(data, dict) or "yonder_nodes" not in data:
+            raise ValueError("Clipboard does not contain a valid hierarchy")
+
+        nodes = [HIRCNode.from_dict(n) for n in data["yonder_nodes"]]
+        events = [n for n in nodes if isinstance(n, Event)]
+        if not events:
+            self._paste_nodes(nodes, {}, parent)
+            return
+
+        def on_names_chosen(names: dict[int, str]) -> None:
+            self._paste_nodes(nodes, names, parent)
+
+        tag = self._t("paste_events_dialog")
+        paste_events_dialog(self.bnk, events, on_names_chosen, tag=tag)
+        center_window(tag)
+
+    def _paste_nodes(
+        self, nodes: list[HIRCNode], event_names: dict[int, str], parent: HIRCNode
+    ) -> None:
+        """Add copies of the nodes to the bank. Events get the given names, all
+        other nodes new IDs."""
         with loading_indicator(µ("Working...")):
-            try:
-                data = json.loads(pyperclip.paste())
-            except json.JSONDecodeError:
-                raise ValueError("Clipboard does not contain a valid hierarchy")
-
-            if not isinstance(data, dict) or "yonder_nodes" not in data:
-                raise ValueError("Clipboard does not contain a valid hierarchy")
-
-            nodes = [HIRCNode.from_dict(n) for n in data["yonder_nodes"]]
             id_map = {}
 
             # Create the ID mappings first
             for n in reversed(nodes):
                 old_id = n.id
-                new_id = self.bnk.new_id()
-                id_map[old_id] = new_id
-                n.id = new_id
+                name = event_names.get(old_id)
+                if name and not name.startswith("#"):
+                    n.name = name
+                else:
+                    n.id = calc_hash(name) if name else self.bnk.new_id()
+
+                id_map[old_id] = n.id
 
             # Then update all references, including parent IDs
             for n in nodes:
@@ -2112,7 +2135,6 @@ class BanksOfYonder(DpgItem):
 
         logger.info(msg.format(node=nodes[0], num=len(nodes) - 1, parent=parent))
         self.regenerate()
-        return nodes[0]
 
     def node_move(self) -> None:
         if not self._selected_node:

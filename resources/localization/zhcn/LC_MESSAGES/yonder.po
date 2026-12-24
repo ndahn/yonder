@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 15:06+0100\n"
+"POT-Creation-Date: 2026-12-24 15:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: zh_CN\n"
@@ -1225,6 +1225,67 @@ msgstr "音效库路径"
 #: ../../yonder/gui/dialogs/new_soundbank_dialog.py
 msgid "Onto Eternity!"
 msgstr "驶向永恒！"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Events are posted by name, so each one needs a free name."
+msgstr "事件按名称触发，因此每个事件都需要一个未被占用的名称。"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Replace"
+msgstr "查找"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "With"
+msgstr "替换为"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Replace in all names"
+msgstr "在所有名称中替换"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Copied"
+msgstr "原名称"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "New name"
+msgstr "新名称"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Status"
+msgstr "状态"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Paste"
+msgstr "粘贴"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Cancel"
+msgstr "取消"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Not set"
+msgstr "未设置"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Taken"
+msgstr "已被占用"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Used twice"
+msgstr "重复使用"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "OK"
+msgstr "可用"
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{num} names still have to be changed"
+msgstr "仍有 {num} 个名称需要修改"
 
 #: ../../yonder/gui/dialogs/rename_bank_dialog.py
 #, python-brace-format
