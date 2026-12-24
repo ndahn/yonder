@@ -135,7 +135,10 @@ class DecisionTreeMixin:
                 for child in node.children:
                     delve(child, level + 1)
 
-        delve(self.tree, 0)
+        # An empty tree has no branches to preserve. A wildcard here would map
+        # every path to node 0 and block adding a fallback branch later.
+        if self.tree.children or self.tree.node_id:
+            delve(self.tree, 0)
 
         self.arguments.insert(pos, GameSync(group_id))
         self.group_types.insert(pos, group_type)
@@ -229,10 +232,12 @@ class DecisionTreeMixin:
 
         node_id = int(node_id)
         branch.node_id = node_id
-        if node_id > 0:
+        # DialogueEvents only reference their nodes through the tree
+        if node_id > 0 and hasattr(self, "children"):
             self.children.add(node_id)
 
-    def remove_branch(self, path_to_branch: list[Hash]) -> None:
+    def remove_branch(self, path_to_branch: list[Hash]) -> DecisionTreeNode:
+        path_to_branch: list[int] = parse_state_path(path_to_branch)
         parent = self.tree
         for key in path_to_branch[:-1]:
             for child in parent.children:
@@ -274,7 +279,7 @@ class DecisionTreeMixin:
 
         for idx, val in enumerate(values):
             wildcard: DecisionTreeNode = None
-            val = calc_hash(val)
+            val = get_key_hash(val)
 
             for child in node.children:
                 if child.key == 0:

@@ -815,13 +815,7 @@ def create_boss_bgm(
             track_transition=track_transitions[i],
         )
 
-        if phase == 0:
-            # No need to add a new path, just adjust the default path
-            boss_msc.select_child([phase]).node_id = phase_nodes[0].id
-            boss_msc.children.add(phase_nodes[0].id)
-        else:
-            boss_msc.add_branch([phase], phase_nodes[0])
-        
+        boss_msc.add_branch([phase], phase_nodes[0])
         phase_masters.append(phase_nodes[0])
         new_nodes.extend(phase_nodes)
 

@@ -15,6 +15,7 @@ from yonder.types import (
 )
 from yonder.types.base_types import RTPC, DecisionTreeNode, RTPCGraphPoint
 from yonder.enums import CurveInterpolation
+from yonder.types.serialization import verify_values
 
 
 # === Properties ========================================================
@@ -93,7 +94,6 @@ def test_rtpc_y_value():
 
 @pytest.fixture
 def msc() -> MusicSwitchContainer:
-    # Inserting arguments into an empty tree creates an all-wildcard path to node 0
     return MusicSwitchContainer.new(
         1,
         [("group_a", GroupType.State), ("group_b", GroupType.State)],
@@ -101,6 +101,7 @@ def msc() -> MusicSwitchContainer:
             (["a1", "b1"], 10),
             (["a1", "*"], 11),
             (["a2", "b2"], 12),
+            (["*", "*"], 13),
         ],
     )
 
@@ -111,19 +112,26 @@ def test_tree_branches(msc: MusicSwitchContainer):
     assert msc.does_branch_exist(["*", "*"])
     assert not msc.does_branch_exist(["a2", "*"])
     assert not msc.does_branch_exist(["a1"])
-    assert msc.children.items == [10, 11, 12]
+    assert msc.children.items == [10, 11, 12, 13]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: insert_argument on an empty tree creates an all-wildcard path to "
-    "node 0, so MusicSwitchContainer.new cannot add a fallback branch",
-)
 def test_tree_new_with_fallback_branch():
     msc = MusicSwitchContainer.new(
         1, [("group_a", GroupType.State)], [(["a1"], 10), (["*"], 11)]
     )
+    assert msc.select_child(["a1"]).node_id == 10
     assert msc.select_child(["a2"]).node_id == 11
+    assert msc.get_flat_tree(string_keys=False) == {(calc_hash("a1"),): 10, (0,): 11}
+
+
+def test_tree_new_without_branches():
+    msc = MusicSwitchContainer.new(1, [("group_a", GroupType.State)])
+    assert msc.tree.children == []
+    assert msc.get_flat_tree() == {}
+
+
+def test_tree_select_child_by_hash(msc: MusicSwitchContainer):
+    assert msc.select_child([f"#{calc_hash('a1')}", "b1"]).node_id == 10
 
 
 def test_tree_add_existing_branch(msc: MusicSwitchContainer):
@@ -138,7 +146,7 @@ def test_tree_select_child(msc: MusicSwitchContainer):
     assert msc.select_child(["a1", "b1"]).node_id == 10
     assert msc.select_child(["a1", "b2"]).node_id == 11
     assert msc.select_child(["a2", "b2"]).node_id == 12
-    assert msc.select_child(["a3", "b1"]).node_id == 0
+    assert msc.select_child(["a3", "b1"]).node_id == 13
 
     with pytest.raises(ValueError):
         msc.select_child(["a1"])
@@ -153,14 +161,14 @@ def test_tree_select_child_without_wildcard(msc: MusicSwitchContainer):
 def test_tree_flat(msc: MusicSwitchContainer):
     a1, b1, a2, b2 = (calc_hash(x) for x in ("a1", "b1", "a2", "b2"))
     assert msc.get_flat_tree(string_keys=False) == {
-        (0, 0): 0,
+        (0, 0): 13,
         (a1, b1): 10,
         (a1, 0): 11,
         (a2, b2): 12,
     }
 
     flat = msc.get_flat_tree()
-    assert flat[("*", "*")] == 0
+    assert flat[("*", "*")] == 13
     assert len(flat) == 4
 
 
@@ -204,7 +212,7 @@ def test_tree_remove_argument(msc: MusicSwitchContainer):
     assert msc.select_child(["a1"]).node_id == 11
     # a2 had no wildcard branch to keep
     assert not msc.does_branch_exist(["a2"])
-    assert msc.select_child(["a2"]).node_id == 0
+    assert msc.select_child(["a2"]).node_id == 13
     msc.validate()
 
     with pytest.raises(ValueError):
@@ -228,33 +236,29 @@ def test_tree_remove_branch_by_hash(msc: MusicSwitchContainer):
     assert msc.does_branch_exist(["a1", "*"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: remove_branch does not convert string keys like add_branch does",
-)
 def test_tree_remove_branch_by_name(msc: MusicSwitchContainer):
-    msc.remove_branch(["a1", "b1"])
+    branch = msc.remove_branch(["a1", "b1"])
+    assert branch.node_id == 10
     assert not msc.does_branch_exist(["a1", "b1"])
+    assert msc.does_branch_exist(["a1", "*"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: DialogueEvent.get_tree_size overrides the mixin without returning",
-)
 def test_dialogue_event_tree_size():
-    assert DialogueEvent.new(1, None).get_tree_size() == 1
+    evt = DialogueEvent.new(1, None)
+    assert evt.get_tree_size() == 1
+
+    evt.insert_argument(0, "group_a")
+    evt.add_branch(["a1"], 10)
+    evt.add_branch(["a2"], 11)
+    assert evt.get_tree_size() == 3
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: DialogueEvent uses DecisionTreeMixin.add_branch, which requires "
-    "a children attribute it does not have",
-)
 def test_dialogue_event_add_branch():
     evt = DialogueEvent.new(1, None)
     evt.insert_argument(0, "group_a")
     evt.add_branch(["a1"], 10)
     assert evt.select_child(["a1"]).node_id == 10
+    verify_values(evt, True)
 
 
 # === States ============================================================
