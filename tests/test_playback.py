@@ -24,10 +24,6 @@ def demo(empty_bank: Soundbank, tmp_path: Path, monkeypatch):
     return nodes
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: segments without a duration (e.g. new ones) divide by zero",
-)
 def test_segment_without_duration(empty_bank: Soundbank, demo, pyo_server):
     seg: MusicSegment = demo["seg"]
     seg.duration = 0.0

@@ -176,6 +176,22 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         if not missing_ok:
             raise ValueError(f"Marker {mid} not found")
 
+    def _get_play_duration(self, ctx: PlayContext) -> float:
+        if self.duration > 0:
+            return self.duration
+
+        # New segments have no duration yet, use their tracks instead
+        tracks = [ctx.bank.get(cid) for cid in self.children.items]
+        return max(
+            (t.duration for t in tracks if hasattr(t, "duration")), default=0.0
+        )
+
+    def _get_clock_freq(self, ctx: PlayContext) -> float:
+        # The clock runs once per segment. Without a duration it never completes,
+        # so the segment plays until stopped
+        duration = self._get_play_duration(ctx)
+        return 1000 / duration if duration > 0 else 0.0
+
     def _build_pyo(self, my_pyo: PlaybackState) -> pyo.PyoObject:
         ctx = my_pyo.ctx
         out = []
@@ -185,7 +201,7 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             if child:
                 out.append(child.pyo(ctx).output)
 
-        my_pyo.cache["clock"] = pyo.Phasor(1000 / self.duration).stop()
+        my_pyo.cache["clock"] = pyo.Phasor(self._get_clock_freq(ctx)).stop()
         if out:
             return sum(out)
 
@@ -206,7 +222,7 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         # segments have a fixed duration independent from their tracks' duration
         clock: pyo.Phasor = my_pyo.cache["clock"]
         offset = my_pyo.cache.get("pause_time", 0.0)
-        clock.freq = 1000 / self.duration
+        clock.freq = self._get_clock_freq(ctx)
         clock.phase = offset
 
         self.register_end_trigger(ctx, self._on_segment_end, fire_on_loop=True)
@@ -275,7 +291,8 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
                     obj.stop()
 
         # Trigger when this segment is only x seconds away from its end
-        th = (self.duration - abs(before)) / self.duration
+        duration = self._get_play_duration(ctx)
+        th = (duration - abs(before)) / duration if duration > 0 else 1.0
         clock: pyo.Phasor = my_pyo.cache["clock"]
         trigger_signal = pyo.Thresh(clock, threshold=th)
         cb_objects.append(trigger_signal)
