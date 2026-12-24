@@ -258,9 +258,13 @@ class Soundbank:
         return max(candidates, key=lambda f: f.stat().st_size, default=None)
 
     def delete_unused_wems(self) -> None:
-        used = set(self.sound_sources())
+        used = {source_id for source_id, _ in self.sound_sources()}
         removed = []
         for f in self.wems():
+            # Wems are named after their source ID, leave anything else alone
+            if not f.stem.isdigit():
+                continue
+
             wem = int(f.stem)
             if wem not in used:
                 removed.append(wem)

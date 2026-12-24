@@ -548,16 +548,13 @@ def test_sound_sources(small: SmallBank):
     assert set(sources) == {(11002, SourceType.Embedded), (11003, SourceType.Embedded)}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: delete_unused_wems compares wem IDs against (source_id, source_type) "
-    "tuples and therefore deletes every wem",
-)
 def test_delete_unused_wems(small: SmallBank):
     used = _make_wem(small.bnk.bnk_dir / "11002.wem")
     unused = _make_wem(small.bnk.bnk_dir / "99999.wem")
+    other = _make_wem(small.bnk.bnk_dir / "not_a_source.wem")
 
     small.bnk.delete_unused_wems()
 
     assert not unused.exists()
     assert used.exists()
+    assert other.exists()
