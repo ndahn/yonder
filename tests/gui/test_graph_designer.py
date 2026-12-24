@@ -99,3 +99,18 @@ def test_designer_template_ids(designer, tmp_path):
     # Like any other new node, not a dpg item counter that is the same every session
     for node in designer.created:
         assert node.id >= 2**24, node
+
+
+def test_designer_music_segment_duration(designer, tmp_path):
+    from yonder.gui.designer import get_templates
+    from yonder.types import MusicSegment
+
+    get_templates()["Music"](designer, designer._bnk)
+    configure_nodes(designer, tmp_path)
+    click(designer.tag, "Create")
+
+    segments = [n for n in designer.created if isinstance(n, MusicSegment)]
+    assert len(segments) == 2
+    for segment in segments:
+        # The test wems are 1s long
+        assert segment.duration == pytest.approx(1000.0, abs=1.0)

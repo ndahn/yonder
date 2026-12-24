@@ -31,12 +31,15 @@ class MSNode(GraphDesignerNode):
 
     @property
     def duration(self) -> float:
-        dur = 0.0
-        for node in self._output_map.values():
-            if node.node_type == MusicTrack:
-                dur += node.duration
-
-        return dur
+        """Length of the longest connected track in seconds, tracks play in parallel."""
+        return max(
+            (
+                n.duration
+                for n in self._output_map.values()
+                if n.node_type is MusicTrack
+            ),
+            default=0.0,
+        )
 
     def build_body(self) -> None:
         dpg.add_text("0.0s total", tag=self._wtag("duration"))
@@ -100,12 +103,15 @@ class MSNode(GraphDesignerNode):
         tracks = [track for key, track in output_map.items() if key.startswith("Track")]
         markers = {m.id: m.position for m in self._segment.markers}
 
-        return MusicSegment.new(
+        segment = MusicSegment.new(
             self.node_id(),
             tracks,
             markers=markers,
             props=self.properties,
             parent=parent,
         )
+        # The tracks don't exist yet, so this can't be taken from them
+        segment.duration = self.duration * 1000
+        return segment
 
     # === DPG callbacks =================================================
