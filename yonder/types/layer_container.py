@@ -196,7 +196,7 @@ class LayerContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             other = other.id
 
         self.children.add(int(other))
-        
+
         if layer_id:
             self.assign_layer(other, layer_id)
 
@@ -271,9 +271,14 @@ class LayerContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
                 for layer in layers:
                     for info in layer.associated_children:
                         if info.associated_child_id == child_id:
-                            x = ctx.rtpc_x.get(layer.rtpc_id)
-                            y = eval_curve(info.graph_points, x)
-                            val += y
+                            # Children without a curve keep their volume. Unset
+                            # rtpcs read 0 like everywhere else, the actual
+                            # defaults live in the init bank
+                            if info.graph_points:
+                                x = ctx.rtpc_x.get(layer.rtpc_id, 0.0)
+                                val += eval_curve(info.graph_points, x)
+                            else:
+                                val += 1.0
                             break
             else:
                 val = 1
