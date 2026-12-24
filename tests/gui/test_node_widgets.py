@@ -712,3 +712,99 @@ def test_rtpc_unknown_parameter(demo: Soundbank, dpg_ctx):
     # E.g. from a newer game version
     snd.rtpcs.append(RTPC(id=demo.new_id(), param_id=1000))
     NodePanel(demo, snd)
+
+
+# === State chunks ===
+
+
+@pytest.fixture
+def stateful(demo: Soundbank) -> HIRCNode:
+    """The actor mixer controlling a property through states."""
+    return next(n for n in demo if hasattr(n, "states") and n.states.state_group_chunks)
+
+
+def states_widget(panel: NodePanel):
+    from yonder.gui.widgets import DpgItem
+    from yonder.gui.widgets.states_table import add_states_table
+
+    for item in find_items(f"{panel.tag}/states", type="mvChildWindow"):
+        inst = DpgItem.get_instance(item)
+        if isinstance(inst, add_states_table):
+            return inst
+
+    raise AssertionError("No states table")
+
+
+def test_states_add_property(demo: Soundbank, stateful, dpg_ctx):
+    from yonder.enums import PropID
+
+    panel = NodePanel(demo, stateful)
+    widget = states_widget(panel)
+    count = len(stateful.states.state_property_info)
+
+    click(widget._t("properties_table") + "/table", "+ Property")
+    assert len(stateful.states.state_property_info) == count + 1
+
+    # Change which property is controlled
+    combo = find_items(widget._t("properties_table") + "/table", type="mvCombo")[-2]
+    free = dpg.get_item_configuration(combo)["items"]
+    trigger(combo, free[0])
+    assert stateful.states.state_property_info[-1].property == PropID[free[0]]
+
+    checkbox = find_items(widget._t("properties_table") + "/table", type="mvCheckbox")[
+        -1
+    ]
+    trigger(checkbox, True)
+    assert stateful.states.state_property_info[-1].in_db == 1
+
+
+def test_states_add_group_and_value(demo: Soundbank, stateful, dpg_ctx):
+    panel = NodePanel(demo, stateful)
+    widget = states_widget(panel)
+    groups = len(stateful.states.state_group_chunks)
+
+    click(widget._t("states_table") + "/table", "+ State Group")
+    assert len(stateful.states.state_group_chunks) == groups + 1
+
+    group = stateful.states.state_group_chunks[-1]
+    buttons = find_items(
+        widget._t("states_table") + "/table", label="+ State Value", type="mvButton"
+    )
+    trigger(buttons[-1], set_value=False)
+    assert len(group.states) == 1
+
+
+def test_states_remove_property(demo: Soundbank, stateful, dpg_ctx):
+    from yonder.enums import PropID
+    from dpg_helpers import click_remove, find_dialog
+    from yonder.types.base_types import AkState
+
+    # A state value without a state node yet
+    stateful.states.state_group_chunks[0].states.append(AkState())
+    state = demo[stateful.states.state_group_chunks[0].states[0].state_instance_id]
+    assert state.has_param_for(PropID.Volume)
+
+    panel = NodePanel(demo, stateful)
+    widget = states_widget(panel)
+    click_remove(widget._t("properties_table") + "/table", 0)
+    click(find_dialog("Remove the property"), "All")
+
+    assert not stateful.states.state_property_info
+    assert not state.has_param_for(PropID.Volume)
+
+
+def test_states_override(demo: Soundbank, stateful, dpg_ctx):
+    from yonder.enums import PropID
+
+    state = demo[stateful.states.state_group_chunks[0].states[0].state_instance_id]
+    panel = NodePanel(demo, stateful)
+    widget = states_widget(panel)
+    table = widget._t("states_table") + "/table"
+
+    (checkbox,) = find_items(table, type="mvCheckbox")
+    trigger(checkbox, False)
+    assert not state.has_param_for(PropID.Volume)
+    trigger(checkbox, True)
+    (value,) = find_items(table, type="mvInputFloat")
+    trigger(value, -12.0)
+    assert state.get_param(PropID.Volume) == -12.0

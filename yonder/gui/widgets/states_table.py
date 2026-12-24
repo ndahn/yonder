@@ -155,7 +155,7 @@ class add_states_table(StateMixin, DpgItem):
                 string_label=label,
                 width=120,
             )
-        
+
         self._popups.append(popup)
 
     # === Properties ======================================================
@@ -164,8 +164,9 @@ class add_states_table(StateMixin, DpgItem):
         dpg.add_combo(
             [p.name for p in self.get_free_properties()],
             default_value=prop.property.name,
+            # Refresh so the other rows no longer offer the property
             callback=self._make_setter(
-                prop, "property", lambda s: PropID[s], self.refresh
+                prop, "property", lambda s: PropID[s], lambda *_: self.refresh()
             ),
             width=-1,
             user_data=idx,
