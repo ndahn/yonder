@@ -44,6 +44,17 @@ def test_editor_add_branch_sets_parent(demo: Soundbank, editor):
     assert demo.verify() <= 1
 
 
+def test_editor_add_branch_moves_node(demo: Soundbank, editor):
+    msc, mrsc, seg = demo[2010], demo[2011], demo[2012]
+
+    editor._on_state_path_created(None, ["yonder_music_b"], seg.id)
+    assert seg.parent == msc.id
+    assert seg.id not in mrsc.children
+
+    demo.solve()
+    assert demo.verify() <= 1
+
+
 def test_editor_delete_branch(demo: Soundbank, editor):
     msc = demo[2010]
     ((path, branch),) = [

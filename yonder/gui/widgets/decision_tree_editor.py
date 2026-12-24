@@ -414,10 +414,12 @@ class add_decision_tree_editor(DpgItem):
             node = self._bnk.get(node_id)
 
         if node and hasattr(node, "parent") and node.parent != self.owner.id:
-            if node.parent:
-                logger.warning(
-                    f"{node} is already parented to {node.parent} and will be detached"
-                )
+            # A node has only one parent, which would otherwise still list it
+            old_parent = self._bnk.get(node.parent)
+            if old_parent and hasattr(old_parent, "detach"):
+                logger.warning(f"Detached {node} from its parent {old_parent}")
+                old_parent.detach(node)
+
             node.parent = self.owner.id
 
         self.regenerate()
