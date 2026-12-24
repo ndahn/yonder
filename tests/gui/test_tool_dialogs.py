@@ -80,6 +80,7 @@ def test_export_sounds_failures(
     assert message(dlg) == f"Exported {len(sources) - 1}, 1 failed"
     assert dlg.opened == [out_dir]
 
+
 def test_export_sounds_validation(export_dialog, demo_bank_path, file_dialogs):
     dlg = export_dialog
     click(dlg.tag, "Yoink!")
@@ -213,6 +214,7 @@ def test_convert_wavs_keeps_originals(convert_dialog, file_dialogs, wavs):
         "This would overwrite the original wave files, choose another output directory"
     )
 
+
 def test_convert_wavs_validation(convert_dialog, file_dialogs, wavs):
     dlg = convert_dialog
     click(dlg.tag, "Beat it!")
@@ -275,3 +277,97 @@ def test_unmangle(unmangle, file_dialogs, tmp_path: Path):
         "cs_smain.bnk",
     ]
     assert not dpg.does_item_exist(dlg.tag)
+
+
+# === Mass transfer ===
+
+
+@pytest.fixture
+def transfer_dialog(dpg_ctx, demo_bank_path, tmp_path, monkeypatch):
+    from yonder.gui.dialogs import mass_transfer_dialog as module
+    from helpers import empty_bank_data
+
+    dst = Soundbank.from_dict(tmp_path / "dst" / "soundbank.json", empty_bank_data())
+    dst.json_path.parent.mkdir(parents=True)
+    dst.save()
+
+    repacked = []
+    monkeypatch.setattr(module, "repack_soundbank", lambda exe, d: repacked.append(d))
+    monkeypatch.setattr(module, "yay", lambda: None)
+
+    dlg = module.mass_transfer_dialog()
+    dlg.repacked = repacked
+    dlg.paths = (demo_bank_path, dst.json_path)
+    return dlg
+
+
+def ids_box(dlg, which: str) -> list[str]:
+    return dpg.get_value(dlg._t(f"{which}_ids")).splitlines()
+
+
+def test_mass_transfer(transfer_dialog, file_dialogs, gui_config, tmp_path):
+    dlg = transfer_dialog
+    src_path, dst_path = dlg.paths
+    gui_config.bnk2json_exe = str(tmp_path / "bnk2json")
+    (tmp_path / "bnk2json").touch()
+
+    click(dlg.tag, "Scotty, beam them!")
+    assert "source" in message(dlg)
+
+    pick_path(dlg.tag, "Source Soundbank", file_dialogs, str(src_path))
+    pick_path(dlg.tag, "Destination Soundbank", file_dialogs, str(dst_path))
+
+    click(dlg.tag, "Select New")
+    assert sorted(ids_box(dlg, "source")) == [
+        "Play_m123456789",
+        "Play_s123456789",
+        "Stop_s123456789",
+    ]
+    assert ids_box(dlg, "dest") == ids_box(dlg, "source")
+
+    # Implicit names are resolved to their play and stop events
+    trigger(dlg._t("source_ids"), "s123456789")
+    trigger(dlg._t("dest_ids"), "s987654321")
+    trigger(dlg._t("skip_known_objects"), False)
+    click(dlg.tag, "Scotty, beam them!")
+    assert not message(dlg)
+
+    dst = Soundbank.load(dst_path)
+    assert "Play_s987654321" in dst
+    assert "Stop_s987654321" in dst
+    assert "Play_s123456789" not in dst
+    assert dlg.repacked == [dst.bnk_dir]
+
+    # Again, now that they exist
+    click(dlg.tag, "Scotty, beam them!")
+    assert "already exists" in message(dlg)
+
+
+def test_mass_transfer_editing(transfer_dialog, file_dialogs):
+    dlg = transfer_dialog
+    src_path, dst_path = dlg.paths
+    pick_path(dlg.tag, "Source Soundbank", file_dialogs, str(src_path))
+    pick_path(dlg.tag, "Destination Soundbank", file_dialogs, str(dst_path))
+
+    # Related events are pulled in
+    trigger(dlg._t("source_ids"), "Play_s123456789")
+    trigger(dlg._t("dest_ids"), "Play_s1")
+    click(dlg.tag, "Collect Events")
+    assert ids_box(dlg, "source") == ["Play_s123456789", "Stop_s123456789"]
+    assert ids_box(dlg, "dest") == ["Play_s1", "Stop_s123456789"]
+
+    click(dlg.tag, "Swap IDs")
+    assert ids_box(dlg, "source") == ["Play_s1", "Stop_s123456789"]
+    click(dlg.tag, "Swap IDs")
+
+    # Unbalanced or mixed names are refused
+    trigger(dlg._t("dest_ids"), "s1")
+    click(dlg.tag, "Scotty, beam them!")
+    assert message(dlg)
+    trigger(dlg._t("source_ids"), "Play_s123456789")
+    click(dlg.tag, "Scotty, beam them!")
+    assert "explicit" in message(dlg)
+
+    src_before = dlg._src_bnk
+    click(dlg.tag, "Swap Banks")
+    assert dlg._dst_bnk is src_before
