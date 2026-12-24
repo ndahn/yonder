@@ -490,6 +490,25 @@ class Soundbank:
 
         return default
 
+    def move_node(self, node: HIRCNode, new_parent: HIRCNode) -> None:
+        """Attach a node to a new parent and detach it from its previous one."""
+        if not hasattr(new_parent, "children"):
+            raise ValueError(f"{new_parent} cannot have children")
+
+        # Attaching changes the parent
+        old_parent = self.get_parent(node)
+
+        if hasattr(new_parent, "attach"):
+            new_parent.attach(node)
+        else:
+            new_parent.children.add(node.id)
+
+        if old_parent and old_parent is not new_parent:
+            if hasattr(old_parent, "detach"):
+                old_parent.detach(node.id)
+            elif hasattr(old_parent, "children"):
+                old_parent.children.remove(node.id, missing_ok=True)
+
     def get_parent_chain(self, entrypoint: HIRCNode) -> list[int]:
         """Go up in the HIRC from the specified entrypoint and collect all node IDs along the way until we reach the top."""
         if not hasattr(entrypoint, "parent"):

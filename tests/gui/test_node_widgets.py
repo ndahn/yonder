@@ -101,3 +101,51 @@ def test_switch_container_remove_node(demo: Soundbank, dpg_ctx):
     assert nid in sc.children
     demo.solve()
     assert demo.verify() <= 1
+
+
+# === Hierarchy ===
+
+
+def row_widgets(anchor: str, type: str) -> list[int | str]:
+    """Widgets in the same row as the given text item."""
+    return find_items(dpg.get_item_parent(anchor), type=type)
+
+
+def text_input_of(anchor: str) -> int | str:
+    (inp,) = [
+        i
+        for i in row_widgets(anchor, "mvInputText")
+        if str(dpg.get_item_alias(i)).endswith("/text_input")
+    ]
+    return inp
+
+
+def test_change_parent(demo: Soundbank, dpg_ctx):
+    snd = demo[1002]
+    old_parent = demo[1001]
+    new_parent = demo[1020]
+
+    panel = NodePanel(demo, snd)
+    trigger(text_input_of(f"{panel.tag}/parent_is"), str(new_parent.id))
+
+    assert snd.parent == new_parent.id
+    assert snd.id in new_parent.children
+    assert snd.id not in old_parent.children
+    assert panel.structure_changed
+    demo.solve()
+    assert demo.verify() <= 1
+
+
+def test_change_parent_invalid(demo: Soundbank, dpg_ctx, logged_errors):
+    snd = demo[1002]
+    old_parent = demo[1001]
+    evt = next(n for n in demo if n.type_name == "Event")
+
+    panel = NodePanel(demo, snd)
+    trigger(text_input_of(f"{panel.tag}/parent_is"), str(evt.id))
+
+    # Nothing changed
+    assert snd.parent == old_parent.id
+    assert snd.id in old_parent.children
+    assert logged_errors
+    logged_errors.clear()

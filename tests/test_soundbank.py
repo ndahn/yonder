@@ -476,6 +476,26 @@ def test_solve_orders_references_first(small: SmallBank):
     assert all(isinstance(n, Event) for n in list(bnk)[-2:])
 
 
+def test_move_node(small: SmallBank):
+    snd = small.sounds[0]
+    small.bnk.move_node(snd, small.amx)
+
+    assert snd.parent == small.amx.id
+    assert snd.id in small.amx.children
+    assert snd.id not in small.rsc.children
+    assert snd.id not in [p.play_id for p in small.rsc.playlist.items]
+    small.bnk.solve()
+    assert small.bnk.verify() == 0
+
+
+def test_move_node_invalid_parent(small: SmallBank):
+    snd = small.sounds[0]
+    with pytest.raises(ValueError):
+        small.bnk.move_node(snd, small.event)
+
+    assert snd.parent == small.rsc.id
+    assert snd.id in small.rsc.children
+
 def test_verify_clean(small: SmallBank):
     small.bnk.solve()
     assert small.bnk.verify() == 0

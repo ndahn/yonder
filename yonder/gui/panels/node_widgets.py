@@ -166,16 +166,30 @@ def create_node_widgets(
                                 textbox_width=240,
                             )
 
-                    def on_parent_changed() -> None:
-                        if hasattr(parent_node, "children"):
-                            parent_node.children.remove(node.id, missing_ok=True)
+                    def on_parent_changed(
+                        sender: str, new_parent: HIRCNode | int, cb_user_data: Any
+                    ) -> None:
+                        new_parent = bnk.get(new_parent, new_parent)
+                        if isinstance(new_parent, HIRCNode):
+                            try:
+                                bnk.move_node(node, new_parent)
+                            except ValueError as e:
+                                logger.error(str(e))
+                        else:
+                            logger.error(f"Node {new_parent} not found")
 
+                        # Also shows the previous parent again if this failed
                         on_structure_changed()
 
                     with dpg.group(horizontal=True):
                         dpg.add_text("Parent:    ", tag=f"{tag}/parent_is", bullet=True)
-                        add_node_link(
-                            bnk, parent_node, on_parent_changed, on_node_selected
+                        add_select_node(
+                            bnk,
+                            None,
+                            on_parent_changed,
+                            default=parent_node,
+                            jump_to=on_node_selected,
+                            textbox_width=240,
                         )
 
                 if hasattr(node, "children"):
