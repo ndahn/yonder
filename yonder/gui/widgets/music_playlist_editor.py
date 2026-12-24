@@ -145,9 +145,7 @@ class add_music_playlist_editor(DpgItem):
                         RandomMode.Shuffle if item.shuffle else RandomMode.Standard
                     ).name,
                     width=-1,
-                    callback=make_cb(
-                        "shuffle", lambda v: 1 if v == RandomMode.Shuffle else 0
-                    ),
+                    callback=make_cb("shuffle", lambda v: RandomMode[v].value),
                 )
 
             # Common properties
