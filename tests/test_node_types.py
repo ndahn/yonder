@@ -459,6 +459,20 @@ def test_mrsc_add_playlist_item():
         MusicRandomSequenceContainer.new(2).add_playlist_item(100, 10, parent=5)
 
 
+def test_mrsc_attach():
+    mrsc = MusicRandomSequenceContainer.new(1)
+    root = mrsc.add_playlist_item(100, 0)
+    mrsc.add_playlist_item(101, 10, parent=root)
+    segment = MusicSegment(11)
+
+    mrsc.attach(segment)
+    assert segment.parent == 1
+    assert 11 in mrsc.children
+    # Below the root like the others
+    assert [n.item.segment_id for n in mrsc.get_playlist_tree().leaves()] == [10, 11]
+    assert len({p.playlist_item_id for p in mrsc.playlist_items}) == 3
+
+
 # === Music transitions =================================================
 
 
