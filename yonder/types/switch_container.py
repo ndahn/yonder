@@ -157,6 +157,17 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
         self.children.add(other)
 
+    def set_switch_nodes(self, switch: str | int, nodes: list[int | HIRCNode]) -> None:
+        """Replace the nodes played for a switch value. New nodes are attached, removed
+        nodes stay children of this container, like unassigned children in Wwise."""
+        switch = calc_hash(switch)
+        for group in self.switch_groups:
+            if group.switch_id == switch:
+                group.nodes.clear()
+
+        for node in nodes:
+            self.attach(node, switch)
+
     def detach(self, other: int | HIRCNode) -> None:
         if isinstance(other, HIRCNode):
             other = other.id

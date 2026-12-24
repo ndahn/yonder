@@ -190,6 +190,21 @@ def test_switch_container_new_without_states():
     verify_values(sc, True)
 
 
+def test_switch_container_set_switch_nodes():
+    sc = SwitchContainer.new(1, "group", {"state_a": [10, 11]})
+    snd = Sound.new(12)
+    sc.set_switch_nodes("state_a", [11, snd])
+    sc.set_switch_nodes("state_b", [10])
+
+    assert sc.get_nodes_for_switch("state_a") == [11, 12]
+    assert sc.get_nodes_for_switch("state_b") == [10]
+    # New nodes become children
+    assert snd.parent == 1
+    assert sc.children.items == [10, 11, 12]
+    assert sorted(p.node_id for p in sc.switch_params) == [10, 11, 12]
+    verify_values(sc, True)
+
+
 def test_switch_container_new_with_node_types():
     sc = SwitchContainer.new(1, "group", {"state_a": Sound.new(10)})
     verify_values(sc, True)

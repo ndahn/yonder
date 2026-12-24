@@ -1736,9 +1736,10 @@ def _create_attributes_switchcontainer(
     def on_switch_nodes_changed(
         sender: str, switch_nodes: list[HIRCNode | int], switch: SwitchPackage
     ) -> None:
-        switch.nodes = [
-            n.id if isinstance(n, HIRCNode) else int(n) for n in switch_nodes
-        ]
+        # Rows without a selected node are 0. Typed IDs are resolved so that
+        # attaching can set their parent
+        nodes = [bnk.get(n, n) if isinstance(n, int) else n for n in switch_nodes]
+        node.set_switch_nodes(switch.switch_id, [n for n in nodes if n != 0])
         on_node_changed(base_tag, node, user_data)
 
     empty = []
