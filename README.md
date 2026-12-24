@@ -30,6 +30,29 @@ Yonder was originally written as a library providing classes and functions to ma
 
 To get started, I suggest you take a look at the code in [convenience.py](yonder/convenience.py) which will cover a lot of the functionality. The most central code parts can be found in the [soundbank.py](yonder/types/soundbank.py), [node.py](yonder/types/base_types.py), and [hirc_node.py](yonder/types/hirc_node.py) units. I did not add proper documentation (yet), so if you need help, feel free to reach out.
 
+## Running Tests
+The test suite lives in [tests/](tests/) and uses pytest. From the repository root:
+
+```
+pip install -e .[test]
+pytest
+```
+
+Known bugs are covered by tests marked as expected failures (`xfail`). Use `pytest -rx` to list them along with their reasons. Once a bug is fixed its test will fail as `XPASS(strict)`, at which point the marker should be removed.
+
+Some tests run on real soundbanks. Since game data cannot be included in the repository, these are skipped unless the `YONDER_TEST_BANKS` environment variable points to unpacked banks. Each entry may be a `soundbank.json`, an unpacked bank folder, or a folder containing unpacked banks. Separate multiple entries with `;` on Windows and `:` on Linux.
+
+```
+# Linux
+YONDER_TEST_BANKS=path/to/sd/cs_c5070:path/to/sd/cs_smain pytest tests/test_real_banks.py
+
+# Windows (PowerShell)
+$env:YONDER_TEST_BANKS="path\to\sd\cs_c5070;path\to\sd\cs_smain"
+pytest tests/test_real_banks.py
+```
+
+Large banks like `cs_main` can take several minutes to load.
+
 ## A Word on AI
 95% of Yonder was written by me by hand without the help of any AI tools. The remaining 5% are some of the more tedious widgets and some of the audio math that I lack understanding of. I don't expect others to do the same, but the least you can do is make a [conscious decision](CONTRIBUTING.AI.md) on what to let AI do for you.
 
