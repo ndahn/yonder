@@ -151,7 +151,7 @@ def test_sound_loops(audio, bank):
 
 def test_sound_trims(audio, bank):
     # Trims are in ms, a quarter second off each end
-    snd = make_sound(bank, 1000, 440, TrimInTime=250.0, TrimOutTime=-250.0)
+    snd = make_sound(bank, 1000, 440, TrimInTime=250.0, TrimOutTime=250.0)
     ctx = PlayContext(bank)
 
     snd.play(ctx)

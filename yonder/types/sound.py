@@ -130,9 +130,9 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             hpf_cents=ctx.get_effective_hpf(),
             lpf_cents=ctx.get_effective_lpf(),
             pitch_cents=props.get(PropID.Pitch, 0.0),
-            # Trims are in ms, the sign of the end trim isn't known
+            # Trims are in ms, the end trim is presumably positive
             begin_trim=props.get(PropID.TrimInTime, 0.0) / 1000,
-            end_trim=abs(props.get(PropID.TrimOutTime, 0.0)) / 1000,
+            end_trim=props.get(PropID.TrimOutTime, 0.0) / 1000,
             loop_start=props.get(PropID.LoopStart, 0.0) / 1000,
             loop_end=props.get(PropID.LoopEnd, 0.0) / 1000,
             xfade=props.get(PropID.LoopCrossfadeDuration, 50.0) / 1000,
