@@ -143,7 +143,6 @@ def offered_nodes(root: int | str, index: int = -1) -> set[int]:
 def test_change_actor_mixer(demo: Soundbank, dpg_ctx):
     from yonder.gui.widgets import DpgItem
     from yonder.types import ActorMixer
-    from yonder.gui.dialogs.edit_markers_dialog import edit_markers_dialog
     from dpg_helpers import new_windows
 
     old_amx, new_amx = demo.query(node_type=ActorMixer)

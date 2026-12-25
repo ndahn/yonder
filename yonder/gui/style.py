@@ -4,6 +4,8 @@ import colorsys
 from functools import cache
 from dearpygui import dearpygui as dpg
 
+from yonder.types import HIRCNode
+
 
 class RGBA(tuple):
     def __new__(
@@ -505,8 +507,6 @@ class HighContrastColorGenerator:
 
         return next(self)
 
-
-from yonder.types import HIRCNode
 
 _colorgen = HighContrastColorGenerator(0.5, hue_step=0.2573, saturation=0.52)
 for tp in HIRCNode.__subclasses__():

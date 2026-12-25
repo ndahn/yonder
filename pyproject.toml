@@ -41,3 +41,9 @@ test = ["pytest>=8.0"]
 testpaths = ["tests"]
 pythonpath = ["tests"]
 xfail_strict = true
+
+[tool.ruff.lint.per-file-ignores]
+# Packages re-export their modules' contents
+"__init__.py" = ["F401"]
+# pyo's environment has to be set up before importing anything
+"yonder/__init__.py" = ["E402"]

@@ -3,24 +3,26 @@ from typing import Literal, TYPE_CHECKING
 from pathlib import Path
 import shutil
 import subprocess
-
-# suppress pydub warning about ffmpeg/avconv, we don't need the encoder
 import warnings
-warnings.filterwarnings("ignore", message="^.*find ffmpeg or avconv.*$")
-
-# NOTE need to manually install audioop-lts
-from pydub import AudioSegment, silence
 
 from yonder.hash import calc_hash
 from yonder.util import logger
+
+# suppress pydub warning about ffmpeg/avconv, we don't need the encoder
+warnings.filterwarnings("ignore", message="^.*find ffmpeg or avconv.*$")
+
+# NOTE need to manually install audioop-lts
+from pydub import AudioSegment, silence  # noqa: E402
 
 if TYPE_CHECKING:
     from yonder import Soundbank
 
 
-WWISE_VORBIS_TAG = 0xFFFF        # wwise's private "packed vorbis" marker
+WWISE_VORBIS_TAG = 0xFFFF  # wwise's private "packed vorbis" marker
 WAVE_FORMAT_EXTENSIBLE = 0xFFFE  # standard ms tag; real codec is the subformat guid
-PCM_SUBFORMAT_GUID = bytes([1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71])
+PCM_SUBFORMAT_GUID = bytes(
+    [1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71]
+)
 
 
 def get_wem_id(wem_name: str | Path) -> int:
@@ -38,7 +40,7 @@ def get_wem_id(wem_name: str | Path) -> int:
                     return wem_id
             except ValueError:
                 pass
-        
+
     return calc_hash(wem_name)
 
 
@@ -85,7 +87,7 @@ def import_wems(bnk: Soundbank, wems: list[Path]) -> None:
 
 def get_wem_metadata(wem: Path) -> dict:
     filesize = wem.stat().st_size
-    
+
     with wem.open("rb") as f:
         if f.read(4) != b"RIFF":
             raise ValueError("Unexpected RIFF header")

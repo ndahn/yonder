@@ -765,7 +765,6 @@ class Soundbank:
             logger.warning("HIRC is not acyclic")
 
         # These will be appended at the very end
-        late_nodes: list[HIRCNode] = []
         events: list[Event] = []
         actions: list[Action] = []
 

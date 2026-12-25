@@ -991,10 +991,14 @@ class add_curves_table(DpgItem):
         super().__init__(tag)
 
         if not get_curve_label:
-            get_curve_label = lambda i: f"Curve #{i}"
+
+            def get_curve_label(i: int) -> str:
+                return f"Curve #{i}"
 
         if not get_axis_labels:
-            get_axis_labels = lambda i: ("x", "y")
+
+            def get_axis_labels(i: int) -> tuple[str, str]:
+                return ("x", "y")
 
         self._curves: list[GraphCurve] = list(initial_curves or [])
         self._curve_types = curve_types

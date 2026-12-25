@@ -43,7 +43,9 @@ class AMXNode(GraphDesignerNode):
             textbox_width=self.body_width,
             tag=self._wtag("amx_selector"),
         )
-        dpg.add_checkbox(label=µ("Custom"), callback=self._toggle_custom, tag=self._wtag("custom"))
+        dpg.add_checkbox(
+            label=µ("Custom"), callback=self._toggle_custom, tag=self._wtag("custom")
+        )
 
     @property
     def is_custom(self) -> bool:
@@ -166,8 +168,7 @@ class AMXNode(GraphDesignerNode):
 
             return None
 
-        # TODO aux sends
-        aux = self._connected(output_map, "Aux")
+        # TODO aux sends from self._connected(output_map, "Aux")
 
         ret = ActorMixer.new(
             self.node_id(),

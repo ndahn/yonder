@@ -143,10 +143,11 @@ def add_generic_widget(
             **kwargs,
         )
     elif value_type is Hash:
+        cb = None
         if callback:
-            cb = lambda s, a, u: callback(s, a[0], u)
-        else:
-            cb = None
+
+            def cb(s, a, u):
+                callback(s, a[0], u)
 
         add_hash_widget(
             hash_label=label,

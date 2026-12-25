@@ -143,7 +143,9 @@ def format_hierarchy(
     ret = ""
 
     if not to_line:
-        to_line = lambda p, s, n: f"{p}{s} {n}"
+
+        def to_line(p: str, s: str, n: HIRCNode | str) -> str:
+            return f"{p}{s} {n}"
 
     def delve(nid: Any, prefix: str):
         nonlocal ret
