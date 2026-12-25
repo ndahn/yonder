@@ -488,6 +488,16 @@ def test_move_node(small: SmallBank):
     assert small.bnk.verify() == 0
 
 
+def test_solve_after_moving_nodes(small: SmallBank):
+    # A new actor mixer comes before the container in a tree that doesn't know the move
+    new_amx = ActorMixer.new(small.bnk.new_id())
+    small.bnk.add_nodes(new_amx)
+    small.bnk.move_node(small.rsc, new_amx)
+
+    small.bnk.solve()
+    assert small.bnk.verify() == 0
+
+
 def test_move_node_invalid_parent(small: SmallBank):
     snd = small.sounds[0]
     with pytest.raises(ValueError):

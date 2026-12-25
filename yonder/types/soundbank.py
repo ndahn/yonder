@@ -758,6 +758,8 @@ class Soundbank:
     def solve(self) -> None:
         from yonder.types import Action, Event
 
+        # Edits like moving nodes don't update the tree
+        self.regenerate_tree()
         g = self.tree
         objects = []
 
