@@ -21,15 +21,20 @@ class WrongValueTypeError(RuntimeError):
         self.mismatches = mismatches
 
     def __str__(self):
+        def names(types: type | tuple[type]) -> str:
+            if isinstance(types, type):
+                return types.__name__
+            return " | ".join(getattr(t, "__name__", str(t)) for t in types)
+
         if len(self.fields) == 1:
             m = self.mismatches[0]
             return (
                 f"{self.obj}: field {self.fields[0]} does not match expected type"
-                f"(expected: {m[0].__name__}, is: {m[1].__name__})"
+                f"(expected: {names(m[0])}, is: {m[1].__name__})"
             )
         else:
             details = "\n".join(
-                f" - {f} (expected: {m[0].__name__}, is: {m[1].__name__})"
+                f" - {f} (expected: {names(m[0])}, is: {m[1].__name__})"
                 for f, m in zip(self.fields, self.mismatches)
             )
             return f"{self.obj}: multiple fields don't match their expected types:\n{details}"

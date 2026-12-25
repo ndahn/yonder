@@ -136,6 +136,11 @@ def test_verify_recurses_into_nested_dataclasses():
         verify_values(node, True)
 
 
+def test_verify_reports_union_mismatches(caplog):
+    verify_values(_Typed(maybe_float="x"), False)
+    assert "float | NoneType" in caplog.text
+
+
 def test_verify_checks_inherited_fields():
     @dataclass
     class _Derived(_Typed):
