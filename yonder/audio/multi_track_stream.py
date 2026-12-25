@@ -218,6 +218,8 @@ class MultiTrackStream(pyo.PyoObject):
             if not auto.graph_points or not 0 <= auto.clip_index < len(self._playlist):
                 continue
 
+            # Units guessed from vanilla banks: volume is in dB, fades are gain
+            # factors (0..1)
             if auto.auto_type == ClipAutomationType.Volume:
                 sig = self._follow_automation(auto, CurveScaling.DB, db_to_amp, 1.0)
                 gain_signal = gain_signal * sig
@@ -226,7 +228,6 @@ class MultiTrackStream(pyo.PyoObject):
                 ClipAutomationType.FadeIn,
                 ClipAutomationType.FadeOut,
             ):
-                # fades are already normalized to 0..1, no conversion needed
                 sig = self._follow_automation(auto, CurveScaling.None_, None, 1.0)
                 gain_signal = gain_signal * sig
 
