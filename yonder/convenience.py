@@ -574,7 +574,7 @@ def _setup_bgm(
         root_mrsc.add_playlist_item(
             bnk.new_id(),
             intro_seg.id,
-            loop_base=True,
+            loop_base=1,
             parent=playlist_root,
         )
 

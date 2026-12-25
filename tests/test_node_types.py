@@ -513,10 +513,13 @@ def test_mrsc_playlist_tree_inherits_ers_type():
 def test_mrsc_add_playlist_item():
     mrsc = MusicRandomSequenceContainer.new(1)
     root = mrsc.add_playlist_item(100, 0)
-    mrsc.add_playlist_item(101, 10, parent=root)
+    leaf = mrsc.add_playlist_item(101, 10, loop_base=3, parent=root)
 
     assert root.ers_type_enum == RandomSequenceMode.ContinuousSequence
     assert root.use_weight == 1
+    # 0 repeats forever
+    assert root.loop_base == 0
+    assert leaf.loop_base == 3
     assert [n.item.segment_id for n in mrsc.get_playlist_tree().leaves()] == [10]
 
     with pytest.raises(ValueError):

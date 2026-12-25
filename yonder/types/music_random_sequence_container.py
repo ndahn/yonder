@@ -228,7 +228,7 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
         use_weight: bool = False,
         shuffle: bool = False,
         avoid_repeat_count: int = 0,
-        loop_base: bool = False,
+        loop_base: int = 0,
         ers_type: RandomSequenceMode = RandomSequenceMode.Inherit,
         parent: int | MusicRanSeqPlaylistItem = 0,
     ) -> MusicRanSeqPlaylistItem:
@@ -246,6 +246,8 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             Whether to use weight when shuffling. Always True for the first playlist item.
         avoid_repeat : int, default=0
             Number of recent items to avoid repeating.
+        loop_base : int, default=0
+            How many times the item plays, 0 repeats it forever.
         ers_type : RandomSequenceMode, default=RandomSequenceMode.Inherit
             Playlist playback type.
         parent : int, default=0
@@ -273,7 +275,7 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             segment_id,
             playlist_item_id,
             ers_type=ers_type.value,
-            loop_base=1 if loop_base else 0,
+            loop_base=loop_base,
             weight=weight,
             use_weight=1 if use_weight else 0,
             avoid_repeat_count=avoid_repeat_count,
