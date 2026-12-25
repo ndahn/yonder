@@ -18,3 +18,5 @@
 
 ## Ideas
 - yonder bank: ship the vanilla actor mixer hierarchy, buses and rtpc defaults of each game as a stripped down bank, and generate a mod specific one when a mod ships its own cs_main or init bank.
+  Once these can be generated from game and mod files, `amx.json` and `gamesyncs.json` can be dropped.
+- Empty soundbank template: one generally useful actor mixer per use case (player, enemies, map environment, assets, music, voice, ...). Voice (vcmain) and Asset (cs_m61 or an aeg bank) nodes are needed in full to copy them from.
