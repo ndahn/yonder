@@ -285,6 +285,15 @@ class PlaybackMode(IntEnum):
     Sequence = 1
 
 
+class TransitionMode(IntEnum):
+    Disabled = 0
+    CrossFadeAmp = 1
+    CrossFadePower = 2
+    Delay = 3
+    SampleAccurate = 4
+    TriggerRate = 5
+
+
 class MusicTrackType(EnumWithUnknown):
     Normal = 0
     # Expected to also contain the following modes:

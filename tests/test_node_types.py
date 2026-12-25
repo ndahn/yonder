@@ -10,7 +10,9 @@ from yonder.enums import (
     CurveInterpolation,
     CurveScaling,
     GroupType,
+    PlaybackMode,
     PropID,
+    RandomMode,
     RandomSequenceMode,
     SourceType,
     SyncType,
@@ -156,10 +158,47 @@ def test_rsc_detach_removes_playlist_items():
     assert [p.play_id for p in rsc.playlist] == [11]
 
 
-def test_rsc_pick_random_child():
+def test_rsc_pick_next_child():
     rsc = RandomSequenceContainer.new(1, [10, 11])
-    idx, item = rsc.pick_random_child()
+    idx, item = rsc.pick_next_child()
     assert rsc.playlist[idx] is item
+
+
+def test_rsc_sequence_picks_in_order():
+    rsc = RandomSequenceContainer.new(
+        1, [10, 11, 12], playback_mode=PlaybackMode.Sequence
+    )
+    picks = [rsc.pick_next_child()[0] for _ in range(5)]
+    assert picks == [0, 1, 2, 0, 1]
+
+
+def test_rsc_random_avoids_repeats():
+    rsc = RandomSequenceContainer.new(1, [10, 11, 12], avoid_repeat_count=2)
+    picks = [rsc.pick_next_child()[0] for _ in range(30)]
+    # Each pick differs from the two before it
+    for i in range(2, len(picks)):
+        assert picks[i] not in picks[i - 2 : i]
+
+
+def test_rsc_shuffle_picks_everything_once():
+    rsc = RandomSequenceContainer.new(
+        1, [10, 11, 12, 13], random_mode=RandomMode.Shuffle
+    )
+    picks = [rsc.pick_next_child()[0] for _ in range(12)]
+    for i in range(0, 12, 4):
+        assert sorted(picks[i : i + 4]) == [0, 1, 2, 3]
+
+
+def test_rsc_continuous_flag():
+    rsc = RandomSequenceContainer.new(1)
+    # Vanilla containers are step containers
+    assert rsc.flags == 18
+    assert not rsc.continuous
+
+    rsc.continuous = True
+    assert rsc.flags == 26
+    rsc.continuous = False
+    assert rsc.flags == 18
 
 
 def test_switch_container_new():

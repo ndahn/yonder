@@ -14,7 +14,13 @@ from yonder import util
 from yonder.audio import PlayContext
 from yonder.audio.hirc_player import HIRCPlayer
 from yonder.audio.wavesignal import write_wav
-from yonder.enums import ClipAutomationType, GroupType, PropID, RandomSequenceMode
+from yonder.enums import (
+    ClipAutomationType,
+    GroupType,
+    PlaybackMode,
+    PropID,
+    RandomSequenceMode,
+)
 from yonder.hash import calc_hash
 from yonder.types import (
     Action,
@@ -277,6 +283,41 @@ def test_layer_container_volume_counts_once(audio, bank):
     rec = record(audio, lc, ctx, 0.5)
     assert rec.level(0.1, 0.5, 440) == pytest.approx(AMP / 2, rel=0.05)
     release(audio, lc, ctx)
+
+
+def test_continuous_container_loops_its_playlist(audio, bank):
+    rsc = RandomSequenceContainer.new(
+        1000, playback_mode=PlaybackMode.Sequence, loop_count=2
+    )
+    rsc.continuous = True
+    for nid, freq in ((1001, 440), (1002, 880)):
+        rsc.attach(make_sound(bank, nid, freq, duration=0.5))
+    bank.add_nodes(rsc)
+    ctx = PlayContext(bank)
+    ended = []
+
+    rsc.play(ctx)
+    rsc.register_end_trigger(ctx, lambda ctx: ended.append(True))
+    rec = record(audio, rsc, ctx, 2.4)
+    for start, freq in ((0.0, 440), (0.5, 880), (1.0, 440), (1.5, 880)):
+        assert rec.level(start + 0.1, start + 0.4, freq) == pytest.approx(AMP, rel=0.05)
+    assert rec.loudness(2.1, 2.4) < 1e-3
+    assert ended == [True]
+    release(audio, rsc, ctx)
+
+
+def test_continuous_container_repeats_one_item(audio, bank):
+    rsc = RandomSequenceContainer.new(1000, loop_count=3)
+    rsc.continuous = True
+    rsc.attach(make_sound(bank, 1001, 440, duration=0.5))
+    bank.add_nodes(rsc)
+    ctx = PlayContext(bank)
+
+    rsc.play(ctx)
+    rec = record(audio, rsc, ctx, 1.8)
+    assert rec.level(1.1, 1.4, 440) == pytest.approx(AMP, rel=0.05)
+    assert rec.loudness(1.6, 1.8) < 1e-3
+    release(audio, rsc, ctx)
 
 
 def test_children_dont_inherit_loops(audio, bank):

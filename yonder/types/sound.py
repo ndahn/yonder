@@ -199,6 +199,11 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             if not state:
                 return
 
+            # A trigger registered from within another end callback still sees
+            # that end, even though the stream has started over by then
+            if before == 0 and stream.isPlaying():
+                return
+
             callback(state.ctx)
             num_trig += 1
 
