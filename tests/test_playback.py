@@ -263,13 +263,16 @@ def test_layer_container_plays_all_children(audio, bank):
     release(audio, lc, ctx)
 
 
-def test_container_volume_counts_once_after_updates(audio, bank):
+def test_layer_container_volume_counts_once(audio, bank):
     lc = LayerContainer.new(1000, props={PropID.Volume: -6.0206})
     lc.attach(make_sound(bank, 1001, 440, Loop=0))
     bank.add_nodes(lc)
     ctx = PlayContext(bank)
 
     lc.play(ctx)
+    rec = record(audio, lc, ctx, 0.5)
+    assert rec.level(0.1, 0.5, 440) == pytest.approx(AMP / 2, rel=0.05)
+
     lc.update_playback(ctx)
     rec = record(audio, lc, ctx, 0.5)
     assert rec.level(0.1, 0.5, 440) == pytest.approx(AMP / 2, rel=0.05)

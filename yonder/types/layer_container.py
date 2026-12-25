@@ -250,6 +250,7 @@ class LayerContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
         self.update_playback(ctx)
 
+        ctx = my_pyo.ctx
         for child_id in self.children.items:
             child = ctx.bank.get(child_id)
             if child:
