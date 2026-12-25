@@ -438,6 +438,22 @@ def test_segment_loops(audio, bank):
     release(audio, seg, ctx)
 
 
+def test_segment_follows_context_changes(audio, bank):
+    seg = make_segment(bank, 1000, 440, duration=0.5, Loop=0)
+    ctx = PlayContext(bank)
+
+    seg.play(ctx)
+    audio.run(0.2)
+    # The end trigger was registered while the segment was still looping
+    seg.remove_property(PropID.Loop)
+    seg.update_playback(ctx)
+    rec = record(audio, seg, ctx, 0.8)
+    assert rec.level(0.0, 0.25, 440) == pytest.approx(AMP, rel=0.05)
+    assert rec.loudness(0.4, 0.8) == 0
+    assert not seg.is_playing()
+    release(audio, seg, ctx)
+
+
 def test_segment_without_duration(audio, bank):
     seg = make_segment(bank, 1000, 440)
     seg.duration = 0.0

@@ -338,15 +338,19 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         if not my_pyo:
             return False
 
-        ctx = my_pyo.ctx
         stream: MultiTrackStream = my_pyo.output
         cb_objects: list[pyo.PyoObject] = []
         num_trig = 0
 
-        def on_trigger(ctx: PlayContext) -> None:
+        def on_trigger() -> None:
             nonlocal num_trig
 
-            callback(ctx)
+            # Our context may have changed since the trigger was registered
+            state = self.pyo_state()
+            if not state:
+                return
+
+            callback(state.ctx)
             num_trig += 1
 
             # Cleanup the trigger objects if we've been triggered enough times
@@ -365,7 +369,7 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             trigger_signal = stream.pos_trigger(stream.duration - abs(before))
             cb_objects.append(trigger_signal)
 
-        cb_objects.append(pyo.TrigFunc(trigger_signal, on_trigger, ctx))
+        cb_objects.append(pyo.TrigFunc(trigger_signal, on_trigger))
 
         storage: dict = my_pyo.cache.setdefault("triggers", {})
         storage_key = max(storage.keys(), default=-1) + 1

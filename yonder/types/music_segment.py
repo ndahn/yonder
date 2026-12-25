@@ -292,11 +292,17 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         cb_objects: list[pyo.PyoObject] = []
         num_trig = 0
 
-        def on_trigger(ctx: PlayContext) -> None:
+        def on_trigger() -> None:
             nonlocal num_trig
+
+            # Our context may have changed since the trigger was registered
+            state = self.pyo_state()
+            if not state:
+                return
 
             # A looping segment restarts instead of ending, only our loop
             # handler still needs the trigger
+            ctx = state.ctx
             if not fire_on_loop and ctx.properties.get(PropID.Loop) is not None:
                 return
 
@@ -326,7 +332,7 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
         trigger_signal = pyo.Thresh(clock, threshold=th)
         cb_objects.append(trigger_signal)
-        cb_objects.append(pyo.TrigFunc(trigger_signal, on_trigger, ctx))
+        cb_objects.append(pyo.TrigFunc(trigger_signal, on_trigger))
 
         storage: dict = my_pyo.cache.setdefault("triggers", {})
         storage_key = max(storage.keys(), default=-1) + 1
