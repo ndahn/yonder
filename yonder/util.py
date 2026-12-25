@@ -271,8 +271,10 @@ def deepmerge(base: dataclass, updates: dataclass, exclude: set[str] = None) -> 
 
 
 def get_module_for_field(obj, field_name: str) -> str:
-    """Walk the MRO to find which class originally declared a dataclass field."""
-    for cls in reversed(type(obj).mro()):
+    """Walk the MRO to find which class originally declared a dataclass field. obj may be
+    an instance or a class."""
+    obj_type = obj if isinstance(obj, type) else type(obj)
+    for cls in reversed(obj_type.mro()):
         if (
             hasattr(cls, "__dataclass_fields__")
             and field_name in cls.__dataclass_fields__

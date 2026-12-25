@@ -82,26 +82,15 @@ def _deserialize_fields(target_type: Type, data: dict) -> Any:
     hints = _get_hints(target_type)
     kwargs = {}
 
-    if "__init__" in target_type.__dict__:
-        sig = inspect.signature(target_type.__init__)
-        # Skip self, *args and **kwargs
-        target_fields = [
-            name
-            for name, param in sig.parameters.items()
-            if name != "self"
-            and param.kind not in (param.VAR_POSITIONAL, param.VAR_KEYWORD)
-        ]
-    else:
-        target_fields = [f.name for f in fields(target_type)]
-
-    for f in target_fields:
+    for f in _init_fields(target_type):
         # Some words like "from" or "except" are valid in wwise but reserved in python
         value = data[f.rstrip("_")]
         field_type = hints[f]
         kwargs[f] = _parse_value(field_type, value)
 
     ret = target_type(**kwargs)
-    verify_values(ret, False)
+    # Nested values have been verified when they were created
+    verify_values(ret, False, recursive=False)
 
     return ret
 
@@ -150,6 +139,21 @@ def _parse_value(target_type: Type, value: Any) -> Any:
 
 
 @cache
+def _init_fields(target_type: Type) -> list[str]:
+    if "__init__" not in target_type.__dict__:
+        return [f.name for f in fields(target_type)]
+
+    sig = inspect.signature(target_type.__init__)
+    # Skip self, *args and **kwargs
+    return [
+        name
+        for name, param in sig.parameters.items()
+        if name != "self"
+        and param.kind not in (param.VAR_POSITIONAL, param.VAR_KEYWORD)
+    ]
+
+
+@cache
 def _get_hints(target_type: Type) -> dict[str, Any]:
     hints = {}
     for cls in reversed(target_type.__mro__):
@@ -171,14 +175,22 @@ def _get_hints(target_type: Type) -> dict[str, Any]:
     return hints
 
 
-def verify_values(obj, raise_on_error: bool) -> None:
+@cache
+def _field_types(cls: type) -> list[tuple[str, Any]]:
+    """The resolved type hint of every field of a dataclass."""
+    return [
+        (f.name, resolve_typehint(f.type, get_module_for_field(cls, f.name)))
+        for f in fields(cls)
+    ]
+
+
+def verify_values(obj, raise_on_error: bool, recursive: bool = True) -> None:
     if hasattr(obj, "validate") and callable(obj.validate):
         obj.validate()
 
     if not is_dataclass(obj):
         return
 
-    ctx = str(obj)
     wrong_fields: list[str] = []
     mismatches: list[tuple[type, type]] = []
 
@@ -213,15 +225,13 @@ def verify_values(obj, raise_on_error: bool) -> None:
 
         return True
 
-    for f in fields(obj):
-        fmod = get_module_for_field(obj, f.name)
-        tp = resolve_typehint(f.type, fmod)
+    for name, tp in _field_types(type(obj)):
         origin = get_origin(tp) or tp
-        val = getattr(obj, f.name)
+        val = getattr(obj, name)
 
         if issubclass(origin, Enum):
             if not has_valid_type(val, (origin, str, int)):
-                wrong_fields.append(f.name)
+                wrong_fields.append(name)
                 mismatches.append((origin, type(val)))
 
             continue
@@ -230,24 +240,26 @@ def verify_values(obj, raise_on_error: bool) -> None:
             origin = tuple(get_origin(sub) or sub for sub in get_args(tp))
 
         if not has_valid_type(val, origin):
-            wrong_fields.append(f.name)
+            wrong_fields.append(name)
             mismatches.append((origin, type(val)))
 
         if is_dataclass(val):
-            verify_values(val, raise_on_error)
+            if recursive:
+                verify_values(val, raise_on_error)
         elif isinstance(val, list):
             args = get_args(tp)
             if not args:
                 logger.warning(
-                    f"{ctx}: incomplete type annotation {tp} of field {f.name}"
+                    f"{obj}: incomplete type annotation {tp} of field {name}"
                 )
             else:
                 item_tp = args[0]
                 for idx, item in enumerate(val):
                     if not has_valid_type(item, item_tp):
-                        wrong_fields.append(f"{f.name}:{idx}")
+                        wrong_fields.append(f"{name}:{idx}")
                         mismatches.append((item_tp, type(item)))
-                    verify_values(item, raise_on_error)
+                    if recursive:
+                        verify_values(item, raise_on_error)
 
     if wrong_fields:
         e = WrongValueTypeError(obj, wrong_fields, mismatches)

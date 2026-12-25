@@ -136,6 +136,29 @@ def test_verify_recurses_into_nested_dataclasses():
         verify_values(node, True)
 
 
+def test_verify_checks_inherited_fields():
+    @dataclass
+    class _Derived(_Typed):
+        extra: int = 0
+
+    with pytest.raises(WrongValueTypeError):
+        verify_values(_Derived(an_int="1"), True)
+
+
+def test_verify_can_skip_nested_dataclasses():
+    node = Sound(1)
+    node.node_base_params.override_bus_id = True
+    verify_values(node, True, recursive=False)
+
+
+def test_deserialize_logs_wrong_nested_types(caplog):
+    data = {"from": 0.0, "to": "1", "interpolation": "Linear"}
+    deserialize(
+        ConversionTable, {"curve_scaling": "None", "point_count": 1, "points": [data]}
+    )
+    assert "to" in caplog.text
+
+
 def test_verify_calls_validate():
     children = Children(items=[3, 1, 3, 2])
     verify_values(children, True)
