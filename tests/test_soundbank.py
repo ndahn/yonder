@@ -111,6 +111,16 @@ def test_create_empty_soundbank(tmp_path: Path):
     bnk = Soundbank.create_empty_soundbank(tmp_path, "yonder_test_bank")
     assert bnk.bank_id == calc_hash("yonder_test_bank")
     assert (tmp_path / "soundbank.json").is_file()
+    assert bnk.verify() == 0
+
+
+def test_empty_soundbank_names_its_actor_mixers(tmp_path: Path):
+    bnk = Soundbank.create_empty_soundbank(tmp_path, "cs_c0010", save=False)
+    amx = bnk["cs_c0010_enemy"]
+
+    assert amx.id == calc_hash("cs_c0010_enemy")
+    assert list(bnk[amx.parent].children) == [amx.id]
+    assert not any(n.name and n.name.startswith("yonder_") for n in bnk)
 
 
 def test_create_empty_soundbank_from_str(tmp_path: Path):
@@ -178,7 +188,8 @@ def test_contains(small: SmallBank):
 
 
 def test_iter_and_len(small: SmallBank):
-    assert len(small.bnk) == len(list(small.bnk)) == 4 + 7
+    template = empty_bank_data()["sections"][1]["body"]["HIRC"]
+    assert len(small.bnk) == len(list(small.bnk)) == len(template["objects"]) + 7
 
 
 def test_new_id_is_unused(small: SmallBank):
@@ -323,7 +334,7 @@ def test_query_start_from(small: SmallBank):
         ("id=1002 OR id=1003", ["s0", "s1"]),
         ("id=[1001..1002]", ["rsc", "s1"]),
         ("name=Play_yonder*", ["event"]),
-        ("name=~yonder_tst_event", ["event", "stop_event"]),
+        ("name=~tst_event", ["event", "stop_event"]),
         ("source_id=11002", ["s1"]),
         ("has=children", ["amx", "rsc"]),
         ("type=Sound (id=1002 OR id=1001)", ["s1"]),
@@ -340,7 +351,7 @@ def test_query_syntax(small: SmallBank, query: str, expected: list[str]):
         "amx": small.amx,
     }
     result = {n.id for n in small.bnk.query(query)}
-    # The empty bank's second actor mixer also has children
+    # The template's other actor mixers also have children
     if query == "has=children":
         result &= {small.amx.id, small.rsc.id}
 

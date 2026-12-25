@@ -33,6 +33,12 @@ class Soundbank:
         bnk = cls.from_dict(bnk_dir / "soundbank.json", bnk_data)
         bnk.bkhd.bank_id = calc_hash(name)
 
+        # The template's own actor mixers are named after the bank, so that banks
+        # created from it don't share them
+        for node in list(bnk.hirc.objects):
+            if node.name and node.name.startswith("yonder_"):
+                bnk.rename_node(node, name + node.name.removeprefix("yonder"))
+
         if save:
             bnk.save(backup=False)
 

@@ -145,10 +145,10 @@ def test_change_actor_mixer(demo: Soundbank, dpg_ctx):
     from yonder.types import ActorMixer
     from dpg_helpers import new_windows
 
-    old_amx, new_amx = demo.query(node_type=ActorMixer)
     snd = demo[1002]
     root = demo[1001]
-    assert root.parent == old_amx.id
+    old_amx = demo[root.parent]
+    new_amx = next(a for a in demo.query(node_type=ActorMixer) if a is not old_amx)
 
     panel = NodePanel(demo, snd)
     (button,) = [

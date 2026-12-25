@@ -299,7 +299,7 @@ def test_get_state_creates_state(empty_bank: Soundbank, amx: ActorMixer):
 
 
 def test_get_state_unique_avoids_shared_states(empty_bank: Soundbank):
-    amx_a, amx_b = list(empty_bank.query(node_type=ActorMixer))
+    amx_a, amx_b = list(empty_bank.query(node_type=ActorMixer))[:2]
     state = amx_a.get_state(empty_bank, "group", "value")
 
     # Share the state between both nodes
