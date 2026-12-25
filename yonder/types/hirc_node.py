@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import Any, ClassVar, Callable, TYPE_CHECKING
 import time
+from enum import Enum
+from functools import cache
 import networkx as nx
 from dataclasses import InitVar, dataclass, field, fields, is_dataclass
 import pyo
@@ -15,6 +17,14 @@ from .object_id import ObjectId
 if TYPE_CHECKING:
     from yonder import Soundbank
     from yonder.audio.play_context import PlayContext
+
+
+_PLAIN_TYPES = (int, float, str, Enum, type(None))
+
+
+@cache
+def _field_names(cls: type) -> list[str]:
+    return [f.name for f in fields(cls)]
 
 
 @dataclass(slots=True)
@@ -138,9 +148,9 @@ class HIRCNode(DataNode, metaclass=_FieldMeta):
         return UnknownObject.from_dict(trans, node_type)
 
     def get_references(self) -> list[tuple[str, int]]:
-        def delve(obj: Any, path: str = "") -> list[tuple[str, int]]:
-            ret = []
+        ret = []
 
+        def delve(obj: Any, path: str) -> None:
             # Use get_references() only on objects other than self
             if (
                 obj is not self
@@ -154,19 +164,23 @@ class HIRCNode(DataNode, metaclass=_FieldMeta):
                 # Only this function is recursive, others can be shallow,
                 # so we shouldn't return just yet
 
+            # Plain values can't hold references, skipping them early saves a lot of time
             if is_dataclass(obj):
-                for f in fields(obj):
-                    ret.extend(delve(getattr(obj, f.name), f"{path}/{f.name}"))
+                for name in _field_names(type(obj)):
+                    val = getattr(obj, name)
+                    if not isinstance(val, _PLAIN_TYPES):
+                        delve(val, f"{path}/{name}")
             elif isinstance(obj, list):
                 for i, item in enumerate(obj):
-                    ret.extend(delve(item, f"{path}:{i}"))
+                    if not isinstance(item, _PLAIN_TYPES):
+                        delve(item, f"{path}:{i}")
             elif isinstance(obj, dict):
                 for key, val in obj.items():
-                    ret.extend(delve(val, f"{path}/{key}"))
+                    if not isinstance(val, _PLAIN_TYPES):
+                        delve(val, f"{path}/{key}")
 
-            return ret
-
-        return delve(self)
+        delve(self, "")
+        return ret
 
     def pyo(self, ctx: PlayContext) -> PlaybackState:
         # TODO the repetitive merging seems unwarranted, maybe only do it in
@@ -431,4 +445,3 @@ class HIRCNode(DataNode, metaclass=_FieldMeta):
     def __repr__(self) -> str:
         name = self.get_name("<?>")
         return f"[{self.type_name}] {name} #{self.id}"
-

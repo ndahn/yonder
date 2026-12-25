@@ -100,9 +100,11 @@ def _deserialize_fields(target_type: Type, data: dict) -> Any:
     return ret
 
 
-def _parse_value(target_type: Type, value: Any) -> Any:
+@cache
+def _parse_info(target_type: Type) -> tuple[type, tuple, bool]:
+    """The type to create for a type hint, its type arguments and whether it's an enum."""
     origin = get_origin(target_type) or target_type
-    args = get_args(target_type) or [Any, Any]
+    args = get_args(target_type) or (Any, Any)
 
     if origin is UnionType:
         origin = args[0]
@@ -110,7 +112,13 @@ def _parse_value(target_type: Type, value: Any) -> Any:
     if isinstance(origin, InitVar):
         origin = origin.type
 
-    if issubclass(origin, Enum):
+    return origin, args, issubclass(origin, Enum)
+
+
+def _parse_value(target_type: Type, value: Any) -> Any:
+    origin, args, is_enum = _parse_info(target_type)
+
+    if is_enum:
         if isinstance(value, str):
             if keyword.iskeyword(value):
                 value += "_"
@@ -180,13 +188,60 @@ def _get_hints(target_type: Type) -> dict[str, Any]:
     return hints
 
 
+def _accepted_types(tp: Any) -> tuple[type, ...]:
+    origin = get_origin(tp) or tp
+    if origin is UnionType:
+        return tuple(get_origin(sub) or sub for sub in get_args(tp))
+    return (origin,)
+
+
 @cache
-def _field_types(cls: type) -> list[tuple[str, Any]]:
-    """The resolved type hint of every field of a dataclass."""
-    return [
-        (f.name, resolve_typehint(f.type, get_module_for_field(cls, f.name)))
-        for f in fields(cls)
-    ]
+def _field_checks(cls: type) -> list[tuple[str, tuple, tuple | None, Any]]:
+    """Name, accepted types, accepted list item types and type hint of every field of a
+    dataclass. Item types are None for anything but lists."""
+    ret = []
+    for f in fields(cls):
+        tp = resolve_typehint(f.type, get_module_for_field(cls, f.name))
+        origin = get_origin(tp) or tp
+        item_types = None
+
+        if issubclass(origin, Enum):
+            # Enums may also be given by name or value
+            types = (origin, str, int)
+        else:
+            types = _accepted_types(tp)
+            if origin is list:
+                args = get_args(tp)
+                item_types = _accepted_types(args[0]) if args else ()
+
+        ret.append((f.name, types, item_types, tp))
+
+    return ret
+
+
+def _has_valid_type(val: Any, types: tuple[type, ...]) -> bool:
+    if int in types and bool not in types and isinstance(val, bool):
+        return False
+
+    if (
+        bool in types
+        and int not in types
+        and not isinstance(val, bool)
+        and isinstance(val, int)
+    ):
+        return False
+
+    if isinstance(val, float) and int in types:
+        if val.is_integer():
+            return True
+
+    if isinstance(val, int) and float in types:
+        return True
+
+    if not isinstance(val, types):
+        return False
+
+    return True
 
 
 def verify_values(obj, raise_on_error: bool, recursive: bool = True) -> None:
@@ -197,74 +252,28 @@ def verify_values(obj, raise_on_error: bool, recursive: bool = True) -> None:
         return
 
     wrong_fields: list[str] = []
-    mismatches: list[tuple[type, type]] = []
+    mismatches: list[tuple[tuple, type]] = []
 
-    def has_valid_type(val: Any, types: type | tuple[type]) -> bool:
-        if isinstance(types, type):
-            types = (types,)
-        elif isinstance(types, UnionType):
-            types = get_args(types)
-
-        types = tuple(types)
-
-        if int in types and bool not in types and isinstance(val, bool):
-            return False
-
-        if (
-            bool in types
-            and int not in types
-            and not isinstance(val, bool)
-            and isinstance(val, int)
-        ):
-            return False
-
-        if isinstance(val, float) and int in types:
-            if val.is_integer():
-                return True
-
-        if isinstance(val, int) and float in types:
-            return True
-
-        if not isinstance(val, types):
-            return False
-
-        return True
-
-    for name, tp in _field_types(type(obj)):
-        origin = get_origin(tp) or tp
+    for name, types, item_types, tp in _field_checks(type(obj)):
         val = getattr(obj, name)
 
-        if issubclass(origin, Enum):
-            if not has_valid_type(val, (origin, str, int)):
-                wrong_fields.append(name)
-                mismatches.append((origin, type(val)))
-
-            continue
-
-        if origin is UnionType:
-            origin = tuple(get_origin(sub) or sub for sub in get_args(tp))
-
-        if not has_valid_type(val, origin):
+        if not _has_valid_type(val, types):
             wrong_fields.append(name)
-            mismatches.append((origin, type(val)))
+            mismatches.append((types, type(val)))
 
-        if is_dataclass(val):
-            if recursive:
-                verify_values(val, raise_on_error)
-        elif isinstance(val, list):
-            args = get_args(tp)
-            if not args:
+        if isinstance(val, list):
+            if item_types == ():
                 logger.warning(
                     f"{obj}: incomplete type annotation {tp} of field {name}"
                 )
-            else:
-                item_tp = args[0]
-                for idx, item in enumerate(val):
-                    if not has_valid_type(item, item_tp):
-                        wrong_fields.append(f"{name}:{idx}")
-                        mismatches.append((item_tp, type(item)))
-                    if recursive:
-                        verify_values(item, raise_on_error)
+            for idx, item in enumerate(val):
+                if item_types and not _has_valid_type(item, item_types):
+                    wrong_fields.append(f"{name}:{idx}")
+                    mismatches.append((item_types, type(item)))
+                if recursive:
+                    verify_values(item, raise_on_error)
+        elif recursive and is_dataclass(val):
+            verify_values(val, raise_on_error)
 
     if wrong_fields:
         e = WrongValueTypeError(obj, wrong_fields, mismatches)
