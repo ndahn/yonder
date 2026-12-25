@@ -271,7 +271,7 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
         super().stop(ctx)
 
-        my_pyo = self.pyo(ctx)
+        my_pyo = self.pyo_state()
         clock: pyo.Phasor = my_pyo.cache["clock"]
         my_pyo.cache["pause_time"] = clock.get()
         clock.stop()
@@ -284,10 +284,10 @@ class MusicSegment(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         max_triggers: int = 1,
         fire_on_loop: bool = False,
     ) -> bool:
-        if not self.is_pyo_initialized():
+        my_pyo = self.pyo_state()
+        if not my_pyo:
             return False
 
-        my_pyo = self.pyo(ctx)
         ctx = my_pyo.ctx
         cb_objects: list[pyo.PyoObject] = []
         num_trig = 0

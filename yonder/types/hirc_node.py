@@ -313,8 +313,10 @@ class HIRCNode(DataNode, metaclass=_FieldMeta):
         pass
 
     def stop(self, ctx: PlayContext) -> None:
-        if self.is_pyo_initialized():
-            my_pyo = self.pyo(ctx)
+        # Callers may pass our own context, merging it again would count our
+        # properties twice
+        my_pyo = self.pyo_state()
+        if my_pyo:
             my_pyo.stop()
             ctx = my_pyo.ctx
         else:

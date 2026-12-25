@@ -361,11 +361,11 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             return
 
         my_pyo.play()
-        self._play_next(ctx)
+        self._play_next()
 
-    def _play_next(self, ctx: PlayContext) -> None:
-        my_pyo = self.pyo(ctx)
-        if not my_pyo.playing:
+    def _play_next(self) -> None:
+        my_pyo = self.pyo_state()
+        if not my_pyo or not my_pyo.playing:
             return
 
         ctx = my_pyo.ctx
@@ -408,10 +408,10 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
                     # A segment can't crossfade into itself, it starts over once
                     # it has ended
                     node.register_end_trigger(
-                        ctx, lambda ctx: self._enter_segment(ctx, node, xfade)
+                        ctx, lambda _: self._enter_segment(node, xfade)
                     )
                 else:
-                    self._enter_segment(ctx, node, xfade)
+                    self._enter_segment(node, xfade)
                     # Wait for the fader to finish
                     if prev_node:
                         prev_node.release_pyo(ctx, xfade + 0.1)
@@ -422,20 +422,24 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
 
         if state.finished:
 
-            def finish(ctx: PlayContext) -> None:
+            def finish() -> None:
                 fader.setInput(pyo.Sig(0))
                 for cb in my_pyo.cache.pop("end_callbacks", []):
-                    cb(ctx)
+                    cb(my_pyo.ctx)
 
             # We get here shortly before the last segment ends
-            if not prev_node or not prev_node.register_end_trigger(ctx, finish):
-                finish(ctx)
+            if not prev_node or not prev_node.register_end_trigger(
+                ctx, lambda _: finish()
+            ):
+                finish()
 
-    def _enter_segment(self, ctx: PlayContext, node: HIRCNode, xfade: float) -> None:
-        node.play(ctx)
-        # Segments only have something to trigger on once they are playing
-        node.register_end_trigger(ctx, self._play_next, xfade, 1)
-        self.pyo_state().cache["fader"].setInput(node.pyo(ctx).output, xfade)
+    def _enter_segment(self, node: HIRCNode, xfade: float) -> None:
+        my_pyo = self.pyo_state()
+        node.play(my_pyo.ctx)
+        # Segments only have something to trigger on once they are playing.
+        # Their triggers pass the segment's context, we keep using ours
+        node.register_end_trigger(my_pyo.ctx, lambda _: self._play_next(), xfade, 1)
+        my_pyo.cache["fader"].setInput(node.pyo_state().output, xfade)
 
     def register_end_trigger(
         self,

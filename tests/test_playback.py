@@ -480,6 +480,24 @@ def test_music_playlist_plays_in_order(audio, bank):
     release(audio, mrsc, ctx)
 
 
+def test_music_playlist_segments_keep_their_volume(audio, bank):
+    segs = [
+        make_segment(bank, 1000, 440, Volume=-6.0206),
+        make_segment(bank, 1010, 880),
+    ]
+    mrsc = _playlist(bank, segs, 1)
+    mrsc.set_property(PropID.Volume, -6.0206)
+    ctx = PlayContext(bank)
+
+    # The playlist's volume counts once, the first segment's not at all for
+    # the second
+    mrsc.play(ctx)
+    rec = record(audio, mrsc, ctx, 2.0)
+    assert rec.level(0.1, 0.9, 440) == pytest.approx(AMP / 4, rel=0.05)
+    assert rec.level(1.2, 1.9, 880) == pytest.approx(AMP / 2, rel=0.05)
+    release(audio, mrsc, ctx)
+
+
 def test_music_playlist_repeats_a_segment(audio, bank):
     # A loop count of 0 repeats forever
     seg = make_segment(bank, 1000, 440)

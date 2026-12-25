@@ -301,7 +301,7 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         self.seek(ctx, 0)
 
     def seek(self, ctx: PlayContext, pos: float) -> None:
-        self.pyo(ctx).output.seek(pos)
+        self.pyo_state().output.seek(pos)
 
     def update_playback(self, ctx: PlayContext) -> None:
         my_pyo = self.pyo(ctx)
@@ -334,10 +334,10 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         before: float = 0,
         max_triggers: int = 1,
     ) -> bool:
-        if not self.is_pyo_initialized():
+        my_pyo = self.pyo_state()
+        if not my_pyo:
             return False
 
-        my_pyo = self.pyo(ctx)
         ctx = my_pyo.ctx
         stream: MultiTrackStream = my_pyo.output
         cb_objects: list[pyo.PyoObject] = []
@@ -376,8 +376,8 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
     def release_pyo(
         self, ctx: PlayContext, delay: float = 0.1, wait: bool = False
     ) -> bool:
-        if self.is_pyo_initialized():
-            my_pyo = self.pyo(ctx)
+        my_pyo = self.pyo_state()
+        if my_pyo:
             for cb_objects in my_pyo.cache.get("triggers", {}).values():
                 for obj in cb_objects:
                     obj.stop()
