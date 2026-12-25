@@ -748,8 +748,8 @@ def test_player_voice_controls(audio, bank):
     assert rec.level(0.2, 0.5, 440) == pytest.approx(AMP / 4, rel=0.05)
     assert rec.level(0.2, 0.5, 880) == pytest.approx(AMP / 2, rel=0.05)
 
-    # A playing stream reports its new position with the next buffer
     player.seek(0.25, relative=False, node_id=snd_a.id)
+    assert snd_a.pyo_state().output.pos == pytest.approx(0.25)
     audio.run(0.1)
     assert snd_a.pyo_state().output.pos == pytest.approx(0.35, abs=0.02)
 

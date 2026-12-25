@@ -110,6 +110,12 @@ def test_stream_seek_and_resume(audio, tones):
     audio.run(0.1)
     assert stream.pos == pytest.approx(pos + 0.1, abs=0.02)
 
+    # A playing stream reports a seek right away
+    stream.seek(0.5)
+    assert stream.pos == pytest.approx(0.5)
+    audio.run(0.1)
+    assert stream.pos == pytest.approx(0.6, abs=0.02)
+
     # Seeking past the end stays inside the track
     stream.seek(10.0)
     assert stream.pos < stream.duration

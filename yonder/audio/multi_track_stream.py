@@ -146,6 +146,8 @@ class MultiTrackStream(pyo.PyoObject):
         self._loop_end = self._track_duration
         self._xfade = 0.0
         self._paused_pos = 0.0
+        # Target of a seek and what the clock read before, see pos
+        self._seek: tuple[float, float] = None
         self._loops_played = 0
         self.loop_count = loop_count
 
@@ -434,13 +436,22 @@ class MultiTrackStream(pyo.PyoObject):
             # The clock reads 0 while stopped
             return self._paused_pos
 
-        return self._clock.get()
+        # The clock only shows a seek once the next buffer was processed
+        clock_pos = self._clock.get()
+        if self._seek:
+            target, before = self._seek
+            if clock_pos == before:
+                return target
+            self._seek = None
+
+        return clock_pos
 
     def seek(self, pos: float) -> None:
         pos = min(max(0.0, pos), max(0.0, self._track_duration - 1e-6))
         self._paused_pos = pos
 
         if self.isPlaying():
+            self._seek = (pos, self._clock.get())
             self._start_at(pos)
 
     def isPlaying(self, all: bool = False) -> bool:
@@ -460,6 +471,7 @@ class MultiTrackStream(pyo.PyoObject):
 
     def stop(self, wait: int = 0) -> None:
         self._paused_pos = self.pos
+        self._seek = None
         self._pending = None
 
         for i in range(2):
