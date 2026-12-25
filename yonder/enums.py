@@ -415,6 +415,17 @@ class PropID(IntEnum):
         # Just in case we need it
         return False
 
+    def is_inherited(self) -> bool:
+        # Looping and trimming only concern the node they are set on
+        return self not in [
+            PropID.Loop,
+            PropID.LoopStart,
+            PropID.LoopEnd,
+            PropID.LoopCrossfadeDuration,
+            PropID.TrimInTime,
+            PropID.TrimOutTime,
+        ]
+
     @property
     def unit(self) -> Units:
         # TODO A lot of these are guessed, need examples to verify

@@ -88,6 +88,9 @@ class PlayContext:
         )
 
         if isinstance(node, HIRCNode):
+            for prop in [p for p in ctx.properties if not p.is_inherited()]:
+                del ctx.properties[prop]
+
             if isinstance(node, PropertyMixin):
                 ctx.update_properties(
                     properties={p.prop_enum: p.value for p in node.properties}

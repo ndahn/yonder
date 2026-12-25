@@ -276,6 +276,19 @@ def test_container_volume_counts_once_after_updates(audio, bank):
     release(audio, lc, ctx)
 
 
+def test_children_dont_inherit_loops(audio, bank):
+    rsc = RandomSequenceContainer.new(1000, props={PropID.Loop: 0.0})
+    rsc.attach(make_sound(bank, 1001, 440, duration=0.5))
+    bank.add_nodes(rsc)
+    ctx = PlayContext(bank)
+
+    rsc.play(ctx)
+    rec = record(audio, rsc, ctx, 1.0)
+    assert rec.level(0.05, 0.45, 440) == pytest.approx(AMP, rel=0.05)
+    assert rec.loudness(0.6, 1.0) == 0
+    release(audio, rsc, ctx)
+
+
 def test_layer_container_crossfades_by_rtpc(audio, bank):
     snd_a = make_sound(bank, 1001, 440, Loop=0)
     snd_b = make_sound(bank, 1002, 880, Loop=0)
