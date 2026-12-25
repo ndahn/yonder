@@ -211,6 +211,27 @@ def test_curve_add_remove_points(curve_widget):
     assert len(curve_widget.changes[-1]) == 3
 
 
+def test_curves_table_keeps_picked_type(window):
+    from yonder.gui.helpers import GraphCurve
+    from yonder.gui.widgets.editable_table import add_curves_table
+    from yonder.types.base_types import RTPCGraphPoint
+
+    changes = []
+    table = add_curves_table(
+        [GraphCurve("A", [RTPCGraphPoint(0.0, 0.0)])],
+        ["A", "B"],
+        lambda s, c, u: changes.append([x.curve_type for x in c]),
+        parent=window,
+    )
+    trigger(find_item(window, label="Type"), "B")
+    assert changes[-1] == ["B"]
+
+    # Editing the points afterwards doesn't bring back the old type
+    edited = GraphCurve("A", [RTPCGraphPoint(0.0, 1.0)])
+    table._on_curve_changed(None, edited, 0)
+    assert changes[-1] == ["B"]
+
+
 # === Flags ===
 
 
