@@ -350,26 +350,28 @@ class Soundbank:
         if not isinstance(node, HIRCNode):
             node = self[node]
 
-        if isinstance(new_id, str):
-            new_id = calc_hash(new_id)
-
-        if new_id in self:
-            raise ValueError(f"Hash {new_id} already exists in bank")
+        new_hash = calc_hash(new_id)
+        if new_hash in self:
+            raise ValueError(f"Hash {new_hash} already exists in bank")
 
         old_id = node.id
-        node.id = new_id
+        if isinstance(new_id, str) and not new_id.startswith("#"):
+            # Keep the name, calc_hash only records it in some cases
+            node.name = new_id
+        else:
+            node.id = new_hash
 
         for parent_id in self.tree.predecessors(old_id):
             parent = self[parent_id]
             for path, ref in parent.get_references():
                 if ref == old_id:
-                    parent.set_value(path, new_id)
+                    parent.set_value(path, new_hash)
 
         if hasattr(node, "children"):
             for child_id in node.children:
                 child = self.get(child_id)
                 if child and hasattr(child, "parent"):
-                    child.parent = new_id
+                    child.parent = new_hash
 
         self._regenerate_index_table()
 

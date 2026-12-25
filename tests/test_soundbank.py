@@ -435,6 +435,16 @@ def test_rename_node(small: SmallBank):
     assert small.bnk.tree.has_edge(small.play.id, new_id)
 
 
+def test_rename_node_keeps_name(small: SmallBank):
+    small.bnk.rename_node(small.rsc, "yonder_unrecorded_name")
+    assert small.rsc.name == "yonder_unrecorded_name"
+
+
+def test_rename_node_accepts_hash_strings(small: SmallBank):
+    small.bnk.rename_node(small.rsc, "#123456")
+    assert small.rsc.id == 123456
+
+
 def test_rename_node_rejects_existing_id(small: SmallBank):
     with pytest.raises(ValueError):
         small.bnk.rename_node(small.rsc, small.sounds[0].id)
