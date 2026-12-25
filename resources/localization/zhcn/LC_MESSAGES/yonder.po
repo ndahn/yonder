@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 15:57+0100\n"
+"POT-Creation-Date: 2026-12-25 06:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: zh_CN\n"
@@ -1690,6 +1690,14 @@ msgstr "+ 层"
 #: ../../yonder/gui/panels/node_widgets.py
 msgid "Track has multiple sources, might not be handled correctly"
 msgstr "该音轨包含多个音源，可能无法正确处理"
+
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "event"
+msgstr "事件"
+
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "Clip"
+msgstr "片段"
 
 #: ../../yonder/gui/panels/node_widgets.py
 msgid "Clips"

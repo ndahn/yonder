@@ -163,9 +163,13 @@ def success_countdown(
 
 
 class GraphCurve:
-    def __init__(self, curve_type: Any, points: list[RTPCGraphPoint]):
+    def __init__(
+        self, curve_type: Any, points: list[RTPCGraphPoint], target: int = None
+    ):
         self.curve_type = curve_type
         self.points = points
+        # Index of what the curve applies to, e.g. a track's clip
+        self.target = target
 
     def copy(self) -> GraphCurve:
         return deepcopy(self)

@@ -1142,17 +1142,19 @@ def test_attenuation_curve_edits_survive(demo: Soundbank, attenuation, dpg_ctx):
     assert attenuation.curves[0].points[0].to == -42.0
 
 
-def test_track_clip_edits_keep_clip_index(demo: Soundbank, dpg_ctx):
+def test_track_clip_curves_pick_their_clip(demo: Soundbank, dpg_ctx):
     from copy import deepcopy
     from yonder.enums import ClipAutomationType
     from yonder.gui.widgets import DpgItem
     from yonder.gui.widgets.editable_table import add_curves_table
-    from yonder.types.base_types import RTPCGraphPoint
+    from yonder.types.base_types import RTPCGraphPoint, TrackSrcInfo
 
     track = demo[2013]
-    track.add_clip_automation(
-        ClipAutomationType.FadeIn, [RTPCGraphPoint(0.0, 0.0)], clip_index=1
-    )
+    track.playlist.append(TrackSrcInfo(source_id=0))
+    for clip_index in (1, 0):
+        track.add_clip_automation(
+            ClipAutomationType.FadeIn, [RTPCGraphPoint(0.0, 0.0)], clip_index
+        )
     panel = NodePanel(demo, track)
 
     # The curves table shares its tag with the table it wraps
@@ -1164,10 +1166,18 @@ def test_track_clip_edits_keep_clip_index(demo: Soundbank, dpg_ctx):
             getattr(getattr(t, "_on_add", None), "__self__", None), add_curves_table
         )
     )
+    assert [c.target for c in curves.curves] == [1, 0]
+    assert curves._curve_targets[1] == "#1 (event)"
 
-    # clip_index is the playlist entry, not the curve's position
-    edited = deepcopy(curves.curves[0])
+    # Picking a clip survives later edits of the curve
+    curves._on_curve_target_changed(None, curves._curve_targets[1], 1)
+    edited = deepcopy(curves.curves[1])
+    edited.target = 0
     edited.points[0].to = 0.5
-    curves._on_curve_changed(None, edited, 0)
-    assert track.clip_items[0].clip_index == 1
-    assert track.clip_items[0].graph_points[0].to == 0.5
+    curves._on_curve_changed(None, edited, 1)
+    assert [c.clip_index for c in track.clip_items] == [1, 1]
+    assert track.clip_items[1].graph_points[0].to == 0.5
+
+    # Removing a curve leaves the clips of the others alone
+    curves.remove(0, fire_callbacks=True)
+    assert [c.clip_index for c in track.clip_items] == [1]

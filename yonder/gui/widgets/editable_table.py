@@ -945,6 +945,9 @@ class add_curves_table(DpgItem):
         Curves to pre-populate the table with.
     curve_types : list of str, optional
         Available type names shown in the per-row combo.
+    curve_targets : list of str, optional
+        Names of what a curve can apply to, shown in a second per-row combo.
+        A curve's ``target`` is the index into this list.
     on_curves_changed : callable, optional
         Fired as ``on_curves_changed(tag, all_curves, user_data)``.
     label : str
@@ -955,6 +958,8 @@ class add_curves_table(DpgItem):
         Label for the add button.
     curve_type_label : str
         DPG label for the curve-type combo.
+    curve_target_label : str
+        DPG label for the curve-target combo.
     show_clear : bool
         Show a clear-all button.
     parent : int or str
@@ -971,11 +976,13 @@ class add_curves_table(DpgItem):
         curve_types: list[str] = None,
         on_curves_changed: Callable[[str, list[GraphCurve], Any], None] = None,
         *,
+        curve_targets: list[str] = None,
         label: str = "Curves",
         get_curve_label: Callable[[int], str] = None,
         get_axis_labels: Callable[[int], tuple[str, str]] = None,
         add_item_label: str = "+ Add Curve",
         curve_type_label: str = "Type",
+        curve_target_label: str = "Target",
         show_clear: bool = False,
         parent: str | int = 0,
         tag: str | int = 0,
@@ -992,6 +999,8 @@ class add_curves_table(DpgItem):
         self._curves: list[GraphCurve] = list(initial_curves or [])
         self._curve_types = curve_types
         self._curve_type_label = curve_type_label
+        self._curve_targets = curve_targets
+        self._curve_target_label = curve_target_label
         self._get_curve_label = get_curve_label
         self._get_axis_labels = get_axis_labels
         self._on_curves_changed = on_curves_changed
@@ -1016,9 +1025,15 @@ class add_curves_table(DpgItem):
         if self._on_curves_changed:
             self._on_curves_changed(self.tag, self._curves, self._user_data)
 
+    def _on_curve_target_changed(self, sender: str, target: str, idx: int) -> None:
+        self._curves[idx].target = self._curve_targets.index(target)
+        if self._on_curves_changed:
+            self._on_curves_changed(self.tag, self._curves, self._user_data)
+
     def _on_curve_changed(self, sender: str, curve: GraphCurve, idx: int) -> None:
-        # The editor's copy doesn't see changes made through the type combo
+        # The editor's copy doesn't see changes made through the combos
         curve.curve_type = self._curves[idx].curve_type
+        curve.target = self._curves[idx].target
         self._curves[idx] = curve
         # The curve editor works on a copy, and the table reports its own items
         # when curves are added or removed
@@ -1046,6 +1061,7 @@ class add_curves_table(DpgItem):
                     RTPCGraphPoint(0.0, 0.0, CurveInterpolation.Constant),
                     RTPCGraphPoint(1.0, 1.0, CurveInterpolation.Constant),
                 ],
+                0 if self._curve_targets else None,
             )
         )
 
@@ -1062,6 +1078,20 @@ class add_curves_table(DpgItem):
                         default_value=curve.curve_type,
                         label=self._curve_type_label,
                         callback=self._on_curve_type_changed,
+                        user_data=idx,
+                    )
+                if self._curve_targets:
+                    target = curve.target or 0
+                    dpg.add_combo(
+                        self._curve_targets,
+                        # A target may be gone, e.g. a removed clip
+                        default_value=(
+                            self._curve_targets[target]
+                            if target < len(self._curve_targets)
+                            else ""
+                        ),
+                        label=self._curve_target_label,
+                        callback=self._on_curve_target_changed,
                         user_data=idx,
                     )
 

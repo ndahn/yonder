@@ -1515,15 +1515,11 @@ def _create_attributes_musictrack(
     def on_clips_changed(
         sender: str, curves: list[GraphCurve], cb_user_data: Any
     ) -> None:
-        # clip_index is the playlist entry a curve applies to. The table can't
-        # pick one, so curves keep theirs and new ones go to the first clip
-        clip_indices = [c.clip_index for c in node.clip_items]
         node.clip_items.clear()
-        for idx, curve in enumerate(curves):
+        for curve in curves:
             auto_type = ClipAutomationType[curve.curve_type]
-            clip_index = clip_indices[idx] if idx < len(clip_indices) else 0
             node.clip_items.append(
-                ClipAutomation(clip_index, auto_type, graph_points=curve.points)
+                ClipAutomation(curve.target or 0, auto_type, graph_points=curve.points)
             )
 
         on_node_changed(base_tag, node, user_data)
@@ -1576,10 +1572,20 @@ def _create_attributes_musictrack(
 
             players.append(player)
 
+        # Curves apply to the playlist entry at their clip_index
+        clip_names = [
+            f"#{i} {clip.source_id}" if clip.source_id else f"#{i} ({µ('event')})"
+            for i, clip in enumerate(node.playlist)
+        ]
         add_curves_table(
-            [GraphCurve(c.auto_type.name, c.graph_points) for c in node.clip_items],
+            [
+                GraphCurve(c.auto_type.name, c.graph_points, c.clip_index)
+                for c in node.clip_items
+            ],
             sorted([c.name for c in ClipAutomationType]),
             on_clips_changed,
+            curve_targets=clip_names,
+            curve_target_label=µ("Clip"),
             label=µ("Clips"),
             add_item_label=µ("+ Add Clip"),
         )
