@@ -325,7 +325,7 @@ class MusicTrack(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         if pitch is not None:
             stream.pitch = pitch
 
-        super().update_playback(ctx)
+        self._update_children(ctx)
 
     def register_end_trigger(
         self,

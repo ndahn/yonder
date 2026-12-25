@@ -285,4 +285,4 @@ class LayerContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
             ctrl.value = val
 
-        super().update_playback(ctx)
+        self._update_children(ctx)

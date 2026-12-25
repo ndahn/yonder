@@ -330,7 +330,7 @@ class HIRCNode(DataNode, metaclass=_FieldMeta):
     def update_playback(self, ctx: PlayContext) -> None:
         """Called when the context changed (properties, rtpcs, states, etc).
 
-        Deriving classes may override this to react to state changes, but should still call `super` to cascade down.
+        Deriving classes may override this to react to state changes, but should still call `_update_children` to cascade down.
 
         Parameters
         ----------
@@ -339,7 +339,13 @@ class HIRCNode(DataNode, metaclass=_FieldMeta):
         """
         # Merge manually to avoid initializing pyo if we don't actually need it
         ctx = ctx.merge(self)
+        if self.is_pyo_initialized():
+            self._pyo.ctx = ctx
 
+        self._update_children(ctx)
+
+    def _update_children(self, ctx: PlayContext) -> None:
+        """Cascade an update to the children that are playing. Unlike `update_playback` this takes our own, already merged context."""
         for _, ref in self.get_references():
             node = ctx.bank.get(ref)
             if node and node.is_pyo_initialized():
