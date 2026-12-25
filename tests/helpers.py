@@ -164,22 +164,19 @@ def write_test_wav(
     path: Path, duration: float = 1.0, freq: float = 440.0, samplerate: int = 48000
 ) -> Path:
     """Write a stereo 16 bit sine wave."""
-    import math
-    import struct
     import wave
+    import numpy as np
 
-    num = int(duration * samplerate)
-    frames = bytearray()
-    for i in range(num):
-        val = int(0.5 * 32767 * math.sin(2 * math.pi * freq * i / samplerate))
-        frames += struct.pack("<hh", val, val)
+    t = np.arange(int(duration * samplerate)) / samplerate
+    mono = (0.5 * 32767 * np.sin(2 * np.pi * freq * t)).astype("<i2")
+    frames = np.repeat(mono[:, np.newaxis], 2, axis=1)
 
     path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as f:
         f.setnchannels(2)
         f.setsampwidth(2)
         f.setframerate(samplerate)
-        f.writeframes(bytes(frames))
+        f.writeframes(frames.tobytes())
 
     return path
 

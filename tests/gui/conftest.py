@@ -203,7 +203,9 @@ def app(dpg_ctx, pyo_server, sync_threads, clipboard, monkeypatch):
     flush_frames()
     yield app
 
-    app._hirc_player.stop()
+    # Players stay alive until exit and would keep the shared server busy
+    if app._hirc_player:
+        app._hirc_player.release_current_player()
 
 
 class FileDialogs:
