@@ -6,7 +6,7 @@ In order to convert wave-files and other audio formats to `wem` you also need to
 
 ## First Steps
 
-To get those juicy soundbanks you'll first have to extract them from your game's archives. For Elden Ring and Nightreign this can be done using [Nuxe](https://github.com/JKAnderson/Nuxe). The soundbanks will be placed in the `Game/sd/` folder. Check the [soundbanks overview](../wwise/soundbanks.md#important-soundbanks) to get an idea of what lives where. Sit back and wait for the bank to load - large soundbanks like `cs_main` can take several minutes.
+To get those juicy soundbanks you'll first have to extract them from your game's archives. For Elden Ring and Nightreign this can be done using [Nuxe](https://github.com/JKAnderson/Nuxe). The soundbanks will be placed in the `Game/sd/` folder. Check the [soundbanks overview](../wwise/soundbanks.md#important-soundbanks) to get an idea of what lives where. Sit back and wait for the bank to load - large soundbanks like `cs_main` can take a little while.
 
 ## What is What?
 
@@ -23,6 +23,12 @@ The central panel's contents depend on the selected node, but will generally sho
     Made a change you didn't like? Yonder doesn't have a proper undo function yet; however, when switching to the *Json* panel on the right, you'll find a *Reset Node* button at the bottom. Click it and the node will be returned to the state it had the last time you selected it.
 
 On the right you will see two tabs: a graph view, which can e used to quickly navigate the selected subtree, and a text panel with the node's attributes in `json` format. The latter can be used to modify attributes that are not exposed by Yonder as widgets (yet).
+
+## Copy & Paste
+
+Single nodes or entire hierarchies can be copied from the right-click menu and pasted into the same or another soundbank, either via *Bank > Paste Clipboard* or below another node via *Attach > Paste*. The copies get new IDs. Events are different, since the game plays them by name: when pasting events you will be asked to name them first. *Replace in all names* is handy for renaming them all at once, e.g. when copying an enemy's sounds over to a new one. Names that are already taken or used twice have to be changed before you can paste.
+
+![](../assets/images/paste_events.png)
 
 ## Doing Things
 

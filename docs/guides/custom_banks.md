@@ -2,6 +2,24 @@
 
 If you want to add an entirely new soundbank, you should start by creating an empty one from Yonder's *File* menu. Make sure to choose an [appropriate name](../wwise/soundbanks.md#important-soundbanks) for your use case. Afterwards you can edit it just like any other soundbank.
 
+New soundbanks come with an *ActorMixer* for each common use case, so you can attach your sounds right away. Each one sits below the vanilla *ActorMixer* the game uses for this kind of sound, which takes care of the bus, attenuation, and other typical settings.
+
+| ActorMixer | Parent | Use for |
+| ---------- | ------ | ------- |
+| `<bank>_enemy` | Enemy | Enemies and NPCs |
+| `<bank>_player` | Player | The player character |
+| `<bank>_sfx` | Character | Effects like spells (`s` sounds) |
+| `<bank>_mapenv` | MapEnv | Map and ambience sounds |
+| `<bank>_asset` | Asset | Assets |
+| `<bank>_voice` | Voice | Dialog |
+| `<bank>_bossbattle` | BossBattle | Sounds accompanying boss fights (music doesn't need an *ActorMixer*) |
+
+!!! info
+
+    These mixers are taken from Elden Ring, but to my knowledge Nightreign largely uses the same structures. For AC6 you will probably need a different template. The script that builds it can be found [here](https://github.com/ndahn/yonder/blob/main/scripts/build_empty_template.py).
+
+`<bank>` is the name of your soundbank. If you want to adjust their settings, do so on these *ActorMixers* and leave their parents alone: the parents are copies of the game's own, and only one copy is ever used. Feel free to delete the ones you don't need.
+
 !!! warning
 
     Soundbanks have internal references to themselves, namely via the *Play* action node. If you want to rename your soundbank, changing the filename is __not__ enough. Use the *Rename* tool instead from the *Bank* menu, and it will update all affected nodes for you.
