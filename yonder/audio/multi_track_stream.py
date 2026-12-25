@@ -134,12 +134,13 @@ class MultiTrackStream(pyo.PyoObject):
     ):
         pyo.PyoObject.__init__(self, mul, add)
 
-        if not playlist:
-            raise ValueError("playlist must contain at least one clip")
-
+        # Without clips (e.g. a track that only posts events) the stream is
+        # silent and ends right away
         self._playlist = sorted(playlist, key=lambda c: c.play_at)
         self._resolve_source = resolve_source
-        self._track_duration = max(self._clip_end(c) for c in self._playlist)
+        self._track_duration = max(
+            (self._clip_end(c) for c in self._playlist), default=0.0
+        )
 
         self._loop_start = 0.0
         self._loop_end = self._track_duration
@@ -161,12 +162,15 @@ class MultiTrackStream(pyo.PyoObject):
         # SigTo, since a handover needs a ramp that starts at a precise moment.
         # pyo only delays play() by whole audio buffers, the short delay line
         # behind each player makes up the remainder, see _cue
-        first_path = str(resolve_source(self._playlist[0].source_id))
         self._envs = [pyo.Linseg([(0, 0), (1, 0)]) for _ in range(2)]
-        self._players = [
-            pyo.SfPlayer(first_path, speed=self._speed_ctrl, loop=False)
-            for _ in range(2)
-        ]
+        if self._playlist:
+            first_path = str(resolve_source(self._playlist[0].source_id))
+            self._players = [
+                pyo.SfPlayer(first_path, speed=self._speed_ctrl, loop=False)
+                for _ in range(2)
+            ]
+        else:
+            self._players = [pyo.Sig(0.0) for _ in range(2)]
         self._voices = [
             pyo.SDelay(self._players[i], delay=0, maxdelay=0.2, mul=self._envs[i])
             for i in range(2)
@@ -476,6 +480,11 @@ class MultiTrackStream(pyo.PyoObject):
     # === Scheduling ====================================================
 
     def _start_at(self, pos: float) -> None:
+        if not self._playlist:
+            self._pending = (pos, None, None, 0.0)
+            self._event_thresh.threshold = pos + 1e-6
+            return
+
         idx, _ = self._clip_for_position(pos)
         self._cue(idx, pos, 0.0, 0.0)
 

@@ -365,6 +365,30 @@ def test_track_clip_automation(audio, bank):
     release(audio, seg, ctx)
 
 
+def test_track_without_sources_is_silent(audio, bank):
+    seg = make_segment(bank, 1000, 440, duration=0.5)
+    # Vanilla has tracks that only post events
+    events = MusicTrack.new(2000)
+    events.playlist.append(TrackSrcInfo(source_id=0, play_at=100.0))
+    seg.attach(events)
+    bank.add_nodes(events)
+    ctx = PlayContext(bank)
+
+    seg.play(ctx)
+    rec = record(audio, seg, ctx, 0.7)
+    assert rec.level(0.05, 0.45, 440) == pytest.approx(AMP, rel=0.05)
+    assert rec.loudness(0.55, 0.7) == 0
+    release(audio, seg, ctx)
+
+    finished = []
+    player = HIRCPlayer(events, PlayContext(bank), lambda: finished.append(True))
+    player.play()
+    audio.run(0.1)
+    assert finished == [True]
+    audio.pause(False)
+    player.close()
+
+
 def test_segment_pause_and_replay(audio, bank):
     seg = make_segment(bank, 1000, 440)
     ctx = PlayContext(bank)
