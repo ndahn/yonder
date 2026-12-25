@@ -24,6 +24,9 @@ def add_paragraphs(
 
     def place_paragraph():
         nonlocal paragraph
+        if not paragraph:
+            return
+
         y = margin[1]
 
         available_width = line_width
@@ -58,7 +61,7 @@ def add_paragraphs(
                     * 0.95
                 )
                 dpg.add_input_text(
-                    default_value=paragraph,
+                    default_value=paragraph.rstrip("\n"),
                     readonly=True,
                     multiline=True,
                     width=block_width,
@@ -75,8 +78,8 @@ def add_paragraphs(
     with dpg.child_window(
         border=False, auto_resize_x=True, auto_resize_y=True
     ) as container:
-        for line in text.splitlines():
-            line = line.strip()
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
 
             if section_type == "```":
                 # If we are in a code block section, ignore all formatting cases
@@ -86,7 +89,8 @@ def add_paragraphs(
                     place_paragraph()
                     section_type = ""
                 else:
-                    paragraph += line + "\n"
+                    # Code keeps its indentation
+                    paragraph += raw_line.rstrip() + "\n"
 
             elif line.startswith("```"):
                 # Start a new code block
@@ -103,6 +107,7 @@ def add_paragraphs(
 
             elif line.startswith("# "):
                 # New section header
+                place_paragraph()
                 if has_sections:
                     dpg.pop_container_stack()
 

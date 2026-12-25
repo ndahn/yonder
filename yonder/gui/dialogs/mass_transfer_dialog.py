@@ -8,7 +8,7 @@ from yonder.types import Event
 from yonder.transfer import copy_wwise_events
 from yonder.hash import calc_hash
 from yonder.util import repack_soundbank, logger, unpack_soundbank
-from yonder.enums import Game, ActionType
+from yonder.enums import Game
 from yonder.game import get_game_objects
 from yonder.gui import style
 from yonder.gui.localization import µ
@@ -94,6 +94,7 @@ class mass_transfer_dialog(DpgItem):
             return
 
         self._src_bnk, self._dst_bnk = self._dst_bnk, self._src_bnk
+        self._amx_override.set_bank(self._dst_bnk)
 
         dpg.set_value(
             self._t("source_bnk"),
@@ -125,11 +126,13 @@ class mass_transfer_dialog(DpgItem):
         src_labels += [""] * (num - len(src_labels))
         dst_labels += [""] * (num - len(dst_labels))
 
+        known_ids = set(src_ids)
         for nid in src_ids:
             related_events = self._src_bnk.find_related_events(nid)
 
             for evt in related_events:
-                if evt not in src_ids:
+                if evt.id not in known_ids:
+                    known_ids.add(evt.id)
                     name = evt.get_name()
                     src_labels.append(name)
                     dst_labels.append(name)
@@ -188,10 +191,10 @@ class mass_transfer_dialog(DpgItem):
             src_explicit = sid.startswith(("Play_", "Stop_", "#"))
             dst_explicit = did.startswith(("Play_", "Stop_", "#"))
             if src_explicit != dst_explicit:
-                if not skip_invalid:
-                    raise ValueError(
-                        µ("Cannot pair explicit with implicit event names")
-                    )
+                if skip_invalid:
+                    continue
+
+                raise ValueError(µ("Cannot pair explicit with implicit event names"))
 
             if src_explicit:
                 event_map[self._line_to_hash(sid)] = did

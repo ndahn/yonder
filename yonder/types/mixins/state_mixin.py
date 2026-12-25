@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 # NOTE: mixed class must expose a "states" member
 # (node) -> StatePropertyInfo & StateChunk -> StateGroupChunk -> AkState -> State
+# States store their values by PropID, which should be listed in the StatePropertyInfo
 class StateMixin:
     # Dummies, just for the type checker
     states: StateChunk
@@ -25,19 +26,13 @@ class StateMixin:
         used = {p.property for p in self.states.state_property_info}
         return [p for p in PropID if p not in used]
 
-    def get_controlled_properties(self) -> dict[int, PropID]:
-        # Param 0 is the default
-        return {
-            i + 1: p.property for i, p in enumerate(self.states.state_property_info)
-        }
+    def get_controlled_properties(self) -> list[PropID]:
+        return [p.property for p in self.states.state_property_info]
 
     def get_states_affecting_property(
         self, bnk: Soundbank, prop: PropID
     ) -> dict[int, list[AkState]]:
-        for prop_idx, prop_info in enumerate(self.states.state_property_info):
-            if prop_info.property == prop:
-                break
-        else:
+        if not self.states.get_property_info(prop):
             return {}
 
         ret = {}
@@ -45,7 +40,7 @@ class StateMixin:
             affecting = []
             for state_value in group.states:
                 state: State = bnk.get(state_value.state_instance_id)
-                if state and (0 in state.parameters or prop_idx in state.parameters):
+                if state and state.has_param_for(prop):
                     affecting.append(state_value)
 
             if affecting:
@@ -116,22 +111,27 @@ class StateMixin:
         else:
             return
 
-        # Remove
-        for idx, value in enumerate(group.states):
-            if not state_value_ids or value.state_id in state_value_ids:
-                group.states.pop(idx)
-                state: State = bnk.get(value.state_instance_id)
-                if state and not state.is_shared(bnk):
-                    bnk.delete_nodes(state)
+        def matches(value: AkState) -> bool:
+            return not state_value_ids or value.state_id in state_value_ids
+
+        removed = [v for v in group.states if matches(v)]
+        group.states = [v for v in group.states if not matches(v)]
+
+        del_states = []
+        for value in removed:
+            state: State = bnk.get(value.state_instance_id)
+            if state and not state.is_shared(bnk):
+                del_states.append(state)
+
+        if del_states:
+            bnk.delete_nodes(*del_states)
 
     def remove_ctrl_property(self, bnk: Soundbank, property: PropID) -> None:
-        for prop_idx, info in enumerate(self.states.state_property_info):
-            if info.property == property:
-                break
-        else:
+        info = self.states.get_property_info(property)
+        if not info:
             return
 
-        self.states.state_property_info.pop(prop_idx)
+        self.states.state_property_info.remove(info)
 
         for group in self.states.state_group_chunks:
             del_values = set()
@@ -143,10 +143,10 @@ class StateMixin:
                 if not state_obj:
                     continue
 
-                if prop_idx not in state_obj.parameters:
+                if not state_obj.has_param_for(property):
                     continue
 
-                state_obj.remove_param(prop_idx)
+                state_obj.remove_param(property)
                 if not state_obj.parameters:
                     # Mark empty states and state values for deletion
                     del_values.add(val_idx)
@@ -164,25 +164,38 @@ class StateMixin:
         state_group_id: Hash,
         state_value_id: Hash,
         modifiers: dict[PropID, tuple[float | None, bool]],
-        default_value: float = None,
         *,
         update: bool = False,
         unique: bool = True,
     ) -> State:
+        """Apply property values while the given state value is active.
+
+        Parameters
+        ----------
+        bnk : Soundbank
+            The soundbank to add new State nodes to.
+        state_group_id : Hash
+            The state group to react to.
+        state_value_id : Hash
+            The state value to react to.
+        modifiers : dict[PropID, tuple[float | None, bool]]
+            Maps properties to their value and whether the value is in dB. A value of None only registers the property as state controlled.
+        update : bool, default=False
+            Keep values of the State that are not part of `modifiers`.
+        unique : bool, default=True
+            Don't modify State nodes shared with other nodes.
+
+        Returns
+        -------
+        State
+            The State node holding the values.
+        """
         state_obj = self.get_state(bnk, state_group_id, state_value_id, unique=unique)
         if not update:
             state_obj.clear_params()
 
-        if default_value is not None:
-            state_obj.set_default(default_value)
-
-        # Update property info
-        property_map = {
-            p.property: (i + 1) for i, p in enumerate(self.states.state_property_info)
-        }
-
         for prop, (val, in_db) in modifiers.items():
-            if prop not in property_map:
+            if not self.states.get_property_info(prop):
                 self.states.state_property_info.append(
                     StatePropertyInfo(
                         prop,
@@ -190,10 +203,8 @@ class StateMixin:
                         1 if in_db else 0,
                     )
                 )
-                property_map[prop] = len(self.states.state_property_info)
 
             if val is not None:
-                prop_idx = property_map[prop]
-                state_obj.set_param(prop_idx, val)
+                state_obj.set_param(prop, val)
 
         return state_obj

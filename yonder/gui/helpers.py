@@ -7,8 +7,12 @@ from copy import deepcopy
 import subprocess
 from dearpygui import dearpygui as dpg
 
+from yonder.types.soundbank import Soundbank
 from yonder.types.base_types import RTPCGraphPoint
-from yonder.enums import CurveInterpolation
+from yonder.enums import CurveInterpolation, SourceType
+from yonder.util import logger
+from yonder.gui.config import get_config
+from yonder.gui.frame_tasks import call_in_frames
 from yonder.gui.localization import µ
 from yonder.gui import style
 
@@ -92,6 +96,38 @@ def dpg_section(
     dpg.add_separator()
 
 
+def get_sound_path(bnk: Soundbank, source_id: int, source_type: SourceType) -> Path:
+    """Locate the wem backing a source, wherever it ended up.
+
+    Embedded sounds sit next to the unpacked bank, streamed ones in one of the
+    game's sound directories. Returns None if nothing was found.
+    """
+    wem = bnk.bnk_dir / f"{source_id}.wem"
+    if source_type != SourceType.PrefetchStreaming and wem.is_file():
+        return wem
+
+    # Find the largest external wem (if any)
+    ext_wem = max(
+        get_config().find_external_sounds(source_id, bnk),
+        key=lambda p: p.stat().st_size,
+        default=None,
+    )
+    if ext_wem:
+        return ext_wem
+
+    # In case we have a prefetch snippet but no streaming sound
+    if wem.is_file() and source_type == SourceType.PrefetchStreaming:
+        logger.warning(
+            µ(
+                "Could not find streamed sound for {sound}, playing prefetch snippet",
+                "log",
+            ).format(sound=source_id)
+        )
+        return wem
+
+    return None
+
+
 def exec_file_native(filename: str | Path):
     if sys.platform == "win32":
         os.startfile(str(filename))
@@ -115,9 +151,7 @@ def success_countdown(
         if countdown > 0:
             dpg.set_item_label(label, µ("Yay!") + f" ({countdown})")
             countdown -= 1
-            dpg.set_frame_callback(
-                int(dpg.get_frame_count() + dpg.get_frame_rate()), callback
-            )
+            call_in_frames(callback, int(dpg.get_frame_rate()))
         else:
             close()
 
@@ -129,9 +163,13 @@ def success_countdown(
 
 
 class GraphCurve:
-    def __init__(self, curve_type: Any, points: list[RTPCGraphPoint]):
+    def __init__(
+        self, curve_type: Any, points: list[RTPCGraphPoint], target: int = None
+    ):
         self.curve_type = curve_type
         self.points = points
+        # Index of what the curve applies to, e.g. a track's clip
+        self.target = target
 
     def copy(self) -> GraphCurve:
         return deepcopy(self)

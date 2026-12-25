@@ -12,7 +12,6 @@ import builtins
 import logging
 import subprocess
 import shutil
-import atexit
 import tempfile
 import networkx as nx
 
@@ -88,8 +87,9 @@ def get_temp_dir() -> Path:
         total = sum(p.stat().st_size for p in wavs) / (1024**2)
 
         if total > _max_tmp_size_mb:
-            # Delete oldest files first
-            wavs.sort(key=os.path.getctime)
+            # Delete oldest files first. Sorted newest first so pop() returns the
+            # oldest. ctime is the metadata change time on Linux, so use mtime.
+            wavs.sort(key=os.path.getmtime, reverse=True)
 
             while wavs and total > _max_tmp_size_mb:
                 try:
@@ -112,7 +112,7 @@ def unpack_soundbank(bnk2json_exe: Path, bnk_path: Path) -> Path:
 
 
 def repack_soundbank(bnk2json_exe: Path, bnk_dir: Path) -> Path:
-    if bnk_dir.name == "sounbank.json":
+    if bnk_dir.name == "soundbank.json":
         bnk_dir = bnk_dir.parent
 
     subprocess.check_call([str(bnk2json_exe), str(bnk_dir)])
@@ -128,7 +128,8 @@ def repack_soundbank(bnk2json_exe: Path, bnk_dir: Path) -> Path:
 
 
 def is_event_name_valid(name: str) -> bool:
-    return bool(re.match(rf"{SoundType.values()}[0-9]+"))
+    name = name.removeprefix("Play_").removeprefix("Stop_")
+    return bool(re.match(rf"[{SoundType.values()}][0-9]+$", name))
 
 
 def format_hierarchy(
@@ -142,7 +143,9 @@ def format_hierarchy(
     ret = ""
 
     if not to_line:
-        to_line = lambda p, s, n: f"{p}{s} {n}"
+
+        def to_line(p: str, s: str, n: HIRCNode | str) -> str:
+            return f"{p}{s} {n}"
 
     def delve(nid: Any, prefix: str):
         nonlocal ret
@@ -268,8 +271,10 @@ def deepmerge(base: dataclass, updates: dataclass, exclude: set[str] = None) -> 
 
 
 def get_module_for_field(obj, field_name: str) -> str:
-    """Walk the MRO to find which class originally declared a dataclass field."""
-    for cls in reversed(type(obj).mro()):
+    """Walk the MRO to find which class originally declared a dataclass field. obj may be
+    an instance or a class."""
+    obj_type = obj if isinstance(obj, type) else type(obj)
+    for cls in reversed(obj_type.mro()):
         if (
             hasattr(cls, "__dataclass_fields__")
             and field_name in cls.__dataclass_fields__
@@ -289,6 +294,8 @@ def resolve_typehint(hint: str, context_module: str | object) -> type:
     # like two different versions of the same class, so we use a much simpler way
     if isinstance(context_module, str):
         module = sys.modules[context_module]
+    else:
+        module = context_module
 
     return eval(hint, vars(module))
 

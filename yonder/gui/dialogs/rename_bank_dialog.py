@@ -1,9 +1,8 @@
-from typing import Any, Callable
+from typing import Callable
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank
 from yonder.util import logger
-from yonder.gui import style
 from yonder.gui.localization import µ
 from yonder.gui.widgets.hash_widget import add_hash_widget
 from yonder.gui.widgets import DpgItem
@@ -27,8 +26,8 @@ class rename_bank_dialog(DpgItem):
 
             new_hash = hash_widget.known_value
             rename_dir = dpg.get_value(self._t("rename_dir"))
-            logger.info(µ("Renaming bank to {new_id}").format(new_id=new_hash))
             bnk.rename_bank(new_hash, rename_dir)
+            logger.info(µ("Renamed bank to {new_id}").format(new_id=new_hash))
 
             if on_bank_renamed:
                 on_bank_renamed(bnk)

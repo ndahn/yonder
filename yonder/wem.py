@@ -3,24 +3,26 @@ from typing import Literal, TYPE_CHECKING
 from pathlib import Path
 import shutil
 import subprocess
+import warnings
+
+from yonder.hash import calc_hash
+from yonder.util import logger
 
 # suppress pydub warning about ffmpeg/avconv, we don't need the encoder
-import warnings
 warnings.filterwarnings("ignore", message="^.*find ffmpeg or avconv.*$")
 
 # NOTE need to manually install audioop-lts
-from pydub import AudioSegment, silence
-
-from yonder.hash import calc_hash
-from yonder.util import logger, get_temp_dir
+from pydub import AudioSegment, silence  # noqa: E402
 
 if TYPE_CHECKING:
     from yonder import Soundbank
 
 
-WWISE_VORBIS_TAG = 0xFFFF        # wwise's private "packed vorbis" marker
+WWISE_VORBIS_TAG = 0xFFFF  # wwise's private "packed vorbis" marker
 WAVE_FORMAT_EXTENSIBLE = 0xFFFE  # standard ms tag; real codec is the subformat guid
-PCM_SUBFORMAT_GUID = bytes([1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71])
+PCM_SUBFORMAT_GUID = bytes(
+    [1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71]
+)
 
 
 def get_wem_id(wem_name: str | Path) -> int:
@@ -38,7 +40,7 @@ def get_wem_id(wem_name: str | Path) -> int:
                     return wem_id
             except ValueError:
                 pass
-        
+
     return calc_hash(wem_name)
 
 
@@ -85,7 +87,7 @@ def import_wems(bnk: Soundbank, wems: list[Path]) -> None:
 
 def get_wem_metadata(wem: Path) -> dict:
     filesize = wem.stat().st_size
-    
+
     with wem.open("rb") as f:
         if f.read(4) != b"RIFF":
             raise ValueError("Unexpected RIFF header")
@@ -168,6 +170,7 @@ def get_wem_metadata(wem: Path) -> dict:
         "duration": samples / sample_rate,
         "filesize": filesize,
         "codec": codec,
+        "data_offset": data_offset,
     }
 
 
@@ -178,48 +181,87 @@ def set_volume(wav: Path, volume: float, *, out_file: Path = None) -> Path:
     return out_file
 
 
-def create_prefetch_snippet(
-    wav: Path, length: float = 200, *, out_file: Path = None
-) -> Path:
-    if not out_file:
-        out_file = wav.parent / f"{wav.stem}_snippet.wav"
+def create_prefetch_wem(wem: Path, length: float = 200, *, out_file: Path) -> Path:
+    """Copy the beginning of a streamed wem for its bank to prefetch.
 
-    audio: AudioSegment = AudioSegment.from_file(str(wav))
-    audio = audio[: int(length)]
-    audio.export(str(out_file), format="wav")
-    return Path(out_file)
+    Wwise keeps the first part of a streamed sound in the bank so it can start
+    playing right away, and continues reading the stream file where that copy
+    ends. The copy is therefore the leading bytes of the same file: its header
+    plus about `length` milliseconds of audio at the file's average byte rate.
+    """
+    meta = get_wem_metadata(wem)
+    size = meta["data_offset"] + int(meta["avg_bps"] * length / 1000)
+
+    with wem.open("rb") as f:
+        out_file.write_bytes(f.read(size))
+
+    return out_file
 
 
-def trim_silence(
-    wav: Path,
-    threshold: float = None,
+def find_silence(
+    audio: AudioSegment | Path,
+    threshold: float = -50.0,
     *,
     min_silence_length: float = 500,
     start_end_tolerance: float = 500,
-    out_file: Path = None,
-) -> Path:
-    audio: AudioSegment = AudioSegment.from_file(str(wav))
+) -> tuple[int, int]:
+    """Measure the silent head and tail of a sound.
 
-    if not threshold:
-        threshold = audio.dBFS
+    Parameters
+    ----------
+    audio : AudioSegment or Path
+        The sound or an audio file.
+    threshold : float
+        Everything quieter than this counts as silence, in dBFS (0 is the loudest
+        possible level).
+    min_silence_length : float
+        Shorter quiet sections in ms are ignored.
+    start_end_tolerance : float
+        How close in ms to the start or end a quiet section has to begin or end.
+
+    Returns
+    -------
+    tuple of (int, int)
+        The lengths of the silent head and tail in ms.
+    """
+    if not isinstance(audio, AudioSegment):
+        audio = AudioSegment.from_file(str(audio))
 
     quiets = silence.detect_silence(
         audio,
         min_silence_len=min_silence_length,
         silence_thresh=threshold,
     )
-    start = 0
-    end = len(audio)
+    head = tail = 0
 
     # A quiet section close to the beginning
     if quiets and quiets[0][0] <= start_end_tolerance:
-        start = quiets[0][1]
+        head = quiets[0][1]
 
     # A quiet section close to the end
-    if len(quiets) > 1 and quiets[-1][1] >= len(audio) - start_end_tolerance:
-        end = quiets[-1][0]
+    if quiets and quiets[-1][1] >= len(audio) - start_end_tolerance:
+        tail = len(audio) - max(quiets[-1][0], head)
 
-    audio = audio[start:end]
+    return head, tail
+
+
+def trim_silence(
+    wav: Path,
+    threshold: float = -50.0,
+    *,
+    min_silence_length: float = 500,
+    start_end_tolerance: float = 500,
+    out_file: Path = None,
+) -> Path:
+    audio: AudioSegment = AudioSegment.from_file(str(wav))
+    head, tail = find_silence(
+        audio,
+        threshold,
+        min_silence_length=min_silence_length,
+        start_end_tolerance=start_end_tolerance,
+    )
+
+    audio = audio[head : len(audio) - tail]
     audio.export(str(out_file or wav), format="wav")
     return Path(out_file or wav)
 
@@ -272,7 +314,7 @@ def wav2wem(
             )
         except subprocess.CalledProcessError as e:
             logger.error(f"Creating wwise project failed: {e.output}")
-            raise e
+            raise
 
     # Convert the wav files by passing the wsources list to wwise
     try:
@@ -290,7 +332,7 @@ def wav2wem(
         )
     except subprocess.CalledProcessError as e:
         logger.error(f"Conversion failed: {e.output}")
-        raise e
+        raise
 
     # Generated files will be stored in a Windows folder (on Windows)
     wwise_out_dir = out_dir / "Windows"

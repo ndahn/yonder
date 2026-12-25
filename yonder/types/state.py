@@ -2,7 +2,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import ClassVar, TYPE_CHECKING
 
-from yonder.hash import calc_hash, Hash
+from yonder.hash import Hash
+from yonder.enums import PropID
 from .hirc_node import HIRCNode
 
 if TYPE_CHECKING:
@@ -11,67 +12,66 @@ if TYPE_CHECKING:
 
 @dataclass(repr=False, eq=False)
 class State(HIRCNode):
+    """Property values a node applies while a state value is active.
+
+    `parameters` holds the PropIDs of the affected properties, `values` the matching values. The properties should also be listed in the referencing node's `state_property_info`.
+    """
+
     body_type: ClassVar[int] = 1
     entry_count: int = 0
     parameters: list[int] = field(default_factory=list)
     values: list[float] = field(default_factory=list)
 
     @classmethod
-    def new(cls, nid: Hash, params: dict[int, float] = None, default: float = None) -> State:
+    def new(cls, nid: Hash, params: dict[PropID | str, float] = None) -> State:
         obj = cls(nid)
 
-        if default is not None:
-            obj.set_default(default)
-
         if params:
-            for prop_idx, val in params.items():
-                if isinstance(prop_idx, str):
-                    prop_idx = calc_hash(prop_idx)
+            for prop, val in params.items():
+                if isinstance(prop, str):
+                    prop = PropID[prop]
 
-                obj.set_param(prop_idx, val)
+                obj.set_param(prop, val)
 
         return obj
 
     def is_shared(self, bnk: Soundbank) -> bool:
         return bnk.tree.in_degree(self.id) > 1
 
-    def has_param_for(self, prop_idx: int) -> bool:
-        return prop_idx in self.parameters
+    def has_param_for(self, prop: PropID) -> bool:
+        return prop in self.parameters
 
-    def has_default(self) -> bool:
-        return (0 in self.parameters)
-
-    def get_default(self) -> float:
-        return self.get_param(0)
-
-    def set_default(self, value: float) -> int:
-        self.set_param(0, value)
-
-    def get_param(self, prop_idx: int) -> float:
+    def get_param(self, prop: PropID, default: float = None) -> float:
         for i, p in enumerate(self.parameters):
-            if p == prop_idx:
+            if p == prop:
                 return self.values[i]
 
-        if prop_idx == 0:
-            return None
+        return default
 
-        return self.get_param(0)
+    def get_params(self) -> dict[PropID | int, float]:
+        """All values by property. Properties yonder doesn't know are returned as ints."""
+        return {
+            (PropID(p) if p in PropID else p): v
+            for p, v in zip(self.parameters, self.values)
+        }
 
-    def set_param(self, prop_idx: int, value: float) -> int:
+    def set_param(self, prop: PropID, value: float) -> None:
         for i, p in enumerate(self.parameters):
-            if p == prop_idx:
+            if p == prop:
                 self.values[i] = value
-                return i
+                return
 
-        self.parameters.append(prop_idx)
+        # Store plain ints, the serializer would write enums by name
+        self.parameters.append(int(prop))
         self.values.append(value)
-        return len(self.parameters)
 
-    def remove_param(self, prop_idx: int) -> float:
+    def remove_param(self, prop: PropID) -> float:
         for i, p in enumerate(self.parameters):
-            if p == prop_idx:
+            if p == prop:
                 self.parameters.pop(i)
                 return self.values.pop(i)
+
+        return None
 
     def clear_params(self) -> None:
         self.parameters.clear()

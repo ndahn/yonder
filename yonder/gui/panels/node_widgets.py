@@ -1,4 +1,4 @@
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 from pathlib import Path
 from docstring_parser import parse as doc_parse
 import webbrowser
@@ -9,27 +9,20 @@ from yonder.hash import lookup_name
 from yonder.types import (
     Action,
     ActorMixer,
-    AudioDevice,
-    AuxiliaryBus,
     Attenuation,
     Bus,
-    DialogueEvent,
     Event,
-    EffectCustom,
-    EffectShareSet,
     LayerContainer,
     MusicRandomSequenceContainer,
     MusicSegment,
     MusicSwitchContainer,
     MusicTrack,
     RandomSequenceContainer,
-    Section,
     Sound,
     State,
     SwitchContainer,
-    TimeModulator,
 )
-from yonder.types.action import ActionParams
+from yonder.types.action import ActionParams, get_valid_action_scopes
 from yonder.util import logger, to_typed_dict
 from yonder.types.base_types import (
     ConversionTable,
@@ -37,7 +30,6 @@ from yonder.types.base_types import (
     BankSourceData,
     MusicTransitionRule,
     DecisionTreeNode,
-    MusicMarkerWwise,
     RTPC,
     Layer,
     StateChunk,
@@ -47,37 +39,37 @@ from yonder.types.base_types import (
 from yonder.types.mixins import PropertyMixin
 from yonder.enums import (
     ActionType,
+    ActionScope,
     SourceType,
     CurveScaling,
     AttenuationProperty,
     ClipAutomationType,
     PropID,
-    DecisionTreeMode,
     MarkerId,
     RandomMode,
     PlaybackMode,
     GroupType,
 )
-from yonder.wem import wav2wem, wem2wav, create_prefetch_snippet
+from yonder.wem import wav2wem, create_prefetch_wem
 from yonder.gui import style
 from yonder.gui.config import get_config
-from yonder.gui.helpers import GraphCurve
+from yonder.gui.helpers import GraphCurve, get_sound_path
+from yonder.gui.designer.graph_designer_node import can_reference
 from yonder.gui.localization import µ
 from yonder.game.data import AmxData
+from ..widgets.decision_tree_editor import add_decision_tree_editor
+from ..widgets.marker_editor import add_marker_editor
 from ..widgets.paragraphs import add_paragraphs
 from ..widgets.generic_input_widget import add_generic_widget, is_simple_type
 from ..widgets.loading_indicator import loading_indicator
 from ..widgets.properties_table import add_properties_table
 from ..widgets.rtpc_table import add_rtpc_table
 from ..widgets.states_table import add_states_table
-from ..widgets.wav_player_widget import add_wav_player
+from ..widgets.signal_preview import add_signal_preview
 from ..widgets.transition_matrix import add_transition_matrix
 from ..widgets.editable_table import add_widget_table, add_curves_table, add_nodes_table
 from ..widgets.hash_widget import add_hash_widget
 from ..widgets.select_node import add_select_node, add_select_actormixer
-
-
-
 
 
 def create_node_widgets(
@@ -149,34 +141,64 @@ def create_node_widgets(
                 if hasattr(node, "parent"):
                     parent_node = bnk.get(node.parent, node.parent)
                     root = bnk.get_branch_root(node)
-                    
+
                     if root and not isinstance(node, (Event, Action, ActorMixer)):
 
-                        def on_amx_changed(sender: str, amx: AmxData, cb_user_data: Any) -> None:
-                            prev_amx = bnk.get(root.parent)
-                            if prev_amx:
-                                prev_amx.children.remove(node.id, missing_ok=True)
+                        def on_amx_changed(
+                            sender: str, amx: AmxData, cb_user_data: Any
+                        ) -> None:
+                            # The branch root is what hangs below the actor mixer
+                            new_amx = bnk.get(amx.nid)
+                            if new_amx:
+                                bnk.move_node(root, new_amx)
+                            else:
+                                # Actor mixers from other soundbanks
+                                prev_amx = bnk.get(root.parent)
+                                if prev_amx:
+                                    prev_amx.detach(root.id)
+                                root.parent = amx.nid
 
-                            root.parent = amx.nid
                             on_structure_changed()
 
                         amx = root.parent
                         with dpg.group(horizontal=True):
-                            dpg.add_text("ActorMixer:", tag=f"{tag}/amx_is", bullet=True)
+                            dpg.add_text(
+                                "ActorMixer:", tag=f"{tag}/amx_is", bullet=True
+                            )
                             add_select_actormixer(
-                                bnk, None, on_amx_changed, default=amx, textbox_width=240, 
+                                bnk,
+                                None,
+                                on_amx_changed,
+                                default=amx,
+                                textbox_width=240,
                             )
 
-                    def on_parent_changed() -> None:
-                        if hasattr(parent_node, "children"):
-                            parent_node.children.remove(node.id, missing_ok=True)
+                    def on_parent_changed(
+                        sender: str, new_parent: HIRCNode | int, cb_user_data: Any
+                    ) -> None:
+                        new_parent = bnk.get(new_parent, new_parent)
+                        if isinstance(new_parent, HIRCNode):
+                            try:
+                                bnk.move_node(node, new_parent)
+                            except ValueError as e:
+                                logger.error(str(e))
+                        else:
+                            logger.error(f"Node {new_parent} not found")
 
+                        # Also shows the previous parent again if this failed
                         on_structure_changed()
 
                     with dpg.group(horizontal=True):
                         dpg.add_text("Parent:    ", tag=f"{tag}/parent_is", bullet=True)
-                        add_node_link(
-                            bnk, parent_node, on_parent_changed, on_node_selected
+                        add_select_node(
+                            bnk,
+                            None,
+                            on_parent_changed,
+                            node_filter=lambda n: hasattr(n, "children")
+                            and can_reference(type(n), type(node)),
+                            default=parent_node,
+                            jump_to=on_node_selected,
+                            textbox_width=240,
                         )
 
                 if hasattr(node, "children"):
@@ -194,16 +216,19 @@ def create_node_widgets(
                 if isinstance(node, Action):
                     with dpg.group(horizontal=True):
                         dpg.add_text(µ("Target: "), bullet=True)
-                        ext = bnk.get(node.external_id)
-                        add_node_link(
+                        add_action_target(
                             bnk,
-                            ext,
+                            node,
                             on_structure_changed,
                             on_node_selected,
                             user_data=user_data,
                         )
                 else:
-                    actions = [a for a in bnk.query(node_type=Action) if a.external_id == node.id]
+                    actions = [
+                        a
+                        for a in bnk.query(node_type=Action)
+                        if a.external_id == node.id
+                    ]
                     if actions:
                         with dpg.tree_node(label=µ("Actions"), span_full_width=True):
                             for act in actions:
@@ -425,6 +450,43 @@ def add_node_link(
     return tag
 
 
+def add_action_target(
+    bnk: Soundbank,
+    action: Action,
+    on_structure_changed: Callable[[], None],
+    on_node_selected: Callable[[str, HIRCNode, Any], None],
+    *,
+    width: int = 240,
+    user_data: Any = None,
+) -> None:
+    def on_target_changed(
+        sender: str, target: HIRCNode | int, cb_user_data: Any
+    ) -> None:
+        try:
+            action.attach(target)
+        except ValueError as e:
+            logger.error(str(e))
+
+        # Also shows the previous target again if this failed
+        on_structure_changed()
+
+    def is_valid_target(node: HIRCNode) -> bool:
+        if action.action_type_enum == ActionType.PlayEvent:
+            return isinstance(node, Event)
+        return can_reference(Action, type(node))
+
+    add_select_node(
+        bnk,
+        None,
+        on_target_changed,
+        node_filter=is_valid_target,
+        default=bnk.get(action.external_id, action.external_id),
+        jump_to=on_node_selected,
+        textbox_width=width,
+        user_data=user_data,
+    )
+
+
 def add_change_source_type(
     bnk: Soundbank,
     source: BankSourceData,
@@ -439,46 +501,50 @@ def add_change_source_type(
     current_source_type = source.source_type
     current_source_id = source.media_information.source_id
 
+    def is_own_sound(wem: Path) -> bool:
+        # Never delete sounds found elsewhere, e.g. in the game folder
+        own_dirs = (bnk.bnk_dir, bnk.bnk_dir.parent / "wem")
+        return any(wem.is_relative_to(d) for d in own_dirs)
+
+    def add_prefetch_snippet(wem: Path) -> None:
+        snippet = create_prefetch_wem(wem, out_file=bnk.bnk_dir / wem.name)
+        source.media_information.in_memory_media_size = snippet.stat().st_size
+
+    def move_sound_file(new_source_type: SourceType) -> None:
+        prefetch = SourceType.PrefetchStreaming
+
+        if current_source_type == prefetch and new_source_type == SourceType.Streaming:
+            # Only need to remove the prefetch snippet
+            (bnk.bnk_dir / f"{current_source_id}.wem").unlink(missing_ok=True)
+            return
+
+        wem = get_sound_path(bnk, current_source_id, current_source_type)
+        if not wem:
+            logger.error("Wem not found, no files have been moved")
+            return
+
+        # Streamed sounds already are where they belong for prefetching
+        if not (
+            current_source_type == SourceType.Streaming and new_source_type == prefetch
+        ):
+            new_wem = bnk.add_wem(wem, new_source_type)
+
+            if not new_wem.samefile(wem) and is_own_sound(wem):
+                wem.unlink()
+
+            wem = new_wem
+
+        if new_source_type == prefetch:
+            add_prefetch_snippet(wem)
+
     def on_move_sound_file_choice(
         sender: str, choice: int, new_source_type: SourceType
     ) -> None:
         nonlocal current_source_type
 
-        if choice != 0:
-            return
-
-        if (
-            current_source_type == SourceType.PrefetchStreaming
-            and new_source_type == SourceType.Streaming
-        ):
-            # Only need to remove the prefetch snippet
-            snippet = bnk.bnk_dir / f"{current_source_id}.wem"
-            if snippet.is_file():
-                snippet.unlink()
-        elif (
-            current_source_type == SourceType.Streaming
-            and new_source_type == SourceType.PrefetchStreaming
-        ):
-            # Only need to create the prefetch snippet
-            wem = get_sound_path(bnk, current_source_id, current_source_type)
-            if wem:
-                wav = wem2wav(get_config().locate_vgmstream(), wem)[0]
-                create_prefetch_snippet(wav, out_file=bnk.bnk_dir / wem.name)
-                wav.unlink()
-            else:
-                logger.error("Wem not found, prefetch snippet has not been created")
-        else:
-            if new_source_type == SourceType.PrefetchStreaming:
-                wav = wem2wav(get_config().locate_vgmstream(), wem)[0]
-                create_prefetch_snippet(wav, out_file=bnk.bnk_dir / wem.name)
-                wav.unlink()
-
-            wem = get_sound_path(bnk, current_source_id, current_source_type)
-            if wem:
-                bnk.add_wem(wem, new_source_type)
-                wem.unlink()
-            else:
-                logger.error("Wem not found, no files have been moved")
+        # Without moving the files only the source type changes
+        if choice == 0:
+            move_sound_file(new_source_type)
 
         current_source_type = new_source_type
         source.source_type = new_source_type
@@ -503,6 +569,8 @@ def add_change_source_type(
         )
 
     def select_source_file():
+        nonlocal current_source_id
+
         current_wem = get_sound_path(bnk, current_source_id, current_source_type)
         ret = open_file_dialog(
             title=µ("Select Audio File"),
@@ -515,16 +583,23 @@ def add_change_source_type(
             if ret.suffix == ".wav":
                 ret = wav2wem(get_config().locate_wwise(), ret)[0]
 
-            if current_wem and current_wem.is_file():
-                if current_wem == ret:
-                    return
-
-                current_wem.unlink()
+            if current_wem and current_wem.is_file() and current_wem.samefile(ret):
+                return
 
             ret = bnk.add_wem(ret, current_source_type)
             source.media_information.source_id = int(ret.stem)
             source.media_information.in_memory_media_size = ret.stat().st_size
             dpg.set_value(f"{tag}_source_id", ret.stem)
+
+            # Only delete the previous sound if nothing else uses it
+            if (
+                current_wem
+                and is_own_sound(current_wem)
+                and not any(sid == current_source_id for sid, _ in bnk.sound_sources())
+            ):
+                current_wem.unlink(missing_ok=True)
+
+            current_source_id = source.media_information.source_id
 
             if on_source_changed:
                 on_source_changed(tag, (current_source_type, ret), user_data)
@@ -575,33 +650,6 @@ def make_setter(
         on_node_changed(sender, node, user_data)
 
     return setter
-
-
-def get_sound_path(bnk: Soundbank, source_id: int, source_type: SourceType) -> Path:
-    wem = bnk.bnk_dir / f"{source_id}.wem"
-    if source_type != SourceType.PrefetchStreaming and wem.is_file():
-        return wem
-
-    # Find the largest external wem (if any)
-    ext_wem = max(
-        get_config().find_external_sounds(source_id, bnk),
-        key=lambda p: p.stat().st_size,
-        default=None,
-    )
-    if ext_wem:
-        return ext_wem
-
-    # In case we have a prefetch snippet but no streaming sound
-    if wem.is_file() and source_type == SourceType.PrefetchStreaming:
-        logger.warning(
-            µ(
-                "Could not find streamed sound for {sound}, playing prefetch snippet",
-                "log",
-            ).format(sound=source_id)
-        )
-        return wem
-
-    return None
 
 
 def _create_type_specific_attributes(
@@ -852,10 +900,58 @@ def _create_attributes_action(
                     not_supported_ok=True,
                 )
 
+    def on_action_type_changed(sender: str, type_name: str, cb_user_data: Any) -> None:
+        try:
+            node.change_type(ActionType[type_name])
+        except ValueError as e:
+            dpg.set_value(sender, node.action_type_enum.name)
+            logger.error(str(e))
+            return
+
+        # Different type means different params, so the widgets have to go
+        on_structure_changed()
+
+    def on_action_scope_changed(
+        sender: str, scope_name: str, cb_user_data: Any
+    ) -> None:
+        try:
+            node.change_scope(ActionScope[scope_name])
+        except ValueError as e:
+            dpg.set_value(sender, node.scope.name)
+            logger.error(str(e))
+            return
+
+        # Same verb and params, only the type name changed
+        dpg.set_value(f"{base_tag}/action/action_type", node.action_type_enum.name)
+        on_node_changed(base_tag, node, user_data)
+
+    # An action's type is really a verb plus the scope it applies to, so offer
+    # the two separately instead of making the user find e.g. "ResetPitchAEO"
+    dpg.add_combo(
+        [t.name for t in Action.supported_types()],
+        default_value=node.action_type_enum.name,
+        label=µ("Type"),
+        callback=on_action_type_changed,
+        tag=f"{base_tag}/action/action_type",
+    )
+
+    scopes = get_valid_action_scopes(node.action_type_enum)
+    if node.scope and len(scopes) > 1:
+        dpg.add_combo(
+            [s.name for s in scopes],
+            default_value=node.scope.name,
+            label=µ("Scope"),
+            callback=on_action_scope_changed,
+            tag=f"{base_tag}/action/action_scope",
+        )
+        with dpg.tooltip(dpg.last_item()):
+            add_paragraphs(ActionScope.__doc__)
+
+    # NOTE is_bus belongs to the action, not to its params
     dpg.add_checkbox(
-        label="target is bus",
+        label=µ("target is bus"),
         default_value=bool(node.is_bus),
-        callback=set_action_value("is_bus", int),
+        callback=make_setter(node, "is_bus", base_tag, on_node_changed, user_data, int),
     )
     dpg.add_spacer(height=5)
 
@@ -863,7 +959,7 @@ def _create_attributes_action(
     # PlayEvents will have a string here
     if isinstance(params, ActionParams):
         data = to_typed_dict(params, True)
-        # No changing type, we'd have to exchange the params for that
+        # Covered by the combos above
         data.pop("action_type")
         create_generic_widgets_recursive(data)
 
@@ -961,7 +1057,7 @@ def _create_attributes_attenuation(
                 label=µ("Cone enabled"),
                 default_value=(node.is_cone_enabled > 0),
                 callback=make_setter(
-                    node, "is_cone_enabled", base_tag, on_node_changed, user_data
+                    node, "is_cone_enabled", base_tag, on_node_changed, user_data, int
                 ),
                 tag=f"{base_tag}/atttenuation/cone_enabled",
             )
@@ -973,7 +1069,11 @@ def _create_attributes_attenuation(
                 max_value=360.0,
                 max_clamped=True,
                 callback=make_setter(
-                    node, "inside_degrees", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/inside_degrees",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/inside_degrees",
             )
@@ -985,7 +1085,11 @@ def _create_attributes_attenuation(
                 max_value=360.0,
                 max_clamped=True,
                 callback=make_setter(
-                    node, "outside_degrees", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/outside_degrees",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/outside_degrees",
             )
@@ -997,7 +1101,11 @@ def _create_attributes_attenuation(
                 # max_value=90.0,
                 # max_clamped=True,
                 callback=make_setter(
-                    node, "outside_volume", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/outside_volume",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/outside_volume",
             )
@@ -1009,7 +1117,11 @@ def _create_attributes_attenuation(
                 max_value=100.0,
                 max_clamped=True,
                 callback=make_setter(
-                    node, "low_pass", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/low_pass",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/low_pass",
             )
@@ -1021,7 +1133,11 @@ def _create_attributes_attenuation(
                 max_value=100.0,
                 max_clamped=True,
                 callback=make_setter(
-                    node, "high_pass", base_tag, on_node_changed, user_data
+                    node,
+                    "cone_params/high_pass",
+                    base_tag,
+                    on_node_changed,
+                    user_data,
                 ),
                 tag=f"{base_tag}/atttenuation/high_pass",
             )
@@ -1050,19 +1166,18 @@ def _create_attributes_event(
         sender: str, action_type_name: str, action_id: int
     ) -> None:
         action: Action = bnk[action_id]
-        action_type = ActionType[action_type_name]
         try:
-            action.change_type(action_type)
-        except ValueError:
+            action.change_type(ActionType[action_type_name])
+        except ValueError as e:
             dpg.set_value(sender, action.action_type_enum.name)
-            raise
+            logger.error(str(e))
+            return
 
         if on_structure_changed:
             on_structure_changed()
 
     def create_action(done: Callable[[int], None]) -> None:
-        # TODO new action dialog
-        action: Action = Action.new_play_action(bnk.new_id(), 0, bnk.bank_id)
+        action: Action = Action.new_play(bnk.new_id(), 0, bank_id=bnk.bank_id)
         bnk.add_nodes(action)
         node.actions.append(action.id)
         on_node_changed(base_tag, node, user_data)
@@ -1075,17 +1190,16 @@ def _create_attributes_event(
             if action:
                 action: Action = bnk[aid]
                 dpg.add_combo(
-                    [at.name for at in ActionType],
+                    [t.name for t in Action.supported_types()],
                     default_value=action.action_type_enum.name,
                     width=150,
                     callback=on_action_type_changed,
                     user_data=aid,
                 )
                 dpg.add_text("=")
-                target = bnk.get(action.external_id)
-                add_node_link(
+                add_action_target(
                     bnk,
-                    target,
+                    action,
                     on_structure_changed,
                     on_node_selected,
                     user_data=user_data,
@@ -1212,241 +1326,110 @@ def _create_attributes_musicswitchcontainer(
     base_tag: str = 0,
     user_data: Any = None,
 ) -> None:
-    from yonder.gui.dialogs.edit_state_path_dialog import edit_state_path_dialog
-
-    names = {
-        a.group_id: lookup_name(a.group_id, f"#{a.group_id}") for a in node.arguments
-    }
-
-    def on_state_path_created(
-        sender: str, state_path: list[int], path_node_id: int
+    def on_tree_changed(
+        sender: str, tree_owner: MusicSwitchContainer, cb_user_data: Any
     ) -> None:
-        node.add_branch(state_path, path_node_id)
-        # Tree changed, need to regenerate widgets
-        on_structure_changed()
-
-    def on_tree_mode_changed(sender: str, mode: str, cb_user_data: Any) -> None:
-        node.tree_mode = DecisionTreeMode[mode]
         on_node_changed(base_tag, node, user_data)
 
-    def on_node_key_changed(
-        sender: str, info: tuple[int, str], branch: tuple[DecisionTreeNode, int, str]
+    def release_children(nids: Iterable[int]) -> set[int]:
+        """Stop parenting nodes that no branch leads to anymore."""
+        used = set(node.get_flat_tree(string_keys=False).values())
+        released = {nid for nid in nids if nid > 0 and nid not in used}
+
+        for nid in released:
+            node.children.remove(nid, missing_ok=True)
+            child = bnk.get(nid)
+            if child and child.parent == node.id:
+                child.parent = 0
+
+        return released
+
+    def on_branch_removed(
+        sender: str, branch: DecisionTreeNode, cb_user_data: Any
     ) -> None:
-        tree_node, level, _ = branch
-        new_key = info[0]
-        siblings = node.get_tree_nodes_at_depth(level)
-
-        for sib in siblings:
-            if sib is not tree_node and sib.key == new_key:
-                logger.error(f"A node with key {info} already exists in level {level}")
-                return
-
-        tree_node.key = new_key
-        update_branch_label(sender, branch, None)
-
-    def on_add_branch(
-        sender: str, app_data: Any, info: tuple[DecisionTreeNode, list[Hash]]
-    ) -> None:
-        branch, path = info
-        for _ in range(len(node.arguments) - len(path)):
-            new_child = DecisionTreeNode(999999)
-            branch.children.append(new_child)
-            branch.child_count += 1
-            branch = new_child
-
-        on_structure_changed()
-
-    def on_delete_branch(
-        sender: str, app_data: Any, info: tuple[DecisionTreeNode, list[Hash]]
-    ) -> None:
-        branch, path = info
-        node.remove_branch(path)
-        logger.info(f"Removed branch {branch.name}")
-        on_node_changed(base_tag, node, user_data)
-
         # Search for orphaned nodes and pin them
-        orphans: set[DecisionTreeNode] = set()
+        leaves: set[int] = set()
         todo = [branch]
 
         while todo:
             fork = todo.pop()
-            if fork.node_id > 0:
-                orphans.add(fork.node_id)
+            leaves.add(fork.node_id)
             todo.extend(fork.children)
 
-        if orphans:
-            for n in list(orphans):
-                orphans.update(bnk.get_subtree(n).nodes)
+        orphans = release_children(leaves)
+        if not orphans:
+            return
 
-            pin_nodes(orphans)
-            logger.info(f"Pinned {len(orphans)} nodes which are now orphaned")
-            on_structure_changed()
+        for n in list(orphans):
+            orphans.update(bnk.get_subtree(n).nodes)
 
-    def on_insert_decision_confirm(
-        sender: str, arg_hash: tuple[int, str], info: tuple[DecisionTreeNode, list[Hash]]
-    ) -> None:
-        h, name = arg_hash
-        _, path = info
-        node.insert_argument(len(path), h, GroupType.State)
-        names[h] = name
+        pin_nodes(orphans)
+        logger.info(f"Pinned {len(orphans)} nodes which are now orphaned")
         on_structure_changed()
-
-    def on_insert_decision(
-        sender: str, app_data: Any, info: tuple[DecisionTreeNode, list[Hash]]
-    ) -> None:
-        from yonder.gui.dialogs.choice_dialog import pick_hash_dialog
-
-        pick_hash_dialog(
-            0, on_insert_decision_confirm, user_data=info,
-        )
-
-    def on_remove_decision(
-        sender: str, app_data: Any, info: tuple[DecisionTreeNode, list[Hash]]
-    ) -> None:
-        _, path = info
-        arg = node.arguments[len(path) - 1].group_id
-        node.remove_argument(arg)
-        on_structure_changed()
-
-    def update_branch_label(
-        sender: str, info: tuple[DecisionTreeNode, int, str], cb_user_data: Any
-    ) -> None:
-        tree_node, level, dpg_item = info
-
-        arg = node.arguments[level]
-        arg_name = names[arg.group_id]
-        val_name = get_key(tree_node)
-
-        label = f"{arg_name} = {val_name}"
-        dpg.set_item_label(dpg_item, label)
 
     def on_leaf_changed(
-        sender: str, selected: HIRCNode, parent: DecisionTreeNode
+        sender: str, selected: int | HIRCNode, branch: DecisionTreeNode
     ) -> None:
-        parent.node_id = selected.id if selected else 0
+        prev_leaf = branch.node_id
+        selected = bnk.get(selected, selected)
+        if isinstance(selected, HIRCNode):
+            # Nodes selected by a branch are children of this container
+            prev_parent = bnk.get(selected.parent)
+            if (
+                prev_parent
+                and prev_parent is not node
+                and hasattr(prev_parent, "detach")
+            ):
+                prev_parent.detach(selected.id)
+
+            selected.parent = node.id
+            branch.node_id = selected.id
+        else:
+            branch.node_id = int(selected or 0)
+
+        if branch.node_id > 0:
+            node.children.add(branch.node_id)
+
+        orphans = release_children([prev_leaf])
+        if orphans:
+            pin_nodes(orphans)
+            logger.info(f"Pinned {len(orphans)} nodes which are now orphaned")
+
         on_node_changed(base_tag, node, user_data)
+        on_structure_changed()
 
-    def open_context_menu(
-        sender: str, app_data: Any, info: tuple[DecisionTreeNode, int, str, str]
-    ) -> None:
-        item, tree_node, level, path = info
-
-        arg = node.arguments[level]
-        arg_name = names[arg.group_id]
-        if tree_node.key == 0:
-            val_name = "*"
-        else:
-            val_name = lookup_name(tree_node.key, "<?>")
-
-        with dpg.window(
-            popup=True,
-            min_size=(100, 50),
-            pos=dpg.get_mouse_pos(local=False),
-            no_saved_settings=True,
-            on_close=lambda: dpg.delete_item(context_menu),
-        ) as context_menu:
-            dpg.add_text(arg_name)
-            add_hash_widget(
-                tree_node.key,
-                on_node_key_changed,
-                horizontal=False,
-                initial_string=val_name,
-                string_label=µ("Value"),
-                width=100,
-                user_data=(tree_node, level, item),
-            )
-            dpg.add_separator()
-
-            # TODO add options to merge with/split from branch
-            dpg.add_menu_item(
-                label=µ("Create branch"),
-                callback=on_add_branch,
-                user_data=(tree_node, path),
-            )
-            dpg.add_menu_item(
-                label=µ("Delete branch"),
-                callback=on_delete_branch,
-                user_data=(tree_node, path),
-            )
-            dpg.add_menu_item(
-                label=µ("Insert decision level"),
-                callback=on_insert_decision,
-                user_data=(tree_node, path),
-            )
-            dpg.add_menu_item(
-                label=µ("Remove decision level"),
-                callback=on_remove_decision,
-                user_data=(tree_node, path),
-            )
-
-    def get_key(tree_node: DecisionTreeNode) -> str:
-        val = tree_node.key
-        if val == 0:
-            return "*"
-        return lookup_name(val, f"#{val}")
-
-    def delve(tree_node: DecisionTreeNode, level: int, path: list) -> None:
-        path = path + [tree_node.key]
-        if level == len(node.arguments) - 1:
-            # Leaf
-            nid = tree_node.node_id
-            leaf_node = bnk.get(nid, nid)
-
-            with dpg.tree_node(span_full_width=True) as dpg_item:
-                add_node_link(
-                    bnk,
-                    leaf_node,
-                    on_structure_changed,
-                    on_node_selected,
-                    user_data=tree_node,
-                )
-        else:
-            # Branch
-            with dpg.tree_node(span_full_width=True) as dpg_item:
-                children = sorted(tree_node.children, key=lambda c: c.name)
-                for child in children:
-                    delve(child, level + 1, path)
-
-        # Won't get cleaned up, but better than one popup per decision tree node
-        registry = f"{base_tag}_msc_ctx_{path}"
-        if not dpg.does_item_exist(registry):
-            dpg.add_item_handler_registry(tag=registry)
-
-        dpg.add_item_clicked_handler(
-            dpg.mvMouseButton_Right,
-            callback=open_context_menu,
-            user_data=(dpg_item, tree_node, level, path),
-            parent=registry,
-        )
-        dpg.bind_item_handler_registry(dpg_item, registry)
-
-        update_branch_label(None, (tree_node, level, dpg_item), None)
-
-
-    with dpg.group():
-        dpg.add_combo(
-            [m.name for m in DecisionTreeMode],
-            default_value=node.tree_mode.name,
-            callback=on_tree_mode_changed,
-            tag=f"{base_tag}/musicswitchcontainer/tree_mode",
+    def is_leaf(node: HIRCNode) -> bool:
+        return isinstance(
+            node, (MusicSegment, MusicRandomSequenceContainer, MusicSwitchContainer)
         )
 
-        with dpg.tree_node(
-            label=µ("Decision Tree"),
-            default_open=True,
-            span_full_width=True,
+    def make_leaf(branch: DecisionTreeNode, label: str) -> None:
+        nid = branch.node_id
+        add_select_node(
+            bnk,
+            None,
+            on_leaf_changed,
+            node_filter=is_leaf,
+            default=bnk.get(nid, nid),
+            jump_to=on_node_selected,
+            textbox_width=240,
+            user_data=branch,
+        )
+
+    with dpg.tree_node(
+        label=µ("Decision Tree"),
+        default_open=True,
+        span_full_width=True,
+    ):
+        add_decision_tree_editor(
+            node,
+            on_tree_changed,
+            bnk=bnk,
+            leaf_widget=make_leaf,
+            node_filter=is_leaf,
+            on_branch_removed=on_branch_removed,
             tag=f"{base_tag}/musicswitchcontainer/decision_tree",
-        ):
-            for child in node.tree.children:
-                delve(child, 0, [])
-
-        dpg.add_spacer(height=3)
-        dpg.add_button(
-            label=µ("Add State Path", "button"),
-            callback=lambda: edit_state_path_dialog(
-                bnk, node.arguments, on_state_path_created, raw=True
-            ),
-            tag=f"{base_tag}/musicswitchcontainer/button_add_state_path",
+            user_data=user_data,
         )
 
         dpg.add_spacer(height=3)
@@ -1470,132 +1453,18 @@ def _create_attributes_musicsegment(
     base_tag: str = 0,
     user_data: Any = None,
 ) -> None:
-    from yonder.gui.dialogs.edit_markers_dialog import edit_markers_dialog
-
-    def new_marker(done: Callable[[MusicMarkerWwise], None]) -> None:
-        done(node.set_marker(f"m{len(node.markers)}", 0.0))
-
-    def on_marker_added(
-        sender: str,
-        info: tuple[int, MusicMarkerWwise, list[MusicMarkerWwise]],
-        cb_user_data: Any,
+    def on_markers_changed(
+        sender: str, segment: MusicSegment, cb_user_data: Any
     ) -> None:
-        marker = info[1]
-        node.set_marker(marker.id, marker.position)
         on_node_changed(base_tag, node, user_data)
 
-    def on_marker_removed(
-        sender: str,
-        info: tuple[int, MusicMarkerWwise, list[MusicMarkerWwise]],
-        cb_user_data: Any,
-    ) -> None:
-        marker = info[1]
-        node.remove_marker(marker.id)
-        on_node_changed(base_tag, node, user_data)
-
-    def on_marker_renamed(
-        sender: str, new_name: tuple[int, str], info: tuple[int, int]
-    ) -> None:
-        idx, _ = info
-        mid, name = new_name
-        pos = node.markers[idx].position
-        node.markers.pop(idx)
-        node.set_marker(name or mid, pos)
-        on_node_changed(base_tag, node, user_data)
-
-    def on_marker_moved(sender: str, new_pos: float, info: tuple[int, int]) -> None:
-        _, mid = info
-        node.set_marker(mid, new_pos)
-        on_node_changed(base_tag, node, user_data)
-
-    def create_row(marker: MusicMarkerWwise, idx: int) -> None:
-        with dpg.group(horizontal=True):
-            add_hash_widget(
-                marker.id,
-                on_marker_renamed,
-                initial_string=marker.string,
-                width=200,
-                hash_label=None,
-                user_data=(idx, marker.id),
-            )
-            dpg.add_input_float(
-                default_value=marker.position,
-                min_value=0.0,
-                min_clamped=True,
-                callback=on_marker_moved,
-                user_data=(idx, marker.id),
-                width=-1,
-            )
-
-    def on_loop_changed(
-        sender: str, loop_info: tuple[float, float, bool], user_data: Any
-    ) -> None:
-        loop_start, loop_end, _ = loop_info
-        node.set_marker(MarkerId.LoopStart, loop_start)
-        node.set_marker(MarkerId.LoopEnd, loop_end)
-
-    def edit_markers_on_track() -> None:
-        track_name = dpg.get_value(f"{base_tag}/child_tracks")
-        if not track_name:
-            return
-
-        track_id = int(track_name.split("#")[-1])
-        track: MusicTrack = bnk[track_id]
-        if not track.sources:
-            logger.warning(f"{track} has no sources")
-            return
-
-        if track.sources[0].source_type == SourceType.Embedded:
-            path = track.get_source_path(bnk, 0)
-        else:
-            source = track.sources[0]
-            path = get_sound_path(
-                bnk, source.media_information.source_id, source.source_type
-            )
-
-        loop_start = node.get_marker_pos(MarkerId.LoopStart, 1000.0)
-        loop_end = node.get_marker_pos(MarkerId.LoopEnd, -1000.0)
-
-        edit_markers_dialog(
-            path,
-            accept_on_okay=True,
-            loop_markers_enabled=True,
-            loop_start=loop_start,
-            loop_end=loop_end,
-            on_loop_changed=on_loop_changed,
-        )
-
-    add_widget_table(
-        node.markers,
-        create_row,
-        new_item=new_marker,
-        on_add=on_marker_added,
-        on_remove=on_marker_removed,
-        add_item_label=µ("+ Add Marker"),
-        label=µ("Markers"),
+    add_marker_editor(
+        node,
+        on_markers_changed,
+        bnk=bnk,
+        tag=f"{base_tag}/musicsegment/markers",
+        user_data=user_data,
     )
-
-    tracks = [cid for cid in node.children if isinstance(bnk.get(cid), MusicTrack)]
-    if tracks:
-        with dpg.group(horizontal=True):
-            track_labels = [µ("Track #{idx}").format(idx=t) for t in tracks]
-            dpg.add_combo(
-                track_labels,
-                default_value=track_labels[0],
-                width=140,
-                tag=f"{base_tag}/child_tracks",
-            )
-            dpg.add_button(
-                label=µ("Edit on Track", "button"),
-                callback=edit_markers_on_track,
-                tag=f"{base_tag}/edit",
-            )
-    else:
-        dpg.add_text(
-            "Segment has no tracks",
-            color=style.yellow,
-            tag=f"{base_tag}/musicsegment/no_tracks",
-        )
 
 
 def _create_attributes_musictrack(
@@ -1613,68 +1482,60 @@ def _create_attributes_musictrack(
         sender: str, info: tuple[SourceType, Path], source_index: int
     ) -> None:
         # Veeery important.... >.<
-        node.set_source(source_index, info[1])
-        players[source_index].set_file(info[1])
+        if info[1]:
+            node.set_source(source_index, info[1])
+            players[source_index].set_signal_from_wav(info[1])
         on_node_changed(base_tag, node, user_data)
 
     def on_loop_changed(
-        sender: str,
-        loop_info: tuple[float, float, bool],
-        cb_user_data: Any,
+        sender: str, loop_info: tuple[float, float], cb_user_data: Any
     ) -> None:
-        loop_start, loop_end, _ = loop_info
+        loop_start, loop_end = loop_info
         segment.set_marker(MarkerId.LoopStart, loop_start)
         segment.set_marker(MarkerId.LoopEnd, loop_end)
         on_node_changed(base_tag, node, user_data)
 
-    def set_trims(sender: str, trims: tuple[float, float], idx: int) -> None:
-        node.set_trims(trims[0], trims[1], idx)
+    def on_user_markers_changed(
+        sender: str, markers: dict[int, float], user_data: Any
+    ) -> None:
+        markers[MarkerId.LoopStart] = segment.get_marker_pos(MarkerId.LoopStart)
+        markers[MarkerId.LoopEnd] = segment.get_marker_pos(MarkerId.LoopEnd)
+        segment.set_markers(markers)
         on_node_changed(base_tag, node, user_data)
 
-    def apply_curves(curves: list[GraphCurve]) -> None:
-        for curve in curves:
-            auto_type = ClipAutomationType[curve.curve_type]
-            for player in players:
-                if auto_type == ClipAutomationType.Volume:
-                    player.set_volume(curve)
-                elif auto_type == ClipAutomationType.LPF:
-                    player.set_lowpass(curve)
-                elif auto_type == ClipAutomationType.HPF:
-                    player.set_highpass(curve)
-                elif auto_type == ClipAutomationType.FadeIn:
-                    player.set_fadein(curve)
-                elif auto_type == ClipAutomationType.FadeOut:
-                    player.set_fadeout(curve)
-                else:
-                    logger.warning(
-                        µ("Unknown clip automation type {type}", "log").format(
-                            type=auto_type
-                        )
-                    )
+    def set_trims(sender: str, trims: tuple[float, float], idx: int) -> None:
+        begin_trim, end_trim = trims
+        node.set_trims(begin_trim, end_trim, idx)
+        # Balance the trim so the track keeps starting with the segment. The
+        # segment markers stay put, so they move relative to the audio.
+        node.playlist[idx].play_at = -begin_trim
+        players[idx].marker_offset = begin_trim
+        on_node_changed(base_tag, node, user_data)
 
     def on_clips_changed(
         sender: str, curves: list[GraphCurve], cb_user_data: Any
     ) -> None:
         node.clip_items.clear()
-        for idx, curve in enumerate(curves):
+        for curve in curves:
             auto_type = ClipAutomationType[curve.curve_type]
             node.clip_items.append(
-                ClipAutomation(idx, auto_type, graph_points=curve.points)
+                ClipAutomation(curve.target or 0, auto_type, graph_points=curve.points)
             )
 
-        apply_curves(curves)
         on_node_changed(base_tag, node, user_data)
 
     segment: MusicSegment = bnk.get(node.parent)
-    markers_enabled = bool(isinstance(segment, MusicSegment))
-    players: list[add_wav_player] = []
+    players: list[add_signal_preview] = []
 
-    if markers_enabled:
-        loop_start = segment.get_marker_pos(MarkerId.LoopStart)
-        loop_end = segment.get_marker_pos(MarkerId.LoopEnd)
+    if isinstance(segment, MusicSegment):
+        user_markers = {m.id: m.position for m in segment.markers}
+        loop_points = (
+            user_markers.pop(MarkerId.LoopStart, 0.0),
+            user_markers.pop(MarkerId.LoopEnd, 0.0),
+        )
     else:
-        loop_start = 1000.0
-        loop_end = -1000.0
+        user_markers = {}
+        loop_points = None
 
     if len(node.sources) > 1:
         dpg.add_text(
@@ -1694,26 +1555,37 @@ def _create_attributes_musictrack(
             trims = node.get_trims(i)
 
             add_change_source_type(bnk, source, on_source_changed, user_data=i)
-            player = add_wav_player(
-                path,
-                allow_change_file=False,
-                loop_markers_enabled=markers_enabled,
-                edit_markers_inplace=False,
+            player = add_signal_preview(
+                loop_points=loop_points,
                 on_loop_changed=on_loop_changed,
-                loop_start=loop_start,
-                loop_end=loop_end,
-                trim_enabled=True,
-                begin_trim=trims[0],
-                end_trim=trims[1],
+                user_markers=user_markers,
+                on_user_markers_changed=on_user_markers_changed,
+                trims=trims,
                 on_trims_changed=set_trims,
+                marker_offset=-node.playlist[i].play_at,
+                # set_trims balances the begin trim with play_at below
+                balance_trims=True,
                 user_data=i,
             )
+            if path:
+                player.set_signal_from_wav(path)
+
             players.append(player)
 
+        # Curves apply to the playlist entry at their clip_index
+        clip_names = [
+            f"#{i} {clip.source_id}" if clip.source_id else f"#{i} ({µ('event')})"
+            for i, clip in enumerate(node.playlist)
+        ]
         add_curves_table(
-            [GraphCurve(c.auto_type.name, c.graph_points) for c in node.clip_items],
+            [
+                GraphCurve(c.auto_type.name, c.graph_points, c.clip_index)
+                for c in node.clip_items
+            ],
             sorted([c.name for c in ClipAutomationType]),
             on_clips_changed,
+            curve_targets=clip_names,
+            curve_target_label=µ("Clip"),
             label=µ("Clips"),
             add_item_label=µ("+ Add Clip"),
         )
@@ -1721,10 +1593,6 @@ def _create_attributes_musictrack(
         dpg.add_spacer(height=3)
         dpg.add_separator()
         dpg.add_spacer(height=3)
-
-    apply_curves(
-        [GraphCurve(c.auto_type.name, c.graph_points) for c in node.clip_items]
-    )
 
 
 def _create_attributes_randomsequencecontainer(
@@ -1740,11 +1608,13 @@ def _create_attributes_randomsequencecontainer(
 ) -> None:
     def create_playlist_row(item: tuple[int, int], idx: int) -> None:
         target = bnk.get(item[0])
+        # TODO The playlist can't be edited here yet
         add_node_link(
             bnk,
             target,
             on_structure_changed,
             on_node_selected,
+            allow_select=False,
             width=220,
             user_data=user_data,
         )
@@ -1841,9 +1711,10 @@ def _create_attributes_sound(
     user_data: Any = None,
 ) -> None:
     def on_source_changed(
-        sender: str, info: tuple[SourceType, Path], user_data: Any
+        sender: str, info: tuple[SourceType, Path], cb_user_data: Any
     ) -> None:
-        player.set_file(info[1])
+        if info[1]:
+            player.set_signal_from_wav(info[1])
         on_node_changed(base_tag, node, user_data)
 
     source = node.bank_source_data
@@ -1851,7 +1722,9 @@ def _create_attributes_sound(
 
     with dpg.group():
         add_change_source_type(bnk, node.bank_source_data, on_source_changed)
-        player = add_wav_player(path, allow_change_file=False)
+        player = add_signal_preview()
+        if path:
+            player.set_signal_from_wav(path)
 
         dpg.add_spacer(height=3)
         dpg.add_separator()
@@ -1869,27 +1742,30 @@ def _create_attributes_state(
     base_tag: str = 0,
     user_data: Any = None,
 ) -> None:
+    def prop_name(prop: int) -> str:
+        return PropID(prop).name if prop in PropID else f"#{prop}"
+
     def ref_to_row(ref: int, idx: int) -> None:
         ref_node = bnk[ref]
         states: StateChunk = ref_node.states
-        properties = {i: p for i, p in enumerate(states.state_property_info)}
+        controlled = {p.property for p in states.state_property_info}
+        # Values for properties the referee doesn't control have no effect there
         params = [
-            properties[i - 1].property.name if 0 < i <= len(properties) else "?"
-            for i in node.parameters
-            if i > 0  # don't include the default here
+            prop_name(p) if p in controlled else f"({prop_name(p)})"
+            for p in node.parameters
         ]
 
-        add_node_link(bnk, ref_node, on_structure_changed, on_node_selected)
+        add_node_link(
+            bnk, ref_node, on_structure_changed, on_node_selected, allow_select=False
+        )
         dpg.add_text(", ".join(params))
 
     def param_to_row(param: tuple[int, float], idx: int) -> None:
-        dpg.add_input_int(
-            default_value=param[0],
-            min_value=0,
-            min_clamped=True,
-            max_value=99,
-            max_clamped=True,
-            callback=on_prop_idx_changed,
+        dpg.add_combo(
+            [p.name for p in PropID],
+            default_value=prop_name(param[0]),
+            callback=on_prop_changed,
+            width=-1,
             user_data=idx,
         )
         dpg.add_input_float(
@@ -1897,11 +1773,11 @@ def _create_attributes_state(
             callback=on_param_value_changed,
             user_data=idx,
         )
-        dpg.add_text(µ("(default)") if idx == 0 else "")
 
     def create_param(done: Callable[[tuple[int, float]], None]) -> None:
-        next_idx = next((i for i in range(100) if i not in node.parameters), 0)
-        done((next_idx, 0.0))
+        prop = next((p for p in PropID if p not in node.parameters), None)
+        if prop is not None:
+            done((int(prop), 0.0))
 
     def on_param_added(
         sender: str,
@@ -1925,10 +1801,11 @@ def _create_attributes_state(
         ref_table.refresh()
         on_node_changed(base_tag, node, user_data)
 
-    def on_prop_idx_changed(sender: str, new_val: float, idx: int) -> None:
+    def on_prop_changed(sender: str, prop_name_new: str, idx: int) -> None:
+        new_val = int(PropID[prop_name_new])
         if new_val in node.parameters:
-            # Reject the change, indices must be unique
-            dpg.set_value(sender, node.parameters[idx])
+            # Reject the change, properties must be unique
+            dpg.set_value(sender, prop_name(node.parameters[idx]))
         else:
             node.parameters[idx] = new_val
             ref_table.refresh()
@@ -1947,16 +1824,17 @@ def _create_attributes_state(
         columns=[µ("Referee"), µ("Properties")],
     )
 
+    # Row indices must match the parameter indices, so don't sort
     add_widget_table(
-        sorted(zip(node.parameters, node.values)),
+        list(zip(node.parameters, node.values)),
         param_to_row,
         new_item=create_param,
         on_add=on_param_added,
         on_remove=on_param_removed,
         add_item_label=µ("+ Value"),
         label=µ("Values"),
-        columns=[µ("Parameter"), µ("Value"), ""],
-        column_weights=(100, 100, 30),
+        columns=[µ("Property"), µ("Value")],
+        column_weights=(100, 100),
         header_row=True,
     )
 
@@ -1995,9 +1873,10 @@ def _create_attributes_switchcontainer(
     def on_switch_nodes_changed(
         sender: str, switch_nodes: list[HIRCNode | int], switch: SwitchPackage
     ) -> None:
-        switch.nodes = [
-            n.id if isinstance(n, HIRCNode) else int(n) for n in switch_nodes
-        ]
+        # Rows without a selected node are 0. Typed IDs are resolved so that
+        # attaching can set their parent
+        nodes = [bnk.get(n, n) if isinstance(n, int) else n for n in switch_nodes]
+        node.set_switch_nodes(switch.switch_id, [n for n in nodes if n != 0])
         on_node_changed(base_tag, node, user_data)
 
     empty = []
@@ -2013,7 +1892,9 @@ def _create_attributes_switchcontainer(
             node.group_id, on_hash_changed=on_groupid_changed, hash_label=µ("Group ID")
         )
         add_hash_widget(
-            node.default_switch, on_hash_changed=on_default_switch_changed, hash_label=µ("Default Switch")
+            node.default_switch,
+            on_hash_changed=on_default_switch_changed,
+            hash_label=µ("Default Switch"),
         )
 
         with dpg.tree_node(

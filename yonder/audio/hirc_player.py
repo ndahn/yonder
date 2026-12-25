@@ -1,7 +1,7 @@
 from __future__ import annotations
-import time
-import atexit
 from typing import Callable
+import atexit
+import time
 
 # If there is no official wheel yet:
 # pip install -i https://test.pypi.org/simple/ pyo
@@ -9,6 +9,7 @@ import pyo
 
 from yonder.types import HIRCNode, Sound, MusicTrack
 from yonder.util import logger
+from .audio_server import acquire_server
 from .audiomath import db_to_amp
 from .equalizer import Equalizer
 from .play_context import PlayContext
@@ -30,10 +31,8 @@ class HIRCPlayer:
         self._play_epoch = 0
         self._on_finished: Callable[[], None] = on_finished
 
-        # NOTE crashes on some systems with input enabled, but we don't need it
-        self._server: pyo.Server = pyo.Server(duplex=0)
-        self._server.deactivateMidi()
-        self._server.boot()
+        # Shared with the preview players, see yonder.audio.audio_server
+        self._server: pyo.Server = acquire_server()
 
         self._mixer = pyo.Mixer(outs=1, chnls=2, time=0.05)
         self._equalizer = Equalizer(self._mixer[0])
@@ -42,7 +41,6 @@ class HIRCPlayer:
         # master chain: mixer -> gate -> dac
         self._master = self._equalizer * self._gate
         self._master.out()
-        self._server.start()
 
         # Important for proper exit
         atexit.register(self.close)
@@ -63,18 +61,25 @@ class HIRCPlayer:
             return
 
         self._closed = True
+        self.stop()
 
-        if self._server.getIsStarted():
-            self._server.stop()
-            # Allow the server to drain all buffers and callbacks
-            time.sleep(0.25)
+        # When the player is quickly created and disposed this attribute may 
+        # not exist yet. This may also happen if the pyo server fails to start, 
+        # e.g. due to a missing backend.
+        deadline = time.time() + 1.0
+        while not hasattr(self, "_master"):
+            if time.monotonic() > deadline:
+                logger.warning("Player object failed to initialize and may linger")
+                break
 
-        # Deleting the objects is safe now that processing has ended
-        self.entrypoint.release_pyo(self.context, 0)
+            time.sleep(0.01)
+        
+        if hasattr(self, "_master"):
+            self._master.stop()
 
-        if self._server.getIsBooted():
-            self._server.shutdown()
-
+        # The server keeps running, so the nodes always have to wait their
+        # grace period out
+        self.entrypoint.release_pyo(self.context, wait=True)
         atexit.unregister(self.close)
 
     @property

@@ -39,7 +39,7 @@ class AmxData:
     def from_actormixer(cls, bnk: Soundbank, amx: ActorMixer) -> AmxData:
         data = AmxData(
             amx.id,
-            bnk.get_name(),
+            bnk.name,
             amx.parent,
             amx.node_base_params.override_bus_id,
             amx.node_base_params.aux_params.aux1,
@@ -51,9 +51,7 @@ class AmxData:
         )
 
         if amx.states.state_group_chunks:
-            state_props: list[PropID] = [
-                p.property for p in amx.states.state_property_info
-            ]
+            controlled = amx.get_controlled_properties()
 
             for chunk in amx.states.state_group_chunks:
                 effects: dict[int, dict[PropID, float]] = {}
@@ -62,11 +60,11 @@ class AmxData:
                     obj: State = bnk.get(state.state_instance_id)
                     # Need the state object to see what values are applied
                     if obj:
-                        state_props: dict[PropID, float] = {}
-                        for idx, prop in enumerate(state_props):
-                            val = obj.get_param(idx)
-                            if val is not None:
-                                state_props[prop] = val
+                        state_props = {
+                            prop: obj.get_param(prop)
+                            for prop in controlled
+                            if obj.has_param_for(prop)
+                        }
 
                         if state_props:
                             effects[state.state_id] = state_props

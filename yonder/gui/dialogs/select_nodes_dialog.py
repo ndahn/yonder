@@ -292,7 +292,8 @@ class select_actormixer(select_nodes_dialog):
 
         bank_map: dict[str, list[AmxData]] = {}
 
-        if not amx_infos:
+        # An empty list means nothing matched a filter
+        if amx_infos is None:
             amx_infos = self._summary.actormixers.values()
 
         for amx in amx_infos:
@@ -563,8 +564,8 @@ class select_actormixer(select_nodes_dialog):
         matching = set()
 
         for info in self._summary.actormixers.values():
-            row = self._row_tags.get(info.nid)
-            if not row:
+            # Search everything that can be listed, not only the rows shown right now
+            if not info.bank:
                 continue
 
             if all(eval_filter(info, p) for p in parts):

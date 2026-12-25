@@ -1,10 +1,10 @@
 from __future__ import annotations
-from typing import Callable, ClassVar
-from dataclasses import dataclass, field
-import networkx as nx
+from typing import Callable, ClassVar, Iterator
+from copy import deepcopy
+from dataclasses import dataclass, field, replace
 import pyo
 
-from yonder.hash import global_id_generator, Hash
+from yonder.hash import random_hash, Hash
 from yonder.enums import PropID, RandomSequenceMode
 from yonder.util import logger
 from yonder.audio import PlayContext, PlaybackState
@@ -23,6 +23,113 @@ from .base_types import (
 from .mixins import PropertyMixin, RtpcMixin, StateMixin
 
 
+@dataclass(eq=False)
+class PlaylistTreeItem:
+    """A playlist item together with its place in the playlist tree.
+
+    Wwise stores a MusicRandomSequenceContainer's playlist as a flat, pre-order
+    list where every item declares how many children follow it. This class is
+    the same data as an actual tree, which is far easier to edit and to walk
+    during playback. Nodes are compared by identity, so they can be used as
+    dictionary keys.
+    """
+
+    item: MusicRanSeqPlaylistItem
+    parent: PlaylistTreeItem = None
+    children: list[PlaylistTreeItem] = field(default_factory=list)
+
+    @classmethod
+    def new(
+        cls,
+        ers_type: RandomSequenceMode = RandomSequenceMode.ContinuousSequence,
+        parent: PlaylistTreeItem = None,
+        children: list[PlaylistTreeItem] = None,
+    ) -> PlaylistTreeItem:
+        return cls(
+            MusicRanSeqPlaylistItem(0, random_hash(), ers_type=ers_type.value),
+            parent=parent,
+            children=children or [],
+        )
+
+    @classmethod
+    def from_playlist(cls, playlist: list[MusicRanSeqPlaylistItem]) -> PlaylistTreeItem:
+        """flat list -> tree (recursive descent)"""
+        if not playlist:
+            raise ValueError("Cannot build a playlist tree from an empty playlist")
+
+        it = iter(playlist)
+
+        def take(parent: PlaylistTreeItem) -> PlaylistTreeItem:
+            node = cls(replace(next(it)), parent)
+            # Each node is immediately followed by its entire subtree. Once this returns the
+            # iterator will have advanced to the next node belonging to us.
+            node.children = [take(node) for _ in range(node.item.child_count)]
+            return node
+
+        return take(None)
+
+    def to_wwise_playlist(self) -> list[MusicRanSeqPlaylistItem]:
+        """tree -> flat list (pre-order), child_count rebuilt from the tree"""
+
+        def flatten(node: PlaylistTreeItem) -> list[MusicRanSeqPlaylistItem]:
+            node.item.child_count = len(node.children)
+            out = [node.item]
+            for c in node.children:
+                out += flatten(c)
+            return out
+
+        return flatten(self)
+
+    def copy(self) -> PlaylistTreeItem:
+        return deepcopy(self)
+
+    def is_leaf(self) -> bool:
+        return not self.children
+
+    def walk(self) -> Iterator[PlaylistTreeItem]:
+        """This node and its entire subtree, in pre-order."""
+        yield self
+        for child in self.children:
+            yield from child.walk()
+
+    def leaves(self) -> Iterator[PlaylistTreeItem]:
+        """The nodes of this subtree that actually reference a segment."""
+        return (n for n in self.walk() if n.is_leaf())
+
+    def ancestors(self) -> Iterator[PlaylistTreeItem]:
+        """This node's parents, closest first."""
+        node = self.parent
+        while node:
+            yield node
+            node = node.parent
+
+    @property
+    def ers_type(self) -> RandomSequenceMode:
+        """The item's playback mode, resolving `Inherit` against its ancestors."""
+        for node in (self, *self.ancestors()):
+            if node.item.ers_type_enum != RandomSequenceMode.Inherit:
+                return node.item.ers_type_enum
+
+        return RandomSequenceMode.ContinuousSequence
+
+    def __str__(self) -> str:
+        def delve(n: PlaylistTreeItem, level: int) -> str:
+            if n.is_leaf():
+                s = " " * level * 2 + str(n.item.segment_id) + "\n"
+            else:
+                s = (
+                    " " * level * 2
+                    + f"{n.item.ers_type_enum.name} | {n.item.random_mode_enum.name}\n"
+                )
+
+                for child in n.children:
+                    s += delve(child, level + 1)
+
+            return s
+
+        return delve(self, 0)
+
+
 @dataclass(repr=False, eq=False)
 class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
     body_type: ClassVar[int] = 13
@@ -36,15 +143,11 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
     def new(
         cls,
         nid: Hash,
-        playlist: list[int, list[int]] = None,
-        ers_type: RandomSequenceMode = RandomSequenceMode.ContinuousSequence,
+        playlist: PlaylistTreeItem = None,
         props: dict[PropID, float] = None,
         parent: int | HIRCNode = 0,
     ) -> MusicRandomSequenceContainer:
-        if playlist:
-            items = cls.make_playlist(playlist, ers_type=ers_type)
-        else:
-            items = []
+        items = playlist.to_wwise_playlist() if playlist else []
 
         obj = cls(nid, playlist_items=items)
 
@@ -99,15 +202,11 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             self.music_trans_node_params.music_node_params.node_base_params.state_chunk
         )
 
-    def set_playlist(
-        self,
-        items: list,
-        ers_type: RandomSequenceMode = RandomSequenceMode.ContinuousSequence,
-    ) -> None:
-        playlist = self.make_playlist(items, ers_type)
-        self.playlist_items = playlist
+    def set_playlist(self, playlist: PlaylistTreeItem) -> None:
+        items = playlist.to_wwise_playlist()
+        self.playlist_items = items
         self.music_trans_node_params.music_node_params.children.items = [
-            p.segment_id for p in playlist if p.segment_id > 0
+            p.segment_id for p in items if p.segment_id > 0
         ]
 
     @property
@@ -117,69 +216,9 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
 
         return self.playlist_items[0].ers_type_enum
 
-    def get_playlist_tree(self) -> nx.DiGraph:
-        g = nx.DiGraph()
-        idx = 0
-
-        while idx < len(self.playlist_items):
-            item = self.playlist_items[idx]
-            g.add_node(item.playlist_item_id, item=item)
-
-            for child in self.playlist_items[idx + 1 : idx + 1 + item.child_count]:
-                # TODO make sure the child exists
-                g.add_node(child.playlist_item_id, item=child)
-                g.add_edge(
-                    item.playlist_item_id,
-                    child.playlist_item_id,
-                    mode=item.ers_type_enum,
-                )
-            idx += item.child_count + 1
-
-        return g
-
-    @staticmethod
-    def make_playlist(
-        items: list,
-        ers_type: RandomSequenceMode = RandomSequenceMode.ContinuousSequence,
-    ) -> list[MusicRanSeqPlaylistItem]:
-        def assemble(
-            item: int | list | tuple,
-            playlist: list[MusicRanSeqPlaylistItem],
-            parent_id: int,
-        ) -> None:
-            if isinstance(item, int):
-                playlist.append(
-                    MusicRanSeqPlaylistItem(
-                        item,
-                        global_id_generator(),
-                        ers_type=RandomSequenceMode.Inherit.value,
-                        parent=parent_id,
-                    )
-                )
-            else:
-                if isinstance(item[0], RandomSequenceMode):
-                    group_ers = item[0]
-                    item = item[1:]
-                elif isinstance(item, list):
-                    group_ers = RandomSequenceMode.ContinuousSequence
-                else:
-                    group_ers = RandomSequenceMode.ContinuousRandom
-
-                group_node = MusicRanSeqPlaylistItem(
-                    0,
-                    global_id_generator(),
-                    ers_type=group_ers.value,
-                    parent=parent_id,
-                )
-                playlist.append(group_node)
-                for child in item:
-                    assemble(child, playlist, group_node.playlist_item_id)
-
-        playlist = [MusicRanSeqPlaylistItem(0, 0, ers_type=ers_type.value)]
-        for child in items:
-            assemble(child, playlist, playlist[-1].playlist_item_id)
-
-        return playlist
+    def get_playlist_tree(self) -> PlaylistTreeItem:
+        """The playlist as an editable tree. The items are copies, use `set_playlist` to apply changes."""
+        return PlaylistTreeItem.from_playlist(self.playlist_items)
 
     def add_playlist_item(
         self,
@@ -189,7 +228,7 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
         use_weight: bool = False,
         shuffle: bool = False,
         avoid_repeat_count: int = 0,
-        loop_base: bool = False,
+        loop_base: int = 0,
         ers_type: RandomSequenceMode = RandomSequenceMode.Inherit,
         parent: int | MusicRanSeqPlaylistItem = 0,
     ) -> MusicRanSeqPlaylistItem:
@@ -207,6 +246,8 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             Whether to use weight when shuffling. Always True for the first playlist item.
         avoid_repeat : int, default=0
             Number of recent items to avoid repeating.
+        loop_base : int, default=0
+            How many times the item plays, 0 repeats it forever.
         ers_type : RandomSequenceMode, default=RandomSequenceMode.Inherit
             Playlist playback type.
         parent : int, default=0
@@ -234,7 +275,7 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             segment_id,
             playlist_item_id,
             ers_type=ers_type.value,
-            loop_base=1 if loop_base else 0,
+            loop_base=loop_base,
             weight=weight,
             use_weight=1 if use_weight else 0,
             avoid_repeat_count=avoid_repeat_count,
@@ -271,8 +312,10 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             other.parent = self.id
             other = other.id
 
-        pid = self.playlist_items[-1] + 1 if self.playlist_items else 0
-        self.add_playlist_item(pid, int(other))
+        # The first item is the root of the playlist tree, the segments go below
+        root = self.playlist_items[0] if self.playlist_items else 0
+        pid = max((p.playlist_item_id for p in self.playlist_items), default=0) + 1
+        self.add_playlist_item(pid, int(other), parent=root)
 
         logger.warning("Don't forget to adjust the new playlist item details!")
 
@@ -306,7 +349,8 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
         return ret
 
     def _build_pyo(self, my_pyo: PlaybackState) -> pyo.InputFader:
-        fader = pyo.InputFader(pyo.Sig(0))
+        # Faders have as many channels as their first input
+        fader = pyo.InputFader(pyo.Sig([0, 0]))
         my_pyo.cache["fader"] = fader
         return pyo.Sig(fader)
 
@@ -319,11 +363,11 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
             return
 
         my_pyo.play()
-        self._play_next(ctx)
+        self._play_next()
 
-    def _play_next(self, ctx: PlayContext) -> None:
-        my_pyo = self.pyo(ctx)
-        if not my_pyo.playing:
+    def _play_next(self) -> None:
+        my_pyo = self.pyo_state()
+        if not my_pyo or not my_pyo.playing:
             return
 
         ctx = my_pyo.ctx
@@ -362,23 +406,42 @@ class MusicRandomSequenceContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNod
                 )
 
                 # TODO Not respecting Step modes, but should be fine for now
-                node.register_end_trigger(ctx, self._play_next, xfade, 1)
-                node.play(ctx)
-                fader.setInput(node.pyo(ctx).output, xfade)
-
-                # Wait for the fader to finish
-                if prev_node:
-                    prev_node.release_pyo(ctx, xfade + 0.1)
+                if node is prev_node:
+                    # A segment can't crossfade into itself, it starts over once
+                    # it has ended
+                    node.register_end_trigger(
+                        ctx, lambda _: self._enter_segment(node, xfade)
+                    )
+                else:
+                    self._enter_segment(node, xfade)
+                    # Wait for the fader to finish
+                    if prev_node:
+                        prev_node.release_pyo(ctx, xfade + 0.1)
 
                 break
             else:
                 logger.warning(f"Segment {item.segment_id} not found, skipping")
 
         if state.finished:
-            fader.setInput(pyo.Sig(0))
 
-            for cb in my_pyo.cache.pop("end_callbacks", []):
-                cb(ctx)
+            def finish() -> None:
+                fader.setInput(pyo.Sig(0))
+                for cb in my_pyo.cache.pop("end_callbacks", []):
+                    cb(my_pyo.ctx)
+
+            # We get here shortly before the last segment ends
+            if not prev_node or not prev_node.register_end_trigger(
+                ctx, lambda _: finish()
+            ):
+                finish()
+
+    def _enter_segment(self, node: HIRCNode, xfade: float) -> None:
+        my_pyo = self.pyo_state()
+        node.play(my_pyo.ctx)
+        # Segments only have something to trigger on once they are playing.
+        # Their triggers pass the segment's context, we keep using ours
+        node.register_end_trigger(my_pyo.ctx, lambda _: self._play_next(), xfade, 1)
+        my_pyo.cache["fader"].setInput(node.pyo_state().output, xfade)
 
     def register_end_trigger(
         self,

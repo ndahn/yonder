@@ -8,7 +8,7 @@ from yonder.util import logger
 from yonder.enums import SourceType
 from yonder.wem import wem2wav
 from yonder.gui import style
-from yonder.gui.helpers import exec_file_native
+from yonder.gui.helpers import exec_file_native, get_sound_path
 from yonder.gui.localization import µ
 from yonder.gui.config import get_config
 from yonder.gui.widgets import DpgItem, add_generic_widget, loading_indicator, yay
@@ -64,20 +64,19 @@ class export_sounds_dialog(DpgItem):
 
         with loading_indicator(µ("Converting...", "loading")):
             config = get_config()
+            sources = list(self._bnk.sound_sources())
             if export_full:
                 wems = []
-                for wid, st in self._bnk.sound_sources():
+                for wid, st in sources:
                     if st == SourceType.Embedded:
                         path = self._bnk.bnk_dir / f"{wid}.wem"
                     else:
-                        path = next(config.find_external_sounds(wid, self._bnk), None)
+                        path = get_sound_path(self._bnk, wid, SourceType.Streaming)
 
                     if path and path.is_file():
                         wems.append(path)
             else:
-                wems = [
-                    self._bnk.bnk_dir / f"{w}.wem" for w, _ in self._bnk.sound_sources()
-                ]
+                wems = [self._bnk.bnk_dir / f"{w}.wem" for w, _ in sources]
 
             if convert_to_wav:
                 try:
@@ -92,24 +91,29 @@ class export_sounds_dialog(DpgItem):
                 for w in wems:
                     try:
                         ret = shutil.copy(w, self._output_dir)
-                        done.append(ret)
+                        done.append(Path(ret))
                     except Exception as e:
                         logger.error(f"Failed to copy {w}: {e}")
 
             okay = len([p for p in done if p and p.is_file()])
-            missing = len(wems) - okay
+            # Sounds that could not be found count as failed, too
+            missing = len(sources) - okay
 
+        exec_file_native(self._output_dir)
+
+        if missing > 0:
+            # Keep the dialog open so the result can be seen
             self.show_message(
                 µ("Exported {okay}, {missing} failed", "msg").format(
                     okay=okay, missing=missing
                 ),
-                color=style.blue,
+                color=style.yellow,
             )
+            return
 
-            logger.info("All sounds exported")
-            exec_file_native(self._output_dir)
-            dpg.delete_item(self.tag)
-            yay()
+        logger.info("All sounds exported")
+        dpg.delete_item(self.tag)
+        yay()
 
     def _build(self, title: str) -> None:
         with dpg.window(

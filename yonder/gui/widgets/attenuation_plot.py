@@ -38,11 +38,10 @@ class add_attenuation_plot(DpgItem):
         self._dirty: bool = True
         self._first_draw: bool = True
 
-        self._distance = distance
-        self._angle = angle
         self._max_distance = max_distance
 
         self._build()
+        self.set_distance_angle(distance, angle, False)
 
     # === Build =========================================================
 
@@ -106,21 +105,25 @@ class add_attenuation_plot(DpgItem):
     # === DPG callbacks =================================================
 
     def _on_point_moved(self, sender: str, app_data: Any, cb_user_data: Any) -> None:
-        x, y = dpg.get_value(sender)
+        x, y = dpg.get_value(sender)[:2]
         dist = math.sqrt(x * x + y * y)
         phi = math.atan2(y, x)
 
         if dist > self._max_distance:
-            x = self._max_distance * math.cos(phi)
-            y = self._max_distance * math.sin(phi)
+            dist = self._max_distance
+            x = dist * math.cos(phi)
+            y = dist * math.sin(phi)
             dpg.set_value(sender, (x, y))
 
-        dpg.set_value(self._t("info_text"), f"{dist:.1f}m / {math.degrees(phi):.0f}°")
+        angle = self._cone_angle(math.degrees(phi))
+        dpg.set_value(self._t("info_text"), f"{dist:.1f}m / {angle:.0f}°")
 
         if self._on_position_changed:
-            self._on_position_changed(
-                self._tag, (dist, math.degrees(phi)), self._user_data
-            )
+            self._on_position_changed(self._tag, (dist, angle), self._user_data)
+
+    def _cone_angle(self, phi: float) -> float:
+        """Turn a plot angle into one relative to the cone's axis, in [-180, 180)."""
+        return (phi - self._rotation_offset + 180) % 360 - 180
 
     def _render_background(self, sender: str, series_data: list, ud: Any) -> None:
         # Save some cpu cycles when no updates are needed
@@ -135,47 +138,45 @@ class add_attenuation_plot(DpgItem):
         else:
             self._dirty = False
 
+        # Drawing happens in pixels, the first two points are (0, 0) and
+        # (max_distance, max_distance) in plot units
         transformed_x = series_data[1]
         transformed_y = series_data[2]
         center = (transformed_x[0], transformed_y[0])
-        radius = self._max_distance
+        radius = transformed_x[1] - transformed_x[0]
 
         dpg.delete_item(sender, children_only=True, slot=2)
         dpg.push_container_stack(sender)
         dpg.draw_circle(center, radius, thickness=1)
 
-        offset = self._rotation_offset
-        px, py = dpg.get_value(self._t("drag_point"))
-        # dist = math.sqrt(px*px + py*py)
-        angle = math.degrees(math.atan2(py, px))
+        # The pixel y axis points down, so plot angles are mirrored
+        axis = -self._rotation_offset
+        px, py = dpg.get_value(self._t("drag_point"))[:2]
+        angle = abs(self._cone_angle(math.degrees(math.atan2(py, px))))
         alpha_per_cone = 96 / len(self._attenuations) if self._attenuations else 96
 
         for att in self._attenuations:
             if att.is_cone_enabled:
                 cone = att.cone_params
                 inner_half = cone.inside_degrees / 2
-                outer_half = cone.outside_degrees
-                # TODO only highlight most narrow cone
-                inner_alpha = (
-                    127 if -inner_half <= angle <= inner_half else alpha_per_cone
-                )
-                outer_alpha = (
-                    127 if -outer_half <= angle <= outer_half else alpha_per_cone
-                )
+                outer_half = cone.outside_degrees / 2
+                # Highlight the part of the cone the listener is in
+                inside = angle <= inner_half
+                in_transition = not inside and angle <= outer_half
 
                 draw_circle_segment(
                     center,
                     radius,
-                    offset - cone.outside_degrees / 2,
-                    offset + cone.outside_degrees / 2,
-                    fill=(255, 255, 255, inner_alpha),
+                    axis - outer_half,
+                    axis + outer_half,
+                    fill=(255, 255, 255, 127 if in_transition else alpha_per_cone),
                 )
                 draw_circle_segment(
                     center,
                     radius,
-                    offset - cone.inside_degrees / 2,
-                    offset + cone.inside_degrees / 2,
-                    fill=(192, 192, 192, outer_alpha),
+                    axis - inner_half,
+                    axis + inner_half,
+                    fill=(192, 192, 192, 127 if inside else alpha_per_cone),
                     thickness=2,
                 )
 
@@ -199,8 +200,10 @@ class add_attenuation_plot(DpgItem):
     def set_distance_angle(
         self, dist: float, angle: float, fire_callback: bool = True
     ) -> None:
-        x = dist * math.cos(angle)
-        y = dist * math.sin(angle)
+        # Degrees relative to the cone's axis, like the position callback reports them
+        phi = math.radians(angle + self._rotation_offset)
+        x = dist * math.cos(phi)
+        y = dist * math.sin(phi)
         dpg.set_value(self._t("drag_point"), (x, y))
 
         if fire_callback and self._on_position_changed:

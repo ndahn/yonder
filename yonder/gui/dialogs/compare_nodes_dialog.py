@@ -121,12 +121,12 @@ class compare_nodes_dialog(DpgItem):
             node = select()
             if node:
                 pyperclip.copy(node.json())
-                logger.info(µ("Copied node {node} to clipboard").format(node))
+                logger.info(µ("Copied node {node} to clipboard").format(node=node))
 
         with dpg.popup(
             parent,
             min_size=(100, 20),
-            tag=self._t("context_popup_" + "left" if is_left else "right"),
+            tag=self._t("context_popup_" + ("left" if is_left else "right")),
         ):
             if self._pin_callback:
                 dpg.add_menu_item(
@@ -186,25 +186,25 @@ class compare_nodes_dialog(DpgItem):
             right_chunk = right[j1:j2]
 
             if tag == "equal":
-                for l, r in zip(left_chunk, right_chunk):
-                    yield l, r, "equal"
+                for lhs, rhs in zip(left_chunk, right_chunk):
+                    yield lhs, rhs, "equal"
 
             elif tag == "replace":
                 # pair up as many lines as possible, then drain the longer side
-                for l, r in zip(left_chunk, right_chunk):
-                    yield l, r, "replace"
-                for l in left_chunk[len(right_chunk) :]:
-                    yield l, None, "delete"
-                for r in right_chunk[len(left_chunk) :]:
-                    yield None, r, "insert"
+                for lhs, rhs in zip(left_chunk, right_chunk):
+                    yield lhs, rhs, "replace"
+                for lhs in left_chunk[len(right_chunk) :]:
+                    yield lhs, None, "delete"
+                for rhs in right_chunk[len(left_chunk) :]:
+                    yield None, rhs, "insert"
 
             elif tag == "delete":
-                for l in left_chunk:
-                    yield l, None, "delete"
+                for lhs in left_chunk:
+                    yield lhs, None, "delete"
 
             elif tag == "insert":
-                for r in right_chunk:
-                    yield None, r, "insert"
+                for rhs in right_chunk:
+                    yield None, rhs, "insert"
 
     def _get_change_color(self, change_type: str) -> style.RGBA:
         return {
@@ -217,13 +217,11 @@ class compare_nodes_dialog(DpgItem):
     def update(self) -> None:
         lines_a = self._t("node_a_lines")
         dpg.delete_item(lines_a, children_only=True)
-        if self._node_a:
-            dpg.set_value(self._t("node_a_title"), str(self._node_a))
+        dpg.set_value(self._t("node_a_title"), str(self._node_a or ""))
 
         lines_b = self._t("node_b_lines")
         dpg.delete_item(lines_b, children_only=True)
-        if self._node_b:
-            dpg.set_value(self._t("node_b_title"), str(self._node_b))
+        dpg.set_value(self._t("node_b_title"), str(self._node_b or ""))
 
         line_numbers = dpg.get_value(self._t("line_numbers"))
         differences_only = dpg.get_value(self._t("differences_only"))
@@ -258,6 +256,8 @@ class compare_nodes_dialog(DpgItem):
             if differences_only:
                 if change_type == "equal":
                     prev.append(line_a)
+                    idx_a += 1
+                    idx_b += 1
                     continue
 
                 color = self._get_change_color("equal")

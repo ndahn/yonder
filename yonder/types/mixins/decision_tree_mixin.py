@@ -1,8 +1,8 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from yonder.hash import Hash, calc_hash, lookup_name
-from yonder.enums import GroupType
+from yonder.enums import DecisionTreeMode, GroupType
 from yonder.util import get_key_hash, parse_state_path
 from yonder.types.base_types import (
     GameSync,
@@ -14,16 +14,19 @@ if TYPE_CHECKING:
     from yonder.types.hirc_node import HIRCNode
 
 
+_undefined = object()
+
+
 class DecisionTreeMixin:
     # Dummies, just for the type checker
     tree: DecisionTreeNode
     tree_size: int
     tree_depth: int
+    tree_mode: DecisionTreeMode
     arguments: list[GameSync]
     group_types: list[GroupType]
     children: Children
 
-    
     def get_tree_size(self) -> int:
         num_tree_nodes = 1
         todo = [self.tree]
@@ -31,6 +34,16 @@ class DecisionTreeMixin:
             item = todo.pop()
             num_tree_nodes += len(item.children)
             todo.extend(item.children)
+
+        return num_tree_nodes
+
+    def update_tree_size(self) -> None:
+        """Set `tree_size` to the tree's size in bytes, 12 per tree node.
+
+        The tree is read up to that size, and not every rewwise version
+        recalculates it, so an outdated value breaks the soundbank.
+        """
+        self.tree_size = self.get_tree_size() * 12
 
     def get_flat_tree(self, string_keys: bool = True) -> dict[tuple[str | int], int]:
         todo = [(c, []) for c in self.tree.children]
@@ -109,23 +122,30 @@ class DecisionTreeMixin:
             raise ValueError(f"Argument {argument} is already part of this tree")
 
         if pos < 0:
-            pos = len(self.arguments) + pos
+            # -1 appends, like list.append rather than list.insert
+            pos = len(self.arguments) + pos + 1
 
-        # Insert into the tree
+        # Insert into the tree. Every node at the new level gets a wildcard child
+        # that takes over its subtree, so existing branches keep matching.
         def delve(node: DecisionTreeNode, level: int) -> None:
             if level == pos:
                 new_node = DecisionTreeNode(
                     0,
+                    node_id=node.node_id,
                     children=node.children,
                     child_count=len(node.children),
                 )
                 node.children = [new_node]
                 node.child_count = 1
+                node.node_id = 0
             elif level < pos:
                 for child in node.children:
                     delve(child, level + 1)
 
-        delve(self.tree, 0)
+        # An empty tree has no branches to preserve. A wildcard here would map
+        # every path to node 0 and block adding a fallback branch later.
+        if self.tree.children or self.tree.node_id:
+            delve(self.tree, 0)
 
         self.arguments.insert(pos, GameSync(group_id))
         self.group_types.insert(pos, group_type)
@@ -136,16 +156,29 @@ class DecisionTreeMixin:
         if pos < 0:
             raise ValueError(f"Argument {argument} is not part of this tree")
 
-        # Remove the decision level from the tree
+        # Remove the decision level from the tree. The surviving branch is spliced
+        # out, i.e. its children (or its node, if it was a leaf) move up a level.
         keep = get_key_hash(branch_to_keep)
 
-        def delve(node: DecisionTreeNode, level: int) -> None:
+        def delve(node: DecisionTreeNode, level: int) -> bool:
+            """Returns False if the node lost its subtree and should be dropped."""
             if level == pos:
-                node.children = [c for c in node.children if c.key == keep]
+                kept = next((c for c in node.children if c.key == keep), None)
+                if kept is None:
+                    # Nothing to keep below here, this branch is a dead end now
+                    return False
+
+                node.children = kept.children
                 node.child_count = len(node.children)
-            elif level < pos:
-                for child in node.children:
-                    delve(child, level + 1)
+
+                if not node.children:
+                    node.node_id = kept.node_id
+
+                return True
+
+            node.children = [c for c in node.children if delve(c, level + 1)]
+            node.child_count = len(node.children)
+            return bool(node.children)
 
         delve(self.tree, 0)
 
@@ -206,10 +239,12 @@ class DecisionTreeMixin:
 
         node_id = int(node_id)
         branch.node_id = node_id
-        if node_id > 0:
+        # DialogueEvents only reference their nodes through the tree
+        if node_id > 0 and hasattr(self, "children"):
             self.children.add(node_id)
 
-    def remove_branch(self, path_to_branch: list[Hash]) -> None:
+    def remove_branch(self, path_to_branch: list[Hash]) -> DecisionTreeNode:
+        path_to_branch: list[int] = parse_state_path(path_to_branch)
         parent = self.tree
         for key in path_to_branch[:-1]:
             for child in parent.children:
@@ -222,7 +257,28 @@ class DecisionTreeMixin:
         # TODO doesn't work if it's not a complete path (e.g. only up to level 3/5)
         branch = next(c for c in parent.children if c.key == path_to_branch[-1])
         parent.children.remove(branch)
+        parent.child_count = len(parent.children)
         return branch
+
+    def get_parent(
+        self, node: DecisionTreeNode, default: Any = _undefined
+    ) -> DecisionTreeNode:
+        todo = [self.tree]
+
+        while todo:
+            parent = todo.pop(0)
+
+            if node in parent.children:
+                return parent
+
+            todo.extend(parent.children)
+
+        if default is _undefined:
+            raise KeyError(
+                f"Could not find parent of decision tree node {node.key} ({node.name})"
+            )
+
+        return default
 
     def select_child(self, values: list[int | str]) -> DecisionTreeNode:
         if len(values) != len(self.arguments):
@@ -234,7 +290,7 @@ class DecisionTreeMixin:
 
         for idx, val in enumerate(values):
             wildcard: DecisionTreeNode = None
-            val = calc_hash(val)
+            val = get_key_hash(val)
 
             for child in node.children:
                 if child.key == 0:
@@ -248,7 +304,7 @@ class DecisionTreeMixin:
                     arg = self.arguments[idx].group_id
                     arg_name = lookup_name(arg, f"#{arg}")
                     val_name = lookup_name(val, f"#{val}")
-                    
+
                     raise ValueError(
                         f"Decision tree has no node at level {idx} ({arg_name}) to match {val} ({val_name})"
                     )

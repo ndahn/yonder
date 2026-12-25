@@ -30,6 +30,27 @@ class DpgItem:
     def get_instance(cls, tag: str | int) -> DpgItem:
         return cls.__instance_store.get(tag)
 
+    @classmethod
+    def destroy_container(cls, dpg_root: str | int) -> None:
+        # Popups and windows are root-level containers and may keep other objects alive through
+        # closures. To avoid this we can either:
+        # v1) pass callback for registering items for cleanup -> messy
+        # v2) return list of items to explicitly cleanup -> messy
+        # v3) traverse the dpg tree and close DpgItems explicitly -> yay
+
+        def delve(tag: str) -> None:
+            if dpg.does_item_exist(tag):
+                for children in dpg.get_item_children(tag).values():
+                    for child in children:
+                        delve(child)
+
+            item = DpgItem.get_instance(tag)
+            if item:
+                item.destroy()
+                DpgItem.__instance_store.pop(item.tag, None)
+
+        delve(dpg_root)
+
     def __init__(self, tag: str = 0, ctx: str = None) -> None:
         if not tag:
             tag = dpg.generate_uuid()
@@ -39,7 +60,17 @@ class DpgItem:
         DpgItem.__instance_store[tag] = self
 
     def __del__(self):
-        DpgItem.__instance_store.pop(self._tag, None)
+        # __init__ may have failed before it got this far
+        tag = getattr(self, "_tag", None)
+        if tag is None:
+            return
+
+        if DpgItem.__instance_store.get(tag) is not self:
+            # A later widget took this tag over. Its items are not ours to
+            # delete, and many destroy() implementations would do exactly that
+            return
+
+        DpgItem.__instance_store.pop(tag, None)
         self.destroy()
 
     def destroy(self) -> None:

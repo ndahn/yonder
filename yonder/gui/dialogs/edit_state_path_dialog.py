@@ -1,8 +1,7 @@
-from typing import Any, Callable, Iterable
+from typing import Any, Callable
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank, HIRCNode
-from yonder.util import parse_state_path
 from yonder.hash import lookup_name
 from yonder.game import get_selected_game
 from yonder.types.base_types import GameSync
@@ -34,8 +33,12 @@ class edit_state_path_dialog(DpgItem):
         Omit the leaf node reference picker when True.
     node_id : int, optional
         Pre-selected leaf node ID.
+    node_filter : callable, optional
+        Limits the nodes the leaf node picker offers.
     raw : bool
-        Parse key strings to integer hashes before passing to ``callback``.
+        Pass the keys as integer hashes to ``callback`` instead of names.
+    modal : bool
+        If True, the dialog will be modal.
     title : str
         Window title bar label.
     tag : int or str, optional
@@ -51,7 +54,9 @@ class edit_state_path_dialog(DpgItem):
         state_path: list[str] = None,
         hide_node_id: bool = False,
         node_id: int = None,
+        node_filter: Callable[[HIRCNode], bool] = None,
         raw: bool = False,
+        modal: bool = True,
         title: str = "Edit State Path",
         tag: str = None,
     ) -> None:
@@ -65,17 +70,23 @@ class edit_state_path_dialog(DpgItem):
                 "State path must have the same length as MusicSwitchContainer arguments"
             )
 
+        arguments = list(arguments)
+        for idx, arg in enumerate(arguments):
+            if isinstance(arg, GameSync):
+                arguments[idx] = arg.group_id
+
         self._bnk = bnk
         self._arguments = arguments
         self._callback = callback
         self._state_path = state_path
         self._hide_node_id = hide_node_id
+        self._node_filter = node_filter
         self._raw = raw
         self._leaf_node_id: int = node_id or 0
         self._window: str = None
         self._state_inputs: dict[int, add_state_value_input] = {}
 
-        self._build(title, state_path, hide_node_id, node_id)
+        self._build(title, state_path, hide_node_id, node_id, modal)
 
     # === Build =========================================================
 
@@ -94,6 +105,7 @@ class edit_state_path_dialog(DpgItem):
         state_path: list[str],
         hide_node_id: bool,
         node_id: int,
+        modal: bool,
     ) -> None:
         with dpg.window(
             label=title,
@@ -101,6 +113,7 @@ class edit_state_path_dialog(DpgItem):
             height=400,
             autosize=True,
             no_saved_settings=True,
+            modal=modal,
             tag=self._tag,
             on_close=lambda: dpg.delete_item(self._window),
         ) as self._window:
@@ -111,9 +124,9 @@ class edit_state_path_dialog(DpgItem):
                 values = ["*"] + game_states.get(name, [])
 
                 widget = add_state_value_input(
-                    name,
                     values,
                     None,
+                    label=name,
                     default_value=state_path[i] if state_path else "*",
                     custom_values={"*": 0},
                     tag=self._t(f"arg_{name}"),
@@ -132,6 +145,7 @@ class edit_state_path_dialog(DpgItem):
                         "Node",
                         self._on_node_selected,
                         get_node_details=get_details_generic,
+                        node_filter=self._node_filter,
                         default=node_id or 0,
                         textbox_width=255,
                         tag=self._t("node"),
@@ -163,17 +177,15 @@ class edit_state_path_dialog(DpgItem):
             self.show_message(µ("Leaf node ID not set", "msg"))
             return
 
-        keys: list[int] = []
+        keys: list[int | str] = []
         for arg in self._arguments:
-            key = self._state_inputs[arg].value
-            if not key:
+            widget = self._state_inputs[arg]
+            if not widget.string_value:
                 self.show_message(µ("Keys must not be empty", "msg"))
                 return
 
-            keys.append(key)
-
-        if not self._raw:
-            keys = [lookup_name(k, f"#{k}") for k in keys]
+            # Labels keep "*" and new names, see parse_state_path
+            keys.append(widget.value if self._raw else widget.string_value)
 
         self.show_message()
         self._callback(self._tag, keys, self._leaf_node_id)

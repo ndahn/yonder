@@ -45,7 +45,7 @@ class add_interpolation_curve(DpgItem):
         Fired as ``on_curve_changed(tag, curve, user_data)`` on any edit.
     x_label : str, optional
         Label of the x-axis.
-    y_label : str, optional 
+    y_label : str, optional
         Label of the y-axis.
     tag : int or str, optional
         Explicit tag; auto-generated if None.
@@ -95,8 +95,12 @@ class add_interpolation_curve(DpgItem):
         p0 = self._curve[0]
         with dpg.group(tag=self._tag):
             with dpg.plot(width=-1, tag=self._t("canvas")):
-                dpg.add_plot_axis(dpg.mvXAxis, label=self._x_label, tag=self._t("xaxis"))
-                dpg.add_plot_axis(dpg.mvYAxis, label=self._y_label, tag=self._t("yaxis"))
+                dpg.add_plot_axis(
+                    dpg.mvXAxis, label=self._x_label, tag=self._t("xaxis")
+                )
+                dpg.add_plot_axis(
+                    dpg.mvYAxis, label=self._y_label, tag=self._t("yaxis")
+                )
 
             dpg.bind_item_theme(self._t("canvas"), style.themes.plot_fit_padding)
 
@@ -118,11 +122,10 @@ class add_interpolation_curve(DpgItem):
                     user_data="x",
                     tag=self._t("point_x"),
                 )
+                # Volume and attenuation curves have negative values
                 dpg.add_input_float(
                     default_value=p0.to,
                     width=140,
-                    min_value=0.0,
-                    min_clamped=True,
                     callback=self._on_point_value_changed,
                     user_data="y",
                     tag=self._t("point_y"),
@@ -141,8 +144,19 @@ class add_interpolation_curve(DpgItem):
 
     # === DPG callbacks =================================================
 
+    def _clamp_x(self, idx: int, x: float) -> float:
+        # Points must stay in ascending order
+        if idx > 0:
+            x = max(x, self._curve[idx - 1].from_)
+        if idx < len(self._curve) - 1:
+            x = min(x, self._curve[idx + 1].from_)
+        return x
+
     def _on_point_moved(self, sender: str, app_data: Any, point_idx: int) -> None:
-        x, y = dpg.get_value(sender)
+        x, y = dpg.get_value(sender)[:2]
+        x = self._clamp_x(point_idx, x)
+        dpg.set_value(sender, (x, y))
+
         p = self._curve[point_idx]
         p.from_ = x
         p.to = y
@@ -171,6 +185,8 @@ class add_interpolation_curve(DpgItem):
             return
 
         if field == "x":
+            value = self._clamp_x(self._selected, value)
+            dpg.set_value(sender, value)
             self._curve[self._selected].from_ = value
         elif field == "y":
             self._curve[self._selected].to = value
@@ -235,8 +251,8 @@ class add_interpolation_curve(DpgItem):
         if not (
             self._dirty
             or self._first_draw
-            #or dpg.is_mouse_button_down(dpg.mvMouseButton_Left)
-            #or dpg.is_item_hovered(dpg.get_item_parent(self._t("canvas")))
+            # or dpg.is_mouse_button_down(dpg.mvMouseButton_Left)
+            # or dpg.is_item_hovered(dpg.get_item_parent(self._t("canvas")))
             or dpg.is_item_visible(self._t("canvas"))
         ):
             return

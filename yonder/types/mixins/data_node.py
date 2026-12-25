@@ -3,7 +3,7 @@ from typing import Any
 import re
 import json
 from copy import deepcopy
-from dataclasses import dataclass, is_dataclass, fields, replace
+from dataclasses import dataclass, is_dataclass, fields
 
 from yonder.util import deepmerge
 from yonder.types.serialization import serialize
@@ -69,14 +69,18 @@ class DataNode:
         return json.dumps(serialize(self), indent=2)
 
     def copy(self) -> DataNode:
-        def delve(obj):
-            if not is_dataclass(obj):
-                return deepcopy(obj)
+        """Create a deep copy of this object's data.
 
-            repl = {f.name: getattr(obj, f.name) for f in fields(obj) if f.init}
-            return replace(obj, **repl)
+        Only dataclass fields are copied. Runtime attributes like playback objects must be neither shared nor copied.
+        """
+        cls = type(self)
+        # Skip __init__, all fields (including init=False ones) are set below
+        other = cls.__new__(cls)
 
-        return delve(self)
+        for f in fields(self):
+            setattr(other, f.name, deepcopy(getattr(self, f.name)))
+
+        return other
 
     def merge(self, other: DataNode) -> None:
         deepmerge(self, other)

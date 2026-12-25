@@ -63,7 +63,7 @@ class add_incomplete_int_enum(DpgItem):
     def _on_int_changed(self, sender: str, value: int, user_data: Any) -> None:
         try:
             choice = self._enum_type(value).name
-        except KeyError:
+        except ValueError:
             choice = self._unknown_label
 
         dpg.set_value(self._t("combo"), choice)

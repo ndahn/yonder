@@ -39,40 +39,49 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
     def new(
         cls,
         nid: Hash,
-        switch_group: str | int,
-        switch_states: dict[str | int, int | HIRCNode | list[int | HIRCNode]],
+        switch_group: str | int = 0,
+        switch_states: dict[str | int, int | HIRCNode | list[int | HIRCNode]] = None,
         default_state: str | int = None,
         props: dict[PropID, float] = None,
-        xfade: float | tuple[float, float] = 1.0,
+        xfade: float | tuple[float, float] = 0.0,
         parent: int | HIRCNode = 0,
     ) -> SwitchContainer:
+        """Create a switch container.
+
+        Parameters
+        ----------
+        nid : Hash
+            ID of the new node.
+        switch_group : str | int, optional
+            The switch group deciding which nodes to play.
+        switch_states : dict[str | int, int | HIRCNode | list[int | HIRCNode]], optional
+            The nodes to play for each switch value.
+        default_state : str | int, optional
+            The switch value to use when the switch group is not set.
+        props : dict[PropID, float], optional
+            Initial properties.
+        xfade : float | tuple[float, float], default=0.0
+            Fade out and fade in time in seconds when switching between nodes.
+        parent : int | HIRCNode, default=0
+            The parent node.
+        """
         obj = cls(nid)
-        obj.group_id = calc_hash(switch_group)
+        obj.group_id = calc_hash(switch_group or 0)
         obj.default_switch = calc_hash(default_state or 0)
-        first_node = None
 
-        for state, nodes in switch_states.items():
-            state = calc_hash(state)
-
+        for state, nodes in (switch_states or {}).items():
             if isinstance(nodes, (int, HIRCNode)):
                 nodes = [nodes]
 
-            if not first_node and nodes:
-                first_node = nodes[0]
+            for node in nodes:
+                obj.attach(node, state)
 
-            node_ids = [n.id if isinstance(n, HIRCNode) else n for n in nodes]
-            obj.switch_groups.append(SwitchPackage(state, node_ids))
-
-        if isinstance(xfade, float):
+        if isinstance(xfade, (int, float)):
             xfade = (xfade, xfade)
 
-        obj.switch_params.append(
-            SwitchNodeParams(
-                first_node,  # Seems like the first one serves as the default?
-                fade_out_time=int(xfade[0] / 1000),
-                fade_in_time=int(xfade[1] / 1000),
-            )
-        )
+        for params in obj.switch_params:
+            params.fade_out_time = int(xfade[0] * 1000)
+            params.fade_in_time = int(xfade[1] * 1000)
 
         if props:
             for prop, val in props.items():
@@ -142,7 +151,22 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         else:
             self.switch_groups.append(SwitchPackage(switch, 1, [other]))
 
+        # Vanilla banks have one entry per child
+        if not any(p.node_id == other for p in self.switch_params):
+            self.switch_params.append(SwitchNodeParams(other))
+
         self.children.add(other)
+
+    def set_switch_nodes(self, switch: str | int, nodes: list[int | HIRCNode]) -> None:
+        """Replace the nodes played for a switch value. New nodes are attached, removed
+        nodes stay children of this container, like unassigned children in Wwise."""
+        switch = calc_hash(switch)
+        for group in self.switch_groups:
+            if group.switch_id == switch:
+                group.nodes.clear()
+
+        for node in nodes:
+            self.attach(node, switch)
 
     def detach(self, other: int | HIRCNode) -> None:
         if isinstance(other, HIRCNode):
@@ -152,11 +176,14 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             if other in group.nodes:
                 group.nodes.remove(other)
 
+        self.switch_params = [p for p in self.switch_params if p.node_id != other]
+
         if other in self.children:
             self.children.remove(other)
 
     def _build_pyo(self, my_pyo: PlaybackState) -> pyo.PyoObject:
-        fader = pyo.InputFader(pyo.Sig(0))
+        # Faders have as many channels as their first input
+        fader = pyo.InputFader(pyo.Sig([0, 0]))
         my_pyo.cache["fader"] = fader
         return pyo.Sig(fader)
 
@@ -202,9 +229,11 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             mixer = pyo.Mixer(outs=1, chnls=2)
             for n in nodes:
                 mixer.addInput(n.id, n.pyo(ctx).output)
-                mixer.setAmp(n.id, 1)
+                mixer.setAmp(n.id, 0, 1)
 
-            input_sig = mixer.mix()
+            # Its outputs are plain streams, mix() would sum up the channels
+            input_sig = pyo.Sig(mixer[0])
+            my_pyo.cache["mixer"] = mixer
 
         # Per-node fading seems excessive for yonder, and fromsoft rarely uses it anyways
         xfade = 50
@@ -228,4 +257,4 @@ class SwitchContainer(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         my_pyo.cache["input_sig"] = input_sig
         my_pyo.cache["active_switch"] = switch_state
 
-        super().update_playback(ctx)
+        self._update_children(ctx)

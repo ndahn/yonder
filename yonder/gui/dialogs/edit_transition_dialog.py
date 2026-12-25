@@ -9,7 +9,7 @@ from yonder.util import deepmerge
 from yonder.gui import style
 from yonder.gui.localization import µ
 from yonder.gui.helpers import dpg_section
-from yonder.gui.widgets import DpgItem, add_select_node
+from yonder.gui.widgets import DpgItem
 
 
 # https://www.audiokinetic.com/en/public-library/2025.1.8_9170/?source=Help&id=transitions_tab_music_objects
@@ -185,7 +185,7 @@ class edit_transition_dialog(DpgItem):
                 label=µ("Play post-exit"),
                 default_value=bool(src.play_post_exit),
                 callback=lambda s, a, u: setattr(
-                    self._src_rule, "play_post_exit", bool(a)
+                    self._src_rule, "play_post_exit", int(a)
                 ),
                 tag=self._t("edit_transition/src_play_post_exit"),
             )
@@ -244,9 +244,9 @@ class edit_transition_dialog(DpgItem):
             )
             dpg.add_checkbox(
                 label=µ("Play pre-entry"),
-                default_value=dst.play_pre_entry,
+                default_value=bool(dst.play_pre_entry),
                 callback=lambda s, a, u: setattr(
-                    self._dst_rule, "play_pre_entry", bool(a)
+                    self._dst_rule, "play_pre_entry", int(a)
                 ),
                 tag=self._t("edit_transition/dst_play_pre_entry"),
             )
@@ -296,15 +296,17 @@ class edit_transition_dialog(DpgItem):
         self._refresh(rule_key)
 
     def _on_add_clicked(self, sender: str, app_data: Any, rule_key: str) -> None:
-        new_ref = dpg.get_value(self._add_item_tag(rule_key))
-        if not new_ref:
+        selected = dpg.get_value(self._add_item_tag(rule_key))
+        if not selected:
             return
 
-        ref_nodes: list[int] = getattr(self._rule, rule_key)
+        # The combo only returns strings, targets may be ids or labels like "Track #0"
+        new_ref = next(t for t in self._targets if str(t) == selected)
+        ref_nodes: list[int | str] = getattr(self._rule, rule_key)
         if -1 in ref_nodes:
             ref_nodes.remove(-1)
 
-        ref_nodes.append(int(new_ref))
+        ref_nodes.append(new_ref)
         ref_nodes.sort()
         self._refresh(rule_key)
 

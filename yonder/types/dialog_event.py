@@ -46,17 +46,13 @@ class DialogueEvent(DecisionTreeMixin, PropertyMixin, HIRCNode):
     def property_ranges(self) -> list[PropRangedModifier]:
         return self.ranged_modifiers.entries
 
-    def get_tree_size(self) -> int:
-        num_tree_nodes = 1
-        todo = [self.tree]
-        while todo:
-            item = todo.pop()
-            num_tree_nodes += len(item.children)
-            todo.extend(item.children)
-
     def validate(self) -> None:
         if len(self.group_types) != len(self.arguments):
-            raise ValueError(f"{self}: found mismatch between group_types and arguments")
+            raise ValueError(
+                f"{self}: found mismatch between group_types and arguments"
+            )
+
+        self.update_tree_size()
 
         # TODO verify all branches have the correct depth
 

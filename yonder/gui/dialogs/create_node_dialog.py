@@ -2,7 +2,7 @@ from typing import Any, Callable
 from dearpygui import dearpygui as dpg
 
 from yonder import Soundbank, HIRCNode, calc_hash
-from yonder.types import Sound, MusicTrack
+from yonder.types import Action, Sound, MusicTrack, UnknownObject
 from yonder.gui.localization import µ
 from yonder.util import get_function_spec, logger
 from yonder.gui import style
@@ -46,7 +46,9 @@ class create_node_dialog(DpgItem):
         self._callback = callback
         self._nid = bnk.new_id()
         self._node_types: dict[str, type] = {
-            c.__name__: c for c in HIRCNode.__subclasses__() if c.__name__ != "Action"
+            c.__name__: c
+            for c in HIRCNode.__subclasses__()
+            if c not in (Action, UnknownObject)
         }
         self._selected_type: str = next(iter(self._node_types))
         self._node_args: dict[str, Any] = {}

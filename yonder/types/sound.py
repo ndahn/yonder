@@ -9,6 +9,7 @@ from yonder.enums import SourceType, PropID
 from yonder.wem import get_wem_metadata
 from yonder.audio import PlayContext, PlaybackState
 from yonder.audio.multi_track_stream import MultiTrackStream
+from yonder.audio.audio_server import retire
 from .hirc_node import HIRCNode
 from .base_types import (
     NodeBaseParams,
@@ -129,9 +130,12 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
             hpf_cents=ctx.get_effective_hpf(),
             lpf_cents=ctx.get_effective_lpf(),
             pitch_cents=props.get(PropID.Pitch, 0.0),
-            loop_start=props.get(PropID.LoopStart, 0.0),
-            loop_end=props.get(PropID.LoopEnd, 0.0),
-            xfade=props.get(PropID.LoopCrossfadeDuration, 0.05),
+            # Trims are in ms, the end trim is presumably positive
+            begin_trim=props.get(PropID.TrimInTime, 0.0) / 1000,
+            end_trim=props.get(PropID.TrimOutTime, 0.0) / 1000,
+            loop_start=props.get(PropID.LoopStart, 0.0) / 1000,
+            loop_end=props.get(PropID.LoopEnd, 0.0) / 1000,
+            xfade=props.get(PropID.LoopCrossfadeDuration, 50.0) / 1000,
         )
 
     def play(self, ctx: PlayContext) -> None:
@@ -148,7 +152,7 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         self.seek(ctx, 0)
 
     def seek(self, ctx: PlayContext, pos: float) -> None:
-        self.pyo(ctx).output.seek(pos)
+        self.pyo_state().output.seek(pos)
 
     def update_playback(self, ctx: PlayContext) -> None:
         my_pyo = self.pyo(ctx)
@@ -157,20 +161,11 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         props = ctx.properties
 
         stream.loop_count = props.get(PropID.Loop, -1)
-        loop_start = props.get(PropID.LoopStart, stream.loop_start)
-        loop_end = props.get(PropID.LoopEnd, stream.loop_end)
+        loop_start = props.get(PropID.LoopStart, 0) / 1000
+        loop_end = props.get(PropID.LoopEnd, 0) / 1000
         stream.set_loop_points(loop_start, loop_end)
 
-        if PropID.TrimInTime in props:
-            stream.current_clip.begin_trim_offset = props.get(PropID.TrimInTime)
-
-        if PropID.TrimOutTime in props:
-            stream.current_clip.end_trim_offset = props.get(PropID.TrimOutTime)
-
-        xfade = props.get(PropID.LoopCrossfadeDuration)
-        if xfade is not None:
-            stream.xfade = xfade
-
+        stream.xfade = props.get(PropID.LoopCrossfadeDuration, 0) / 1000
         stream.volume = ctx.get_effective_volume()
         stream.hpf = ctx.get_effective_hpf()
         stream.lpf = ctx.get_effective_lpf()
@@ -179,7 +174,7 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         if pitch is not None:
             stream.pitch = pitch
 
-        super().update_playback(ctx)
+        self._update_children(ctx)
 
     def register_end_trigger(
         self,
@@ -188,19 +183,28 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
         before: float = 0,
         max_triggers: int = 1,
     ) -> bool:
-        if not self.is_pyo_initialized():
+        my_pyo = self.pyo_state()
+        if not my_pyo:
             return False
 
-        my_pyo = self.pyo(ctx)
-        ctx = my_pyo.ctx
         stream: MultiTrackStream = my_pyo.output
         cb_objects: list[pyo.PyoObject] = []
         num_trig = 0
 
-        def on_trigger(ctx: PlayContext) -> None:
+        def on_trigger() -> None:
             nonlocal num_trig
 
-            callback(ctx)
+            # Our context may have changed since the trigger was registered
+            state = self.pyo_state()
+            if not state:
+                return
+
+            # A trigger registered from within another end callback still sees
+            # that end, even though the stream has started over by then
+            if before == 0 and stream.isPlaying():
+                return
+
+            callback(state.ctx)
             num_trig += 1
 
             # Cleanup the trigger objects if we've been triggered enough times
@@ -208,18 +212,18 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
                 state = self.pyo_state()
                 storage = state.cache.get("triggers", {}) if state else {}
 
-                for obj in storage.pop(storage_key, []):
-                    obj.stop()
+                # Dropping the objects while the server processes them would
+                # skip other objects for a buffer, e.g. the next end trigger
+                retire(storage.pop(storage_key, []))
 
         if before == 0:
             trigger_signal = stream["trig"]
         else:
             # Trigger when the stream is only x seconds away from its end
-            th = (stream.duration - abs(before)) / stream.duration
-            trigger_signal = pyo.Thresh(stream._overall_clock, threshold=th)
+            trigger_signal = stream.pos_trigger(stream.duration - abs(before))
             cb_objects.append(trigger_signal)
 
-        cb_objects.append(pyo.TrigFunc(trigger_signal, on_trigger, ctx))
+        cb_objects.append(pyo.TrigFunc(trigger_signal, on_trigger))
 
         storage: dict = my_pyo.cache.setdefault("triggers", {})
         storage_key = max(storage.keys(), default=-1) + 1
@@ -227,11 +231,13 @@ class Sound(StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
 
         return True
 
-    def release_pyo(self, ctx: PlayContext, delay: float = 0.1) -> None:
-        if self.is_pyo_initialized():
-            my_pyo = self.pyo(ctx)
+    def release_pyo(
+        self, ctx: PlayContext, delay: float = 0.1, wait: bool = False
+    ) -> bool:
+        my_pyo = self.pyo_state()
+        if my_pyo:
             for cb_objects in my_pyo.cache.get("triggers", {}).values():
                 for obj in cb_objects:
                     obj.stop()
 
-        super().release_pyo(ctx, delay)
+        return super().release_pyo(ctx, delay, wait)

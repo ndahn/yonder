@@ -105,7 +105,7 @@ def draw_circle_segment(
     points = [center]
     step = (end_deg - start_deg) / segments
 
-    for i in range(segments):
+    for i in range(segments + 1):
         phi = math.radians(start_deg + i * step)
         x = center[0] + radius * math.cos(phi)
         y = center[1] + radius * math.sin(phi)

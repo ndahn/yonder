@@ -1,9 +1,14 @@
 from __future__ import annotations
 from typing import Any, ClassVar, Callable, TYPE_CHECKING
+import time
+from enum import Enum
+from functools import cache
 import networkx as nx
 from dataclasses import InitVar, dataclass, field, fields, is_dataclass
 import pyo
 
+from yonder.util import logger
+from yonder.audio.audio_server import is_running as is_server_running
 from yonder.audio.playback_state import PlaybackState
 from .mixins.data_node import DataNode
 from .serialization import _serialize_value, _deserialize_fields
@@ -12,6 +17,14 @@ from .object_id import ObjectId
 if TYPE_CHECKING:
     from yonder import Soundbank
     from yonder.audio.play_context import PlayContext
+
+
+_PLAIN_TYPES = (int, float, str, Enum, type(None))
+
+
+@cache
+def _field_names(cls: type) -> list[str]:
+    return [f.name for f in fields(cls)]
 
 
 @dataclass(slots=True)
@@ -32,10 +45,22 @@ class HIRCNodeHeader:
         return _deserialize_fields(cls, data)
 
 
+class _FieldMeta(type):
+    def __getattr__(cls, name: str) -> Any:
+        # getattr/hasattr will not see dataclass fields without defaults
+        fields = cls.__dict__.get("__dataclass_fields__", {})
+        if name in fields:
+            return fields[name]
+
+        raise AttributeError(name)
+
+
 @dataclass(repr=False, eq=False)
-class HIRCNode(DataNode):
+class HIRCNode(DataNode, metaclass=_FieldMeta):
     # Expected to be set on class definition
     body_type: ClassVar[int] = 0
+    # Grace on top of the release delay before a waited-on release gives up
+    _RELEASE_TIMEOUT: ClassVar[float] = 1.0
     id: InitVar[int]
     _header: HIRCNodeHeader = field(init=False)
 
@@ -97,9 +122,9 @@ class HIRCNode(DataNode):
     def from_dict(cls, data: dict) -> HIRCNode:
         node_type = next(iter(data["body"].keys()))
         header = {
-            "body_type": data.pop("body_type"),
-            "size": data.pop("size"),
-            "id": data.pop("id"),
+            "body_type": data["body_type"],
+            "size": data["size"],
+            "id": data["id"],
         }
 
         # It's much more convenient to store all the header data in a nested dataclass
@@ -123,9 +148,9 @@ class HIRCNode(DataNode):
         return UnknownObject.from_dict(trans, node_type)
 
     def get_references(self) -> list[tuple[str, int]]:
-        def delve(obj: Any, path: str = "") -> list[tuple[str, int]]:
-            ret = []
+        ret = []
 
+        def delve(obj: Any, path: str) -> None:
             # Use get_references() only on objects other than self
             if (
                 obj is not self
@@ -139,19 +164,23 @@ class HIRCNode(DataNode):
                 # Only this function is recursive, others can be shallow,
                 # so we shouldn't return just yet
 
+            # Plain values can't hold references, skipping them early saves a lot of time
             if is_dataclass(obj):
-                for f in fields(obj):
-                    ret.extend(delve(getattr(obj, f.name), f"{path}/{f.name}"))
+                for name in _field_names(type(obj)):
+                    val = getattr(obj, name)
+                    if not isinstance(val, _PLAIN_TYPES):
+                        delve(val, f"{path}/{name}")
             elif isinstance(obj, list):
                 for i, item in enumerate(obj):
-                    ret.extend(delve(item, f"{path}:{i}"))
+                    if not isinstance(item, _PLAIN_TYPES):
+                        delve(item, f"{path}:{i}")
             elif isinstance(obj, dict):
                 for key, val in obj.items():
-                    ret.extend(delve(val, f"{path}/{key}"))
+                    if not isinstance(val, _PLAIN_TYPES):
+                        delve(val, f"{path}/{key}")
 
-            return ret
-
-        return delve(self)
+        delve(self, "")
+        return ret
 
     def pyo(self, ctx: PlayContext) -> PlaybackState:
         # TODO the repetitive merging seems unwarranted, maybe only do it in
@@ -174,11 +203,21 @@ class HIRCNode(DataNode):
         """Return this node's playback state without merging a context or initializing the audio backend. Prefer this over `pyo` for read-only access, since `pyo` overwrites the stored context with a fresh merge of whatever context is passed in."""
         return getattr(self, "_pyo", None)
 
-    def release_pyo(self, ctx: PlayContext, delay: float = 0.1) -> None:
-        """Release all pyo objects created by this node, if any. With a positive delay this happens asynchronously after that many seconds, giving pyo enough time to finish processing the object. A delay of 0 releases synchronously, which is required when the server is stopped or about to stop, since the scheduled callback would never fire."""
-        if hasattr(self, "_release_cb"):
-            from yonder.util import logger
+    def release_pyo(
+        self, ctx: PlayContext, delay: float = 0.1, wait: bool = False
+    ) -> bool:
+        """Release all pyo objects created by this node, if any.
 
+        With a positive delay this happens asynchronously after that many seconds, giving pyo enough time to finish processing the object. A delay of 0 releases synchronously, which is required when the server is stopped or about to stop, since the scheduled callback would never fire.
+
+        Pass `wait` to make a delayed release synchronous anyway: the call then returns only once the objects are really gone.
+
+        Returns
+        -------
+        bool
+            Whether the objects are gone by the time this returns. Always True for a synchronous release, and False only if a waited-on release timed out, which means the server never ran the callback.
+        """
+        if hasattr(self, "_release_cb"):
             logger.warning(f"Double free of {self}")
             return
 
@@ -207,10 +246,28 @@ class HIRCNode(DataNode):
             if hasattr(self, "_release_cb"):
                 del self._release_cb
 
-        if delay > 0:
-            self._release_cb = pyo.CallAfter(release, delay)
-        else:
+        # Nothing can be mid-processing without a running server, so there is
+        # nothing to wait for
+        if delay <= 0 or not is_server_running():
             release()
+            return True
+
+        self._release_cb = pyo.CallAfter(release, delay)
+        if not wait:
+            return False
+
+        # The callback runs on pyo's own thread
+        deadline = time.monotonic() + delay + self._RELEASE_TIMEOUT
+        while self.is_pyo_initialized():
+            if time.monotonic() > deadline:
+                logger.warning(
+                    f"Timed out waiting for {self} to be released, is the server running?"
+                )
+                return False
+
+            time.sleep(0.005)
+
+        return True
 
     def describe_playback_structure(self, bnk: Soundbank) -> nx.DiGraph:
         g = nx.DiGraph()
@@ -270,8 +327,10 @@ class HIRCNode(DataNode):
         pass
 
     def stop(self, ctx: PlayContext) -> None:
-        if self.is_pyo_initialized():
-            my_pyo = self.pyo(ctx)
+        # Callers may pass our own context, merging it again would count our
+        # properties twice
+        my_pyo = self.pyo_state()
+        if my_pyo:
             my_pyo.stop()
             ctx = my_pyo.ctx
         else:
@@ -285,7 +344,7 @@ class HIRCNode(DataNode):
     def update_playback(self, ctx: PlayContext) -> None:
         """Called when the context changed (properties, rtpcs, states, etc).
 
-        Deriving classes may override this to react to state changes, but should still call `super` to cascade down.
+        Deriving classes may override this to react to state changes, but should still call `_update_children` to cascade down.
 
         Parameters
         ----------
@@ -294,7 +353,13 @@ class HIRCNode(DataNode):
         """
         # Merge manually to avoid initializing pyo if we don't actually need it
         ctx = ctx.merge(self)
+        if self.is_pyo_initialized():
+            self._pyo.ctx = ctx
 
+        self._update_children(ctx)
+
+    def _update_children(self, ctx: PlayContext) -> None:
+        """Cascade an update to the children that are playing. Unlike `update_playback` this takes our own, already merged context."""
         for _, ref in self.get_references():
             node = ctx.bank.get(ref)
             if node and node.is_pyo_initialized():
@@ -380,6 +445,3 @@ class HIRCNode(DataNode):
     def __repr__(self) -> str:
         name = self.get_name("<?>")
         return f"[{self.type_name}] {name} #{self.id}"
-
-
-NODE_TYPE_MAP = {cls.body_type: cls for cls in HIRCNode.__subclasses__()}

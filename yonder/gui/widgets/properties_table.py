@@ -7,7 +7,6 @@ from yonder.gui import style
 from yonder.gui.icons import Icons
 from yonder.gui.helpers import center_window
 from .dpg_item import DpgItem
-from .select_node import add_select_node
 
 
 class add_properties_table(DpgItem):
@@ -43,6 +42,7 @@ class add_properties_table(DpgItem):
             [str, dict[PropID, tuple[float, float]], Any], None
         ] = None,
         label: str = "Properties",
+        compact: bool = False,
         tag: str | int = 0,
         user_data: Any = None,
     ) -> None:
@@ -55,27 +55,30 @@ class add_properties_table(DpgItem):
         self._on_prop_ranges_changed = on_prop_ranges_changed
         self._user_data = user_data
 
-        self._build(label)
+        self._build(label, compact)
         self.refresh()
 
     # === Build =========================================================
 
-    def _build(self, label: str) -> None:
+    def _build(self, label: str, compact: bool) -> None:
         if label:
             dpg.add_text(label)
 
         with dpg.table(
             header_row=False,
             policy=dpg.mvTable_SizingFixedFit,
-            borders_outerH=True,
-            borders_outerV=True,
-            tag=self._tag,
+            borders_outerH=not compact,
+            borders_outerV=not compact,
+            no_host_extendX=compact,
+            no_pad_innerX=False,
+            no_pad_outerX=compact,
+            tag=self.tag,
         ):
             dpg.add_table_column(
-                label=µ("Property"), width_stretch=True, init_width_or_weight=100
+                label=µ("Property"), width_stretch=not compact, init_width_or_weight=100
             )
             dpg.add_table_column(
-                label=µ("Value"), width_stretch=True, init_width_or_weight=100
+                label=µ("Value"), width_stretch=not compact, init_width_or_weight=100
             )
             dpg.add_table_column(label="", width_fixed=True)
 
@@ -88,6 +91,7 @@ class add_properties_table(DpgItem):
         return [k for k in PropID if k not in used]
 
     def _get_prop_range(self, prop: PropID) -> tuple[float, float, str, float]:
+        """Returns min value, max value, number format, and change rate."""
         unit = prop.unit
 
         if unit == Units.Count:
@@ -133,7 +137,7 @@ class add_properties_table(DpgItem):
             )
 
     def _add_row(self, idx: int, prop: PropID, val: float) -> None:
-        with dpg.table_row(parent=self._tag):
+        with dpg.table_row(parent=self.tag):
             dpg.add_combo(
                 items=sorted(p.name for p in self._get_available_props(exclude=prop)),
                 default_value=prop.name,
@@ -144,7 +148,7 @@ class add_properties_table(DpgItem):
             )
 
             vmin, vmax, fmt, rate = self._get_prop_range(prop)
-            dpg.add_drag_float(
+            dpg.add_drag_double(
                 default_value=val,
                 width=-1,
                 callback=self._on_prop_value_changed,
@@ -175,8 +179,13 @@ class add_properties_table(DpgItem):
                 )
 
     def _add_footer(self) -> None:
-        with dpg.table_row(parent=self._tag):
-            dpg.add_button(label=µ("+ Add Property"), callback=self._on_add_clicked)
+        with dpg.table_row(parent=self.tag):
+            dpg.add_combo(
+                items=sorted(p.name for p in self._get_available_props()),
+                default_value="",
+                width=-1,
+                callback=self._on_property_added,
+            )
 
     # === DPG callbacks =================================================
 
@@ -205,26 +214,28 @@ class add_properties_table(DpgItem):
 
         self._sync_combos()
         if self._on_values_changed:
-            self._on_values_changed(self._tag, dict(self._properties), self._user_data)
-        
+            self._on_values_changed(self.tag, dict(self._properties), self._user_data)
+
         # Remove prop range if set
         self._prop_ranges.pop(old_prop, None)
         if self._prop_ranges_enabled:
             dpg.configure_item(self._t(f"range_{idx}"), tint_color=style.white)
 
         if self._on_prop_ranges_changed:
-            self._on_prop_ranges_changed(self.tag, dict(self._prop_ranges), self._user_data)
+            self._on_prop_ranges_changed(
+                self.tag, dict(self._prop_ranges), self._user_data
+            )
 
     def _on_prop_value_changed(self, sender: str, new_val: float, idx: int) -> None:
         prop = list(self._properties.keys())[idx]
         self._properties[prop] = new_val
 
         if self._on_values_changed:
-            self._on_values_changed(self._tag, dict(self._properties), self._user_data)
+            self._on_values_changed(self.tag, dict(self._properties), self._user_data)
 
     def _edit_prop_range(self, sender: str, app_data: Any, idx: int) -> None:
         prop = list(self._properties.keys())[idx]
-        tag = f"prop_range_dialog_{prop}"
+        tag = self._t(f"prop_range_dialog_{prop}")
 
         if dpg.does_item_exist(tag):
             dpg.focus_item(tag)
@@ -240,10 +251,14 @@ class add_properties_table(DpgItem):
 
             if enabled:
                 self._prop_ranges[prop] = (rmin, rmax)
-                dpg.configure_item(self._t(f"range_{idx}"), tint_color=style.yellow)
+                tint = style.yellow
             else:
                 self._prop_ranges.pop(prop, None)
-                dpg.configure_item(self._t(f"range_{idx}"), tint_color=style.white)
+                tint = style.white
+
+            # The dialog may outlive the table, e.g. when selecting another node
+            if dpg.does_item_exist(self._t(f"range_{idx}")):
+                dpg.configure_item(self._t(f"range_{idx}"), tint_color=tint)
 
             if self._on_prop_ranges_changed:
                 self._on_prop_ranges_changed(
@@ -285,26 +300,26 @@ class add_properties_table(DpgItem):
 
         center_window(tag, xratio=0.2, yratio=0.2)
 
-    def _on_add_clicked(self) -> None:
-        available = self._get_available_props()
-        if not available:
+    def _on_property_added(self, sender: str, prop: str, user_data: Any) -> None:
+        if not prop:
             return
-        self._properties[available[0]] = 0.0
+
+        self._properties[PropID[prop]] = 0.0
         self.refresh()
         if self._on_values_changed:
-            self._on_values_changed(self._tag, dict(self._properties), self._user_data)
+            self._on_values_changed(self.tag, dict(self._properties), self._user_data)
 
     def _on_remove_clicked(self, sender: str, app_data: Any, idx: int) -> None:
         prop = list(self._properties.keys())[idx]
         self._properties.pop(prop)
         self.refresh()
         if self._on_values_changed:
-            self._on_values_changed(self._tag, dict(self._properties), self._user_data)
+            self._on_values_changed(self.tag, dict(self._properties), self._user_data)
 
     # === Public ========================================================
 
     def refresh(self) -> None:
-        dpg.delete_item(self._tag, children_only=True, slot=1)
+        dpg.delete_item(self.tag, children_only=True, slot=1)
         for idx, (prop, val) in enumerate(self._properties.items()):
             self._add_row(idx, prop, val)
         self._add_footer()

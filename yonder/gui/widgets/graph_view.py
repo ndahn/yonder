@@ -176,7 +176,7 @@ class add_graph_widget(DpgItem):
         type_name = node.type_name if node else µ("(not found)")
         return f"{type_name} ({node})"
 
-    def _store_node(self, nid: int, pos: tuple[float, float]) -> GraphNode:        
+    def _store_node(self, nid: int, pos: tuple[float, float]) -> GraphNode:
         node = self._bnk.get(nid)
         short = f"[{node.type_name_short if node else '?'}]"
         type_name = node.type_name if node else None
@@ -383,13 +383,11 @@ class add_graph_widget(DpgItem):
         elif selection is None:
             selection = -1
 
-        if (
+        unchanged = (
             bnk in (None, self._bnk)
             and root in (None, self._root)
             and selection in (-1, self._selected_node)
-        ):
-            # Everything is the same
-            return
+        )
 
         if bnk:
             self._bnk = bnk
@@ -401,7 +399,19 @@ class add_graph_widget(DpgItem):
             # Bank or root missing, can't work yet
             return
 
-        self._g = self._bnk.get_subtree(self._root, self._children_only, True)
+        if self._root not in self._bnk:
+            # The root has been deleted
+            self._root = None
+            self._g = None
+            self.clear()
+            return
+
+        # The tree itself may have changed, e.g. after a child was added
+        g = self._bnk.get_subtree(self._root, self._children_only, True)
+        if unchanged and self._g is not None and nx.utils.graphs_equal(g, self._g):
+            return
+
+        self._g = g
         self._branch_selection.clear()
         self._selected_node = selection
         self._rebuild()

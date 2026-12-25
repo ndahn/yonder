@@ -11,6 +11,7 @@ from .table_tree_nodes import (
     push_table_tree_level,
     pop_table_tree_level,
 )
+from .decision_tree_editor import add_decision_tree_editor
 from .dpg_draw import draw_curve
 from .editable_table import (
     add_widget_table,
@@ -27,14 +28,17 @@ from .hash_widget import add_hash_widget
 from .hirc_player_widget import add_hirc_player
 from .interpolation_curve import add_interpolation_curve
 from .kofi import add_kofi_button
-from .node_blocks import add_node_blocks
+from .marker_editor import add_marker_editor
+from .music_playlist_editor import add_music_playlist_editor
+from .node_palette import add_node_palette
 from .notifications import global_notification_man
 from .loading_indicator import loading_indicator
 from .select_node import add_select_node, add_select_actormixer
 from .paragraphs import add_paragraphs, estimate_paragraph_height, get_paragraph_height
+from .signal_preview import add_signal_preview
 from .state_value_input import add_state_value_input
 from .splash import add_splash
-from .wav_player_widget import add_wav_player
+from .track_arranger import add_track_arranger, AudioTrack
 from .properties_table import add_properties_table
 from .transition_matrix import add_transition_matrix
 from .yay import yay

@@ -71,7 +71,7 @@ class Event(HIRCNode):
 
             for aid in self.actions:
                 action = bnk.get(aid)
-                if action and action.type_id == type_id:
+                if action and action.action_type == type_id:
                     return True
 
         return False

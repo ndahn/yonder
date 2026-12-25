@@ -67,6 +67,11 @@ class add_rtpc_table(DpgItem):
         return self._t(f"{suffix}:{idx}")
 
     def refresh(self) -> None:
+        # The popups are not part of the rows, so they would remain otherwise
+        for popup in self._popups:
+            self._delete_item(popup)
+        self._popups.clear()
+
         dpg.delete_item(self._tag, children_only=True, slot=1)
         for idx, rtpc in enumerate(self._rtpcs):
             self._add_row(idx, rtpc)
@@ -128,21 +133,25 @@ class add_rtpc_table(DpgItem):
                         [t.name for t in RtpcType],
                         label=µ("Type", "RTPC"),
                         default_value=rtpc.rtpc_type.name,
-                        callback=self._make_setter(rtpc, "rtpc_type"),
+                        callback=self._make_setter(
+                            rtpc, "rtpc_type", lambda v: RtpcType[v]
+                        ),
                         tag=self._item_tag(idx, "rtpc_type"),
                     )
                     dpg.add_combo(
                         [a.name for a in RtpcAccum],
                         label=µ("Accumulation", "RTPC"),
                         default_value=rtpc.rtpc_accum.name,
-                        callback=self._make_setter(rtpc, "rtpc_accum"),
+                        callback=self._make_setter(
+                            rtpc, "rtpc_accum", lambda v: RtpcAccum[v]
+                        ),
                         tag=self._item_tag(idx, "rtpc_accum"),
                     )
 
                     rtpc_enum = get_selected_game().rtpc_params
                     add_incomplete_int_enum(
-                       rtpc_enum,
-                       rtpc_enum(rtpc.param_id),
+                        rtpc_enum,
+                        rtpc_enum(rtpc.param_id),
                         "<unknown>",
                         self._make_setter(
                             rtpc, "param_id", callback=self._update_label

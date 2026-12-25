@@ -4,6 +4,7 @@ from pathlib import Path
 from Crypto.Cipher import AES
 
 from yonder.enums import Game, EnumWithUnknown
+from yonder.util import logger
 from .data.actormixer_summary import AmxSummary
 from .data.gamesync_summary import GameSyncSummary
 from .steam import find_game_folder
@@ -56,6 +57,9 @@ def get_game_objects(game: Game) -> type[GameObjects]:
 
 
 def guess_game(path: Path) -> Game:
+    # The path itself is checked for hints last
+    original_path = path
+
     # Search for more reliable clues first
     while True:
         regbin = path / "regulation.bin"
@@ -71,7 +75,13 @@ def guess_game(path: Path) -> Game:
                 if remainder > 0:
                     encrypted += b"\x00" * (16 - remainder)
 
-                cipher = AES.new(game_spec.regbin_key, AES.MODE_CBC, iv=iv)
+                try:
+                    cipher = AES.new(game_spec.regbin_key, AES.MODE_CBC, iv=iv)
+                except ValueError as e:
+                    # An invalid key must not prevent checking the other games
+                    logger.warning(f"Invalid regulation key for {game_spec.game}: {e}")
+                    continue
+
                 content = cipher.decrypt(encrypted)
                 if content[:3].decode(errors="ignore") == "DCX":
                     return game_spec.game
@@ -96,7 +106,7 @@ def guess_game(path: Path) -> Game:
             break
 
     # Check if the path can give us any hints
-    path_str = str(path).lower()
+    path_str = str(original_path).lower()
 
     if "nightreign" in path_str:
         return Game.Nightreign

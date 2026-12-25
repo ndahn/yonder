@@ -17,6 +17,8 @@ from yonder import Soundbank, HIRCNode, Game
 from yonder.types import (
     Action,
     ActorMixer,
+    AuxiliaryBus,
+    Bus,
     Event,
     Section,
     HIRCSection,
@@ -28,11 +30,14 @@ from yonder.hash import (
     unload_lookup_table,
     get_bank_lookup_table_path,
     get_active_lookup_table,
+    add_lookup_name,
+    calc_hash,
 )
 from yonder.util import logger, unpack_soundbank, repack_soundbank, get_temp_dir
 from yonder.query import query_nodes
 from yonder.game import set_game, guess_game, get_selected_game
 from .config import Config, get_config
+from .frame_tasks import call_in_frames
 from .helpers import center_window, shorten_path
 from .widgets import (
     DpgItem,
@@ -59,7 +64,6 @@ from .dialogs.about_dialog import about_dialog
 from .dialogs.licenses_dialog import licenses_dialog
 from .dialogs.choice_dialog import simple_choice_dialog
 from .dialogs.create_node_dialog import create_node_dialog
-from .dialogs.create_playstop_event_dialog import create_wwise_event_dialog
 from .dialogs.file_dialog import (
     open_file_dialog,
     save_file_dialog,
@@ -76,6 +80,7 @@ from .dialogs.create_boss_track_dialog import create_boss_track_dialog
 from .dialogs.create_area_bgm_dialog import create_area_bgm_dialog
 from .dialogs.replace_music_dialog import replace_music_dialog
 from .dialogs.export_sounds_dialog import export_sounds_dialog
+from .dialogs.paste_events_dialog import paste_events_dialog
 from .dialogs.rename_bank_dialog import rename_bank_dialog
 from .dialogs.compare_nodes_dialog import compare_nodes_dialog
 from .dialogs.unmangle_soundbanks_dialog import unmangle_soundbanks_dialog
@@ -84,7 +89,7 @@ from .panels.node_widgets import create_node_widgets
 from .panels.section_widgets import create_section_widgets
 from .widgets.splash import add_splash
 from .widgets.kofi import add_kofi_button
-from .widgets.hirc_player_widget import add_hirc_player
+from .widgets.hirc_player_widget import add_hirc_player, set_global_player
 from .widgets.notifications import global_notification_man
 
 
@@ -100,6 +105,9 @@ class BanksOfYonder(DpgItem):
         self._hirc_player: add_hirc_player = None
         self._hirc_player_panel: add_hirc_player_panel = None
         self._selected_root: str = None
+        # Guards the attributes panel against overlapping rebuilds, see
+        # _on_node_selected
+        self._attributes_epoch = 0
         self._selected_node: HIRCNode = None
         self._selected_section: Section = None
         self._backup: DataNode = None
@@ -231,6 +239,11 @@ class BanksOfYonder(DpgItem):
 
             with dpg.menu(label=µ("Bank", "menu"), tag=self._t("menu/bank")):
                 dpg.add_menu_item(
+                    label=µ("Paste Clipboard"),
+                    callback=self._bank_paste_clipboard,
+                    tag=self._t("menu/paste_clipboard"),
+                )
+                dpg.add_menu_item(
                     label=µ("Rename"),
                     callback=self._open_bank_rename_dialog,
                     tag=self._t("menu/rename_bank"),
@@ -258,28 +271,17 @@ class BanksOfYonder(DpgItem):
                         tag=self._t("menu/pin_orphans"),
                     )
                     dpg.add_menu_item(
+                        label=µ("Clear Events", "menu"),
+                        callback=self._bank_clear_events,
+                        tag=self._t("menu/clear_events"),
+                    )
+                    dpg.add_menu_item(
                         label=µ("Delete unused wems", "menu"),
                         callback=self._bank_remove_unused_wems,
                         tag=self._t("menu/remove_unused_wems"),
                     )
 
             with dpg.menu(label=µ("Create", "menu"), tag=self._t("menu/create")):
-                dpg.add_menu_item(
-                    label=µ("Isolated Node", "menu"),
-                    callback=self._open_create_node_dialog,
-                    tag=self._t("menu/create_node"),
-                )
-                dpg.add_menu_item(
-                    label=µ("Designer", "menu"),
-                    callback=self._open_graph_designer_dialog,
-                    tag=self._t("menu/graph_designer"),
-                )
-                dpg.add_separator()
-                dpg.add_menu_item(
-                    label=µ("Play/Stop Event", "menu"),
-                    callback=self._open_new_wwise_event_dialog,
-                    tag=self._t("menu/create_event"),
-                )
                 dpg.add_menu_item(
                     label=µ("Simple Sound", "menu"),
                     callback=self._open_simple_sound_dialog,
@@ -301,12 +303,22 @@ class BanksOfYonder(DpgItem):
                     enabled=False,  # TODO
                     tag=self._t("menu/create_ambience"),
                 )
+                dpg.add_separator()
+                dpg.add_menu_item(
+                    label=µ("Isolated Node", "menu"),
+                    callback=self._open_create_node_dialog,
+                    tag=self._t("menu/create_node"),
+                )
                 dpg.add_menu_item(
                     label=µ("Replace Music", "menu"),
                     callback=self._open_replace_music_dialog,
                     tag=self._t("menu/replace_music"),
                 )
-                dpg.add_separator()
+                dpg.add_menu_item(
+                    label=µ("Graph Designer", "menu"),
+                    callback=self._open_graph_designer_dialog,
+                    tag=self._t("menu/graph_designer"),
+                )
                 dpg.add_menu_item(
                     label=µ("Batch Sound Builder", "menu"),
                     callback=self._open_batch_sound_builder_dialog,
@@ -504,6 +516,7 @@ class BanksOfYonder(DpgItem):
                 )
                 dpg.add_spacer(height=1)
                 self._hirc_player = add_hirc_player(tag=self._t("hirc_player"))
+                set_global_player(self._hirc_player)
 
             with dpg.child_window(
                 width=400,
@@ -734,6 +747,12 @@ class BanksOfYonder(DpgItem):
                     tag=self._t("context/compare_right"),
                 )
 
+            dpg.add_menu_item(
+                label=µ("Open in Graph Designer", "menu"),
+                callback=self.node_open_in_designer,
+                tag=self._t("context/designer"),
+            )
+
             dpg.add_separator()
 
             with dpg.menu(label=µ("Copy", "menu"), tag=self._t("context/copy")):
@@ -789,9 +808,7 @@ class BanksOfYonder(DpgItem):
 
     def _setup_splash(self) -> None:
         add_splash(tag=self._t("splash"))
-        dpg.set_frame_callback(
-            dpg.get_frame_count() + 1, lambda s, a, u: center_window(self._t("splash"))
-        )
+        call_in_frames(lambda: center_window(self._t("splash")), 1)
 
         with dpg.window(
             pos=(dpg.get_viewport_width() - 65, -10),
@@ -874,8 +891,8 @@ class BanksOfYonder(DpgItem):
                 else:
                     removed.append(idx)
             else:
-                # We need to add menu item stubs, otherwise the additional items will mess up
-                # the dearpygui layout
+                # We need to add menu item stubs, otherwise the additional items will
+                # mess up the dearpygui layout
                 dpg.add_menu_item(
                     parent=self._t("menu/recent_files"),
                     show=False,
@@ -1097,10 +1114,13 @@ class BanksOfYonder(DpgItem):
                         logger.warning(
                             "A lookup table already exists in the new bank location, original table was not moved"
                         )
-                    else:
+                    elif table.file and table.file.is_file():
                         shutil.move(table.file, dst)
                         table.file = dst
                         logger.info(f"Moved lookup table to {dst}")
+                    else:
+                        # Nothing recorded yet, so there is no file to move
+                        table.file = dst
 
                 self._save_bank_lookup_table()
 
@@ -1283,14 +1303,20 @@ class BanksOfYonder(DpgItem):
                     on_game_choice,
                 )
 
-            # NOTE: don't translate to avoid bakemoji on some windows configurations
-            dpg.set_viewport_title(f"Banks of Yonder - {self.bnk.name}")
+            self._update_window_title()
             self.config.add_recent_file(path)
             self.config.save()
             self._regenerate_recent_files_menu()
 
             self.regenerate()
             self._set_bnk_menus_enabled(True)
+
+    def _update_window_title(self) -> None:
+        # NOTE: don't translate to avoid bakemoji on some windows configurations
+        if self.bnk:
+            dpg.set_viewport_title(f"Banks of Yonder - {self.bnk.name}")
+        else:
+            dpg.set_viewport_title("Banks of Yonder")
 
     def _create_root_entry(self, node: HIRCNode, table: str) -> str:
         bnk = self.bnk
@@ -1471,10 +1497,9 @@ class BanksOfYonder(DpgItem):
                     events.add(node)
                 else:
                     for pid in nx.ancestors(g, node.id):
-                        parent = self.bnk[pid]
+                        parent = self.bnk.get(pid)
                         if isinstance(parent, Event):
                             events.add(parent)
-                            break
             events = list(events)
         else:
             events = all_events
@@ -1634,10 +1659,6 @@ class BanksOfYonder(DpgItem):
     ) -> None:
         item, node = user_data
 
-        if sender and dpg.get_item_type(sender) == "mvSelectable":
-            # Keep sender selected
-            dpg.set_value(sender, True)
-
         if item != self._selected_root:
             # Don't regenerate when the node is already selected
             self._on_node_selected(item, app_data, node)
@@ -1645,6 +1666,10 @@ class BanksOfYonder(DpgItem):
         # Hide or show context menu items depending on what is selected
         has_attach = hasattr(self._selected_node, "attach")
         dpg.configure_item(self._t("context/attach"), show=has_attach)
+        dpg.configure_item(
+            self._t("context/designer"),
+            show=graph_designer_dialog.can_load(self._selected_node),
+        )
 
         dpg.set_item_pos(self._t("context_menu"), dpg.get_mouse_pos())
         dpg.show_item(self._t("context_menu"))
@@ -1653,13 +1678,14 @@ class BanksOfYonder(DpgItem):
         sender = None
         if node:
             node_id = node.id if isinstance(node, HIRCNode) else node
-            row = self._t(f"node_{node_id}")
+            row = self._get_node_row(node_id)
 
-            if not dpg.does_item_exist(row):
+            if not row:
                 # Try to catch any pending structural updates
                 dpg.split_frame()
+                row = self._get_node_row(node_id)
 
-            desc = get_foldable_row_descriptor(row)
+            desc = get_foldable_row_descriptor(row) if row else None
             if desc:
                 sender = desc.selectable
             else:
@@ -1677,9 +1703,6 @@ class BanksOfYonder(DpgItem):
         # Deselect previous selectable
         if self._selected_root and dpg.does_item_exist(self._selected_root):
             dpg.set_value(self._selected_root, False)
-
-        if sender is not None:
-            dpg.set_value(sender, True)
 
         self._selected_root = sender
 
@@ -1710,7 +1733,20 @@ class BanksOfYonder(DpgItem):
         self._clear_attributes_panel()
 
         if node:
+            # The panel is rebuilt under fixed tags, so it has to be deleted
+            # before it is created again - and dpg only applies the deletion on
+            # a frame boundary. Anything that can select a node runs during
+            # that frame (pin clicks come from an item handler registry), so a
+            # second selection can start and finish inside this split_frame.
+            # The newest one owns the panel; older ones bow out rather than
+            # creating a second set of widgets under the same tags.
+            self._attributes_epoch += 1
+            epoch = self._attributes_epoch
+
             dpg.split_frame()
+            if epoch != self._attributes_epoch:
+                return
+
             create_node_widgets(
                 self.bnk,
                 node,
@@ -1723,25 +1759,10 @@ class BanksOfYonder(DpgItem):
             )
 
     def _clear_attributes_panel(self) -> None:
-        # Popups and windows are root-level containers and may keep other objects alive through
-        # closures. To avoid this we can either:
-        # v1) pass callback for registering items for cleanup -> messy
-        # v2) return list of items to explicitly cleanup -> messy
-        # v3) traverse the dpg tree and close DpgItems explicitly -> yay
-
-        def delve(tag: str) -> None:
-            if dpg.does_item_exist(tag):
-                for children in dpg.get_item_children(tag).values():
-                    for child in children:
-                        delve(child)
-
-            item = DpgItem.get_instance(tag)
-            if item:
-                item.destroy()
-
-        # TODO regrettably, this can take a while for e.g. the main music switch container
+        # TODO regrettably, this can take a while for e.g. the main music switch
+        # container
         with loading_indicator("loading..."):
-            delve(self._t("attributes"))
+            DpgItem.destroy_container(self._t("attributes"))
             dpg.delete_item(self._t("attributes"), children_only=True, slot=1)
 
     def _on_node_changed(self, node: HIRCNode) -> None:
@@ -1760,7 +1781,13 @@ class BanksOfYonder(DpgItem):
             return
 
         if not isinstance(node, HIRCNode):
-            node = self.bnk[node]
+            # A pin or a graph link can outlive the node it points at
+            resolved = self.bnk.get(node)
+            if not resolved:
+                logger.error(µ("Node {node} no longer exists", "log").format(node=node))
+                return
+
+            node = resolved
 
         node_id = node.id
 
@@ -1787,7 +1814,8 @@ class BanksOfYonder(DpgItem):
                 selected_graph = None
 
                 if self._selected_node:
-                    # Try to find the node in the tree with the current selection if possible
+                    # Try to find the node in the tree with the current selection if
+                    # possible
                     evt = next(self.bnk.find_events_for(self._selected_node), None)
                     if evt:
                         current_graph = self.bnk.get_subtree(evt, False)
@@ -1797,18 +1825,42 @@ class BanksOfYonder(DpgItem):
                 if not selected_graph:
                     # Find the first tree containing the node to select
                     evt = next(self.bnk.find_events_for(node), None)
-                    selected_graph = self.bnk.get_subtree(evt, False)
+                    if evt:
+                        selected_graph = self.bnk.get_subtree(evt, False)
 
-                if evt:
-                    path = nx.shortest_path(selected_graph, evt.id, node_id)
+                # Globals and orphans have no event above them, and a filtered
+                # or paged-out global never made it into globals_map, so it
+                # lands here. get_subtree(None) used to raise before the branch
+                # below could report it
+                path = None
+                if evt and selected_graph:
+                    try:
+                        path = nx.shortest_path(selected_graph, evt.id, node_id)
+                    except nx.NetworkXException:
+                        # The subtree reaches the node, but not from this event
+                        path = None
 
+                if not path:
+                    # Not every node below a global (e.g. an actor mixer) is played
+                    # by an event
+                    path = self._find_path_from_globals(node_id)
+                    if path:
+                        table = self._t("globals_table")
+                        dpg.set_value(self._t("bank_tabs"), self._t("tab_globals"))
+                        root = self.bnk[path[0]]
+                        set_foldable_row_status(
+                            self._t(f"globals_{root.type_name}"), True
+                        )
+
+                if path:
                     # Unfold the structure
                     for n in path:
                         if n == node_id:
                             break
 
-                        row = self._t(f"node_{n}")
-                        set_foldable_row_status(row, True)
+                        row = self._get_node_row(n)
+                        if row:
+                            set_foldable_row_status(row, True)
 
                     dpg.split_frame()
                 else:
@@ -1824,8 +1876,34 @@ class BanksOfYonder(DpgItem):
         if table:
             self._scroll_to_item(table, node)
 
+    def _find_path_from_globals(self, node_id: int) -> list[int]:
+        best = None
+        for root_id in self.globals_map:
+            graph = self.bnk.get_subtree(root_id)
+            if node_id in graph:
+                # Globals can contain other globals, e.g. actor mixers
+                path = nx.shortest_path(graph, root_id, node_id)
+                if not best or len(path) < len(best):
+                    best = path
+
+        return best
+
+    def _get_node_row(self, node_id: int) -> str:
+        """The row showing a node, preferring visible ones. A node can have several
+        rows, e.g. when used by two events, and only the first has the plain tag."""
+        tag = self._t(f"node_{node_id}")
+        first = tag if dpg.does_item_exist(tag) else None
+
+        while dpg.does_item_exist(tag):
+            if is_row_visible(dpg.get_item_parent(tag), tag):
+                return tag
+            tag += "_1"
+
+        return first
+
     def _scroll_to_item(self, table: str, node: int | HIRCNode) -> None:
         node_id = node.id if isinstance(node, HIRCNode) else node
+        node_row = self._get_node_row(node_id)
         num_visible = 0
 
         for row in dpg.get_item_children(table, slot=1):
@@ -1833,7 +1911,7 @@ class BanksOfYonder(DpgItem):
                 continue
 
             num_visible += 1
-            if dpg.get_item_alias(row) == self._t(f"node_{node_id}"):
+            if dpg.get_item_alias(row) == node_row:
                 desc = get_foldable_row_descriptor(row)
                 _, row_height = dpg.get_item_rect_size(desc.selectable)
                 dpg.set_y_scroll(table, row_height * num_visible)
@@ -1890,7 +1968,7 @@ class BanksOfYonder(DpgItem):
 
                 if properties:
                     self._hirc_player.update_context(properties=properties)
-            except ValueError as e:
+            except Exception as e:
                 logger.error(f"HIRC player failed to load: {e}")
                 self._hirc_player.set_enabled(False)
 
@@ -1903,6 +1981,30 @@ class BanksOfYonder(DpgItem):
     def _bank_verify(self) -> None:
         with loading_indicator(µ("Verifying...", "loading")):
             self.bnk.verify()
+
+    def _bank_paste_clipboard(self) -> None:
+        # The pasted nodes are pinned so they can be found again
+        self._paste_node_from_clipboard()
+
+    def _bank_clear_events(self) -> None:
+        with loading_indicator(µ("Working...")):
+            # Actions also target actor mixers and busses, which other nodes still need
+            keep = (ActorMixer, Bus, AuxiliaryBus)
+            nodes = set()
+
+            for evt in self.bnk.query(node_type=Event):
+                g = self.bnk.get_subtree(evt)
+                g.remove_nodes_from([n for n in g if isinstance(self.bnk[n], keep)])
+                nodes.update(nx.descendants(g, evt.id), [evt.id])
+
+            self._hirc_player.release_current_player()
+            self.bnk.delete_nodes(*nodes)
+
+        logger.info(µ("Deleted {num} nodes", "log").format(num=len(nodes)))
+        if self._selected_node and self._selected_node.id not in self.bnk:
+            self._on_node_selected(None, True, None)
+
+        self.regenerate()
 
     def _bank_remove_unused_wems(self) -> None:
         with loading_indicator(µ("Working...")):
@@ -1964,24 +2066,48 @@ class BanksOfYonder(DpgItem):
         if not self._selected_node:
             return
 
+        self._paste_node_from_clipboard(self._selected_node)
+
+    def _paste_node_from_clipboard(self, parent: HIRCNode = None) -> None:
+        try:
+            data = json.loads(pyperclip.paste())
+        except json.JSONDecodeError:
+            raise ValueError("Clipboard does not contain a valid hierarchy")
+
+        if not isinstance(data, dict) or "yonder_nodes" not in data:
+            raise ValueError("Clipboard does not contain a valid hierarchy")
+
+        nodes = [HIRCNode.from_dict(n) for n in data["yonder_nodes"]]
+        events = [n for n in nodes if isinstance(n, Event)]
+        if not events:
+            self._paste_nodes(nodes, {}, parent)
+            return
+
+        def on_names_chosen(names: dict[int, str]) -> None:
+            self._paste_nodes(nodes, names, parent)
+
+        tag = self._t("paste_events_dialog")
+        paste_events_dialog(self.bnk, events, on_names_chosen, tag=tag)
+        center_window(tag)
+
+    def _paste_nodes(
+        self, nodes: list[HIRCNode], event_names: dict[int, str], parent: HIRCNode
+    ) -> None:
+        """Add copies of the nodes to the bank. Events get the given names, all
+        other nodes new IDs."""
         with loading_indicator(µ("Working...")):
-            try:
-                data = json.loads(pyperclip.paste())
-            except json.JSONDecodeError:
-                raise ValueError("Clipboard does not contain a valid hierarchy")
-
-            if not isinstance(data, dict) or "yonder_nodes" not in data:
-                raise ValueError("Clipboard does not contain a valid hierarchy")
-
-            nodes = [HIRCNode.from_dict(n) for n in data["yonder_nodes"]]
             id_map = {}
 
             # Create the ID mappings first
             for n in reversed(nodes):
                 old_id = n.id
-                new_id = self.bnk.new_id()
-                id_map[old_id] = new_id
-                n.id = new_id
+                name = event_names.get(old_id)
+                if name and not name.startswith("#"):
+                    n.name = name
+                else:
+                    n.id = calc_hash(name) if name else self.bnk.new_id()
+
+                id_map[old_id] = n.id
 
             # Then update all references, including parent IDs
             for n in nodes:
@@ -1989,21 +2115,25 @@ class BanksOfYonder(DpgItem):
                     if ref in id_map:
                         n.set_value(path, id_map[ref])
 
-                if not isinstance(n, Action) and n.parent in id_map:
+                if hasattr(n, "parent") and n.parent in id_map:
                     n.parent = id_map[n.parent]
 
             self.bnk.add_nodes(*nodes)
             for n in nodes:
                 self.add_pinned_objects(n)
 
-            nodes[0].parent = self._selected_node
-            self._selected_node.attach(nodes[0])
+            if parent:
+                nodes[0].parent = parent
+                parent.attach(nodes[0])
+                msg = µ("Attached {node} and {num} descendants to {parent}")
+            else:
+                # Parents in other banks are fine, but one in this bank would not
+                # list the copy as its child
+                if hasattr(nodes[0], "parent") and nodes[0].parent in self.bnk:
+                    nodes[0].parent = 0
+                msg = µ("Pasted {node} and {num} descendants")
 
-        logger.info(
-            µ("Attached {node} and {num} descendants to {parent}").format(
-                node=nodes[0], num=len(nodes) - 1, parent=self._selected_node
-            )
-        )
+        logger.info(msg.format(node=nodes[0], num=len(nodes) - 1, parent=parent))
         self.regenerate()
 
     def node_move(self) -> None:
@@ -2024,23 +2154,7 @@ class BanksOfYonder(DpgItem):
             if not node:
                 raise ValueError("Copied node does not exist in soundbank")
 
-            if hasattr(self._selected_node, "attach"):
-                self._selected_node.attach(node)
-            elif hasattr(self._selected_node, "children"):
-                self._selected_node.children.add(node.id)
-            else:
-                raise ValueError(f"{self._selected_node} is not a valid target")
-
-            parent = self.bnk.get_parent(node)
-            if parent:
-                if hasattr(parent, "detach"):
-                    parent.detach(node)
-                elif hasattr(parent, "children"):
-                    parent.children.remove(node.id)
-                else:
-                    raise ValueError(
-                        f"Don't know how to remove child from node {parent}, please tell Mana and do it manually for now"
-                    )
+            self.bnk.move_node(node, self._selected_node)
 
         logger.info(
             µ("Moved {node} to new parent {parent}").format(
@@ -2051,26 +2165,33 @@ class BanksOfYonder(DpgItem):
 
     def _do_delete_node(self, node: HIRCNode, cascade: bool) -> None:
         def do_delete(nodes: list[HIRCNode]):
-            if isinstance(nodes, HIRCNode):
-                nodes = [nodes]
+            self._hirc_player.release_current_player()
 
             if cascade:
                 for n in nodes:
                     self.bnk.delete_subtree(n)
+                    logger.info(
+                        µ("Deleted {node} and exclusive children").format(node=n)
+                    )
             else:
                 # Deleting all in one will be faster
                 self.bnk.delete_nodes(*nodes)
+                for n in nodes:
+                    logger.info(µ("Deleted {node}", "log").format(node=n))
 
-        def on_delete_related_choice(sender: str, choice: int, related: list[Event]) -> None:
+        def on_delete_related_choice(
+            sender: str, choice: int, related: list[Event]
+        ) -> None:
             if choice == 0:
-                do_delete(node)
-
-            elif choice == 1:
                 do_delete([node] + related)
+            else:
+                do_delete([node])
+
+            self.regenerate()
 
         if isinstance(node, Event):
             related_events = self.bnk.find_related_events(node)
-            
+
             if related_events:
                 simple_choice_dialog(
                     µ("Delete related play/stop events?"),
@@ -2080,7 +2201,7 @@ class BanksOfYonder(DpgItem):
                 )
                 return
 
-        do_delete(node)
+        do_delete([node])
 
     def node_delete(self) -> None:
         if not self._selected_node:
@@ -2088,7 +2209,6 @@ class BanksOfYonder(DpgItem):
 
         parent = self.bnk.get_parent(self._selected_node)
         self._do_delete_node(self._selected_node, False)
-        logger.info(µ("Deleted {node}", "log").format(node=self._selected_node))
 
         self._on_node_selected(None, True, parent)
         self.regenerate()
@@ -2100,10 +2220,6 @@ class BanksOfYonder(DpgItem):
         with loading_indicator(µ("Working...")):
             parent = self.bnk.get_parent(self._selected_node)
             self._do_delete_node(self._selected_node, True)
-
-        logger.info(
-            µ("Deleted {node} and exclusive children").format(node=self._selected_node)
-        )
 
         self._on_node_selected(None, True, parent)
         self.regenerate()
@@ -2146,15 +2262,14 @@ class BanksOfYonder(DpgItem):
         except json.JSONDecodeError as e:
             raise ValueError("Failed to parse json") from e
 
-        # Just to verify that the data actually makes sense
-        tmp = item.from_dict(data)
+        if isinstance(item, HIRCSection):
+            # The panel only shows a placeholder for the nodes, keep the real ones
+            data["body"]["HIRC"]["objects"] = []
+            item.merge_partial(item.from_dict(data))
+        else:
+            # Parsing also verifies that the data makes sense
+            item.merge(item.from_dict(data))
 
-        if isinstance(self._selected_section, HIRCSection):
-            # Work with the dict so we can avoid replacing the HIRC
-            del data["body"]["HIRC"]["objects"]
-            tmp = data
-
-        item.merge(tmp)
         self.regenerate()
 
     def _set_json_highlight(self, highlight: bool) -> None:
@@ -2162,7 +2277,7 @@ class BanksOfYonder(DpgItem):
         self._set_component_highlight(self._t("json_apply"), highlight)
 
     def _get_comparison_dialog(self, focus: bool = True) -> compare_nodes_dialog:
-        tag = self._t("create_node_dialog")
+        tag = self._t("compare_nodes_dialog")
 
         if not dpg.does_item_exist(tag):
             dlg = compare_nodes_dialog(
@@ -2196,12 +2311,10 @@ class BanksOfYonder(DpgItem):
             return
 
         def on_soundbank_created(bnk: Soundbank) -> None:
-            # If the soundbank name's hash is unknown add an entry to its (new) lookup table
+            # If the soundbank name's hash is unknown add an entry to its (new)
+            # lookup table
             if not bnk.name:
-                name = bnk.bnk_dir.name
-                table_path = get_bank_lookup_table_path(bnk)
-                with table_path.open("a", encoding="utf-8") as f:
-                    f.writelines("\n" + name)
+                add_lookup_name(get_bank_lookup_table_path(bnk), bnk.bnk_dir.name)
 
             self._load_soundbank_confirm(bnk.json_path)
 
@@ -2223,18 +2336,32 @@ class BanksOfYonder(DpgItem):
         create_node_dialog(self.bnk, on_node_created, tag=tag)
         center_window(tag)
 
-    def _open_graph_designer_dialog(self) -> None:
+    def _open_graph_designer_dialog(
+        self, *, add_default_nodes: bool = True
+    ) -> graph_designer_dialog:
         tag = self._t("graph_designer_dialog")
         if dpg.does_item_exist(tag):
             dpg.show_item(tag)
             dpg.focus_item(tag)
+            return DpgItem.get_instance(tag)
+
+        def on_graph_applied(created: list[HIRCNode], released: list[HIRCNode]) -> None:
+            # Released nodes are no longer part of any hierarchy, but still there
+            self.add_pinned_objects(created + released)
+            self.regenerate()
+
+        dlg = graph_designer_dialog(
+            self.bnk, on_graph_applied, add_default_nodes=add_default_nodes, tag=tag
+        )
+        center_window(tag)
+        return dlg
+
+    def node_open_in_designer(self) -> None:
+        if not self._selected_node:
             return
 
-        def on_graph_created() -> None:
-            pass
-
-        graph_designer_dialog(self.bnk, on_graph_created, tag=tag)
-        center_window(tag)
+        dlg = self._open_graph_designer_dialog(add_default_nodes=False)
+        dlg.load_hierarchy(self._selected_node)
 
     def _open_settings_dialog(self) -> None:
         tag = self._t("settings_dialog")
@@ -2255,27 +2382,10 @@ class BanksOfYonder(DpgItem):
 
         def on_bank_renamed(bnk: Soundbank) -> None:
             # TODO copy streamed wems to new location
+            self._update_window_title()
             self.regenerate()
 
         rename_bank_dialog(self.bnk, on_bank_renamed, tag=tag)
-        center_window(tag)
-
-    def _open_new_wwise_event_dialog(self) -> None:
-        tag = self._t("new_wwise_event_dialog")
-        if dpg.does_item_exist(tag):
-            dpg.show_item(tag)
-            dpg.focus_item(tag)
-            return
-
-        def on_events_created(nodes: list[HIRCNode]) -> None:
-            for n in nodes:
-                self.add_pinned_objects(n)
-
-            logger.info(µ("Created new event {node}", "log").format(node=nodes[0]))
-            self.regenerate()
-            self.select_node(nodes[0])
-
-        create_wwise_event_dialog(self.bnk, on_events_created, tag=tag)
         center_window(tag)
 
     def _open_simple_sound_dialog(self) -> None:

@@ -74,7 +74,7 @@ class GameArmoredCore6(GameObjects):
     game = Game.ArmoredCore6
     steam_app_id = 1888160
     regbin_key = bytes.fromhex(
-        "10ceed477b7cd9d7e6938e114713e787d53913b1d318ec135e4be50504ee10"
+        "10ceed477b7cd9d7e6938e114713e787d53913b10d318ec135e4be50504e0e10"
     )
     rtpc_params = RTPCParameter_ArmoredCore6
     game_syncs = load_gamesync_summary(Game.ArmoredCore6)

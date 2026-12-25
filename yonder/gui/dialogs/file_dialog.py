@@ -1,9 +1,26 @@
 import sys
 import os
+from contextlib import contextmanager
 import crossfiledialog
 
 
 _dialog_open = False
+
+
+@contextmanager
+def _single_dialog():
+    global _dialog_open
+    if _dialog_open:
+        yield False
+        return
+
+    _dialog_open = True
+    try:
+        yield True
+    finally:
+        # Native dialogs may raise (e.g. no backend available), which must not
+        # block all future dialogs
+        _dialog_open = False
 
 
 def open_file_dialog(
@@ -12,21 +29,16 @@ def open_file_dialog(
     default_dir: str = None,
     filetypes: dict[str, str] = None,
 ) -> str:
-    global _dialog_open
-    if _dialog_open:
-        return
+    with _single_dialog() as ok:
+        if not ok:
+            return None
 
-    _dialog_open = True
-
-    # dpg file dialog sucks, so we use the native one instead
-    ret = crossfiledialog.open_file(
-        title=title,
-        start_dir=default_dir,
-        filter=filetypes,
-    )
-    _dialog_open = False
-
-    return ret
+        # dpg file dialog sucks, so we use the native one instead
+        return crossfiledialog.open_file(
+            title=title,
+            start_dir=default_dir,
+            filter=filetypes,
+        )
 
 
 def open_multiple_dialog(
@@ -35,21 +47,16 @@ def open_multiple_dialog(
     default_dir: str = None,
     filetypes: dict[str, str] = None,
 ) -> list[str]:
-    global _dialog_open
-    if _dialog_open:
-        return
+    with _single_dialog() as ok:
+        if not ok:
+            return None
 
-    _dialog_open = True
-
-    # dpg file dialog sucks, so we use the native one instead
-    ret = crossfiledialog.open_multiple(
-        title=title,
-        start_dir=default_dir,
-        filter=filetypes,
-    )
-    _dialog_open = False
-
-    return ret
+        # dpg file dialog sucks, so we use the native one instead
+        return crossfiledialog.open_multiple(
+            title=title,
+            start_dir=default_dir,
+            filter=filetypes,
+        )
 
 
 def save_file_dialog(
@@ -59,42 +66,31 @@ def save_file_dialog(
     default_file: str = None,
     filetypes: dict[str, str] = None,
 ) -> str:
-    global _dialog_open
-    if _dialog_open:
-        return
+    with _single_dialog() as ok:
+        if not ok:
+            return None
 
-    _dialog_open = True
+        if not title:
+            title = "Select file to load"
 
-    if not title:
-        title = "Select file to load"
+        if not default_dir:
+            default_dir = os.path.dirname(sys.argv[0])
 
-    if not default_dir:
-        default_dir = os.path.dirname(sys.argv[0])
-
-    ret = crossfiledialog.save_file(
-        title=title,
-        start_dir=default_dir,
-        filter=filetypes,
-        default_name=default_file,
-    )
-
-    _dialog_open = False
-
-    return ret
+        return crossfiledialog.save_file(
+            title=title,
+            start_dir=default_dir,
+            filter=filetypes,
+            default_name=default_file,
+        )
 
 
 def choose_folder(title: str = "Select folder", start_dir: str = None) -> str:
-    global _dialog_open
-    if _dialog_open:
-        return
+    with _single_dialog() as ok:
+        if not ok:
+            return None
 
-    _dialog_open = True
-
-    # dpg file dialog sucks, so we use the native one instead
-    ret = crossfiledialog.choose_folder(
-        title=title,
-        start_dir=start_dir,
-    )
-    _dialog_open = False
-
-    return ret
+        # dpg file dialog sucks, so we use the native one instead
+        return crossfiledialog.choose_folder(
+            title=title,
+            start_dir=start_dir,
+        )

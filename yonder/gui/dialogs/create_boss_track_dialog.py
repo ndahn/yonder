@@ -28,6 +28,7 @@ from yonder.gui.widgets import (
     yay,
 )
 from yonder.gui.widgets.select_node import get_details_musicswitchcontainer
+from yonder.gui.widgets.transition_matrix import make_track_ref_remap
 from .edit_state_path_dialog import edit_state_path_dialog
 
 
@@ -77,7 +78,7 @@ class create_boss_track_dialog(DpgItem):
 
         edit_state_path_dialog(
             self.bnk,
-            [arg.group_id for arg in self.msc.arguments],
+            self.msc.arguments,
             self._on_statepath_selected,
             state_path=self.current_state_path,
             hide_node_id=True,
@@ -104,7 +105,7 @@ class create_boss_track_dialog(DpgItem):
 
             for i, bgm in enumerate(self.bgm_tracks):
                 dpg.add_checkbox(
-                    default_value=bgm.intro_length > 0,
+                    default_value=bgm.intro,
                     callback=self._update_play_intro,
                     tag=self._t(f"play_intro:{i}"),
                     user_data=i,
@@ -145,13 +146,16 @@ class create_boss_track_dialog(DpgItem):
         )
         self.show_message()
 
-    def _on_bgmenemytype_changed(self, sender: str, value: str, user_data: Any) -> None:
-        if not value or value == "*":
+    def _on_bgmenemytype_changed(
+        self, sender: str, value: tuple[int, str], user_data: Any
+    ) -> None:
+        _, name = value
+        if not name or name == "*":
             self.show_message(µ("BgmEnemyType not set", "msg"))
             return
 
         if self.msc:
-            self.current_state_path[self.bgm_enemy_type_idx] = value
+            self.current_state_path[self.bgm_enemy_type_idx] = name
 
         self.show_message()
 
@@ -164,11 +168,13 @@ class create_boss_track_dialog(DpgItem):
         self.show_message()
 
     def _on_track_added(self, sender: str, path: Path, user_data: Any) -> None:
-        self.bgm_tracks.append(BossBgm(BgmTrack(path), 0.0))
+        self.bgm_tracks.append(BossBgm(BgmTrack(path)))
         self._regenerate_per_track_widgets()
 
     def _on_track_removed(self, sender: str, idx: int, user_data: Any) -> None:
         self.bgm_tracks.pop(idx)
+        self.phase_transition_matrix.remap_rule_targets(make_track_ref_remap(idx))
+        self.phase_transitions = self.phase_transition_matrix.rules
         self._regenerate_per_track_widgets()
 
     def _on_track_changed(
@@ -178,7 +184,7 @@ class create_boss_track_dialog(DpgItem):
         self.bgm_tracks[idx].track.track = path
 
     def _update_loop_infos(
-        self, sender: str, data: tuple[int, tuple[float, float, bool]], user_data: Any
+        self, sender: str, data: tuple[int, tuple[float, float]], user_data: Any
     ) -> None:
         idx, loop_info = data
         self.bgm_tracks[idx].track.loop_info = loop_info
@@ -191,7 +197,7 @@ class create_boss_track_dialog(DpgItem):
 
     def _update_play_intro(self, sender: str, enabled: bool, idx: int) -> None:
         # length will be taken from loop_start in on_okay
-        self.bgm_tracks[idx].intro_length = enabled
+        self.bgm_tracks[idx].intro = enabled
 
     def _on_phase_transitions_changed(
         self, sender: str, transitions: list[MusicTransitionRule], user_data: Any
@@ -204,7 +210,7 @@ class create_boss_track_dialog(DpgItem):
             self.show_message(µ("Select MusicSwitchContainer first", "msg"))
             return
 
-        bgm_enemy_type = dpg.get_value(self._t("bgm_enemy_type"))
+        bgm_enemy_type = self._bgm_enemy_type_widget.string_value
         if not bgm_enemy_type or bgm_enemy_type == "*":
             self.show_message(µ("BgmEnemyType not set", "msg"))
             return
@@ -213,10 +219,12 @@ class create_boss_track_dialog(DpgItem):
             self.show_message(µ("No tracks added", "msg"))
             return
 
-        for track in self.bgm_tracks:
-            if track.intro_length > 0 and track.track.loop_info[0] <= 0:
+        for idx, track in enumerate(self.bgm_tracks):
+            if track.intro and track.track.loop_info[0] <= track.track.trims[0]:
                 self.show_message(
-                    µ("Track #{idx} has intro enabled but loop_start is 0")
+                    µ("Track #{idx} has intro enabled but no loop_start").format(
+                        idx=idx
+                    )
                 )
                 return
 
@@ -251,19 +259,13 @@ class create_boss_track_dialog(DpgItem):
 
                 phase_transitions.append(trans)
 
-            # Fix up intro lengths
-            for track in self.bgm_tracks:
-                if track.intro_length > 0:
-                    track.intro_length = track.track.loop_info[0]
-                    # loop markers are relative to the begin trim
-                    track.track.loop_info = (0.0, track.track.loop_info[1])
-
             nodes = create_boss_bgm(
                 self.bnk,
                 self.msc,
                 self.current_state_path,
                 self.bgm_tracks,
                 phase_transitions=phase_transitions,
+                properties=self._properties.properties,
             )
 
         if self.on_boss_track_created:
@@ -324,12 +326,11 @@ class create_boss_track_dialog(DpgItem):
                 if "reserved" in x.lower()
             ]
             self._bgm_enemy_type_widget = add_state_value_input(
-                "BgmEnemyType",
                 reserved_keys,
                 self._on_bgmenemytype_changed,
+                label="BgmEnemyType",
                 default_value="*",
                 custom_values={"*": 0},
-                tag=self._t("bgm_enemy_type"),
             )
 
             dpg.add_button(

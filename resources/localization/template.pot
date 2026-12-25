@@ -8,20 +8,338 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-09-16 00:56+0200\n"
+"POT-Creation-Date: 2026-12-25 06:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.17.0\n"
 
 #: ../../yonder/gui/config.py
 msgid ""
 "To install Wwise, go to https://www.audiokinetic.com/en/wwise/. Once "
 "installed, WwiseConsole.exe will be located under "
 "'<Wwise>/Authoring/x64/Release/bin/'."
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Event"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Position"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgctxt "tips"
+msgid "In milliseconds, or as a fraction of the duration"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Relative"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgctxt "tips"
+msgid "Treat the position as a fraction of the duration"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Snap"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgctxt "tips"
+msgid "Seek to the nearest marker"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Group"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+msgid "Switch"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+#: ../../yonder/gui/widgets/states_table.py
+msgid "State"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "RTPC"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+#: ../../yonder/gui/widgets/properties_table.py
+msgid "Value"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Min"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Max"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgctxt "tips"
+msgid "Randomizes the value on every activation"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgctxt "tips"
+msgid "Whether the value replaces or offsets the current one"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Master resume"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Target is a bus"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Action verb not supported"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Action type not supported"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Event not connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Target not connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "No event selected"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "Switch group or value not set"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "State group or value not set"
+msgstr ""
+
+#: ../../yonder/gui/designer/action_node.py
+msgid "No game parameter set"
+msgstr ""
+
+#: ../../yonder/gui/designer/amx_node.py
+#: ../../yonder/gui/widgets/equalizer_widget.py
+msgid "Custom"
+msgstr ""
+
+#: ../../yonder/gui/designer/amx_node.py
+msgid "No ActorMixer selected"
+msgstr ""
+
+#: ../../yonder/gui/designer/amx_node.py
+msgid "Child not connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/bus_node.py
+msgid "is aux"
+msgstr ""
+
+#: ../../yonder/gui/designer/bus_node.py
+#: ../../yonder/gui/designer/event_node.py
+msgid "Name not set"
+msgstr ""
+
+#: ../../yonder/gui/designer/event_node.py
+msgid "Play/Stop not connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/graph_designer_node.py
+#, python-brace-format
+msgid "Also used by {num} other events"
+msgstr ""
+
+#: ../../yonder/gui/designer/graph_designer_node.py
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+#: ../../yonder/gui/dialogs/new_soundbank_dialog.py
+#: ../../yonder/gui/widgets/rtpc_table.py
+msgid "Name"
+msgstr ""
+
+#: ../../yonder/gui/designer/graph_designer_node.py
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/widgets/select_node.py
+msgid "Properties"
+msgstr ""
+
+#: ../../yonder/gui/designer/graph_designer_node.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{node} cannot be created"
+msgstr ""
+
+#: ../../yonder/gui/designer/graph_designer_node.py
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "msg"
+msgid "The soundbank already contains {name}"
+msgstr ""
+
+#: ../../yonder/gui/designer/lc_node.py ../../yonder/gui/designer/ms_node.py
+#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/rsc_node.py
+#: ../../yonder/gui/designer/sc_node.py ../../yonder/gui/designer/sound_node.py
+msgid "Playback not connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/lc_node.py ../../yonder/gui/designer/rsc_node.py
+msgid "No items connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/mrsc_node.py
+msgid "Playlist"
+msgstr ""
+
+#: ../../yonder/gui/designer/mrsc_node.py
+msgid "Playlist root cannot have mode 'Inherit'"
+msgstr ""
+
+#: ../../yonder/gui/designer/mrsc_node.py ../../yonder/gui/designer/msc_node.py
+msgid "Not connected to a parent or an event"
+msgstr ""
+
+#: ../../yonder/gui/designer/mrsc_node.py
+msgid "No segments connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
+#, python-brace-format
+msgid "{seconds:.1f}s total"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
+msgctxt "button"
+msgid "Arrange Tracks"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
+msgid "Markers"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
+msgid "No tracks connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
+msgctxt "log"
+msgid "No tracks with audio connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/ms_node.py
+msgid "Arrange Tracks"
+msgstr ""
+
+#: ../../yonder/gui/designer/msc_node.py
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "Decision Tree"
+msgstr ""
+
+#: ../../yonder/gui/designer/msc_node.py
+msgid "Decision tree has no decisions"
+msgstr ""
+
+#: ../../yonder/gui/designer/msc_node.py
+msgid "Decision tree has no branches"
+msgstr ""
+
+#: ../../yonder/gui/designer/msc_node.py
+#, python-brace-format
+msgid "Branch key for {path} not set"
+msgstr ""
+
+#: ../../yonder/gui/designer/msc_node.py
+msgid "No branches connected"
+msgstr ""
+
+#: ../../yonder/gui/designer/mt_node.py
+msgctxt "button"
+msgid "+ Source"
+msgstr ""
+
+#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/widgets/editable_table.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "filetypes"
+msgid "Audio Files (.wav, .wem)"
+msgstr ""
+
+#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/dialogs/convert_wav_dialog.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "filetypes"
+msgid "Wave (.wav)"
+msgstr ""
+
+#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
+#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "filetypes"
+msgid "WEM (.wem)"
+msgstr ""
+
+#: ../../yonder/gui/designer/mt_node.py ../../yonder/gui/designer/sound_node.py
+msgid "No wem selected"
+msgstr ""
+
+#: ../../yonder/gui/designer/reference_node.py
+msgid ""
+"Warning: most nodes can only have one parent - this can change the "
+"structure of existing nodes."
+msgstr ""
+
+#: ../../yonder/gui/designer/reference_node.py
+msgid "No node selected"
+msgstr ""
+
+#: ../../yonder/gui/designer/rsc_node.py
+#: ../../yonder/gui/widgets/music_playlist_editor.py
+msgid "Loops"
+msgstr ""
+
+#: ../../yonder/gui/designer/rsc_node.py
+msgctxt "tips"
+msgid "0 means infinite"
+msgstr ""
+
+#: ../../yonder/gui/designer/sc_node.py
+msgid "Switch group not set"
+msgstr ""
+
+#: ../../yonder/gui/designer/sc_node.py
+#, python-brace-format
+msgid "Switch for {terminal} not set"
+msgstr ""
+
+#: ../../yonder/gui/designer/sc_node.py
+msgid "No switches connected"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/about_dialog.py
@@ -61,24 +379,6 @@ msgstr ""
 
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
 msgid "Select Audio Files"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
-#: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "filetypes"
-msgid "Audio Files (.wav, .wem)"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
-#: ../../yonder/gui/dialogs/convert_wav_dialog.py
-msgctxt "filetypes"
-msgid "Wave (.wav)"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
-msgctxt "filetypes"
-msgid "WEM (.wem)"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
@@ -129,13 +429,7 @@ msgid "Files"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
-#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
-#: ../../yonder/gui/dialogs/new_soundbank_dialog.py
-#: ../../yonder/gui/widgets/rtpc_table.py
-msgid "Name"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
+#: ../../yonder/gui/panels/node_widgets.py
 msgid "Type"
 msgstr ""
 
@@ -175,14 +469,6 @@ msgid "Random Mode"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/batch_sound_builder.py
-#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
-#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
-#: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/select_node.py
-msgid "Properties"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/batch_sound_builder.py
 msgid "Layers"
 msgstr ""
 
@@ -216,6 +502,7 @@ msgstr ""
 #: ../../yonder/gui/dialogs/edit_state_path_dialog.py
 #: ../../yonder/gui/dialogs/edit_transition_dialog.py
 #: ../../yonder/gui/dialogs/select_nodes_dialog.py
+#: ../../yonder/gui/widgets/decision_tree_editor.py
 msgctxt "button"
 msgid "Okay"
 msgstr ""
@@ -269,6 +556,11 @@ msgstr ""
 
 #: ../../yonder/gui/dialogs/convert_wav_dialog.py
 msgctxt "msg"
+msgid "Prefetch snippets are cut from the converted wems"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/convert_wav_dialog.py
+msgctxt "msg"
 msgid "Wwise exe not found"
 msgstr ""
 
@@ -278,10 +570,6 @@ msgstr ""
 
 #: ../../yonder/gui/dialogs/convert_wav_dialog.py
 msgid "Trimming silence..."
-msgstr ""
-
-#: ../../yonder/gui/dialogs/convert_wav_dialog.py
-msgid "Creating prefetch snippets..."
 msgstr ""
 
 #: ../../yonder/gui/dialogs/convert_wav_dialog.py
@@ -328,6 +616,7 @@ msgstr ""
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 #: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+#: ../../yonder/gui/widgets/transition_matrix.py
 msgid "Track "
 msgstr ""
 
@@ -371,12 +660,24 @@ msgid "Select MusicSwitchContainer first"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
+msgctxt "msg"
+msgid "No tracks added"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 #, python-brace-format
 msgid "Invalid state value {key}"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
 msgid "Location state path not specified"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
+#, python-brace-format
+msgctxt "msg"
+msgid "Branch {idx} has no regular track"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_area_bgm_dialog.py
@@ -437,13 +738,8 @@ msgid "BgmEnemyType not set"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_boss_track_dialog.py
-msgctxt "msg"
-msgid "No tracks added"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_boss_track_dialog.py
 #, python-brace-format
-msgid "Track #{idx} has intro enabled but loop_start is 0"
+msgid "Track #{idx} has intro enabled but no loop_start"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_boss_track_dialog.py
@@ -480,44 +776,10 @@ msgctxt "log"
 msgid "Type of argument {name} is not supported yet"
 msgstr ""
 
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
-msgctxt "msg"
-msgid "Name not specified"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
-msgid "Target ID not set"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
-msgctxt "msg"
-msgid "No events created"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
-msgid "Sound ID"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
-msgid "Allow arbitrary names"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
-msgid "Target node"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
-msgid "Create play action"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
-msgid "Create stop action"
-msgstr ""
-
-#: ../../yonder/gui/dialogs/create_playstop_event_dialog.py
-msgctxt "button"
-msgid "Chop chop!"
+msgid ""
+"Must follow the pattern CXXXXXXXXX, where C is one of 'acfopsmvxbiyzegd' "
+"and X is an 8 to 10 digits number'"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
@@ -530,12 +792,25 @@ msgid "ActorMixer"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+msgid "Switch Group"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
 msgid "Sounds"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
 msgctxt "button"
 msgid "Summon!"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+msgctxt "msg"
+msgid "Name not specified"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+msgid "Invalid name"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
@@ -551,6 +826,17 @@ msgstr ""
 #: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
 msgctxt "msg"
 msgid "No sounds specified"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+msgctxt "msg"
+msgid "Switch group not specified"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/create_simple_sound_dialog.py
+#, python-brace-format
+msgctxt "msg"
+msgid "No switch assigned to source #{idx}"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/edit_state_path_dialog.py
@@ -635,8 +921,150 @@ msgctxt "button"
 msgid "Yoink!"
 msgstr ""
 
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "menu"
+msgid "Add"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "menu"
+msgid "Graph"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "menu"
+msgid "Auto Layout"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "menu"
+msgid "Delete Selected"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "menu"
+msgid "Clear"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgid "Palette"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "menu"
+msgid "Templates"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "msg"
+msgid "A node cannot be linked to itself"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{source}:{output} cannot be linked to {target}:{input}"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "msg"
+msgid "Link would create a cycle"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "log"
+msgid "Created {created} and released {released} nodes"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "log"
+msgid "Could not load {node}: {error}"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+msgctxt "msg"
+msgid "There is nothing to create"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{node} is no longer part of the soundbank"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{name} is used more than once"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/graph_designer.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{node} is not a HIRCNode"
+msgstr ""
+
 #: ../../yonder/gui/dialogs/licenses_dialog.py
 msgid "Licenses"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgid "Loop points"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgid "Searching"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgid "Current"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+#, python-brace-format
+msgid "#{idx}"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+#, python-brace-format
+msgid "{len:.0f} ms"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+#: ../../yonder/gui/widgets/signal_preview.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Loop Test"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgid "Refine"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgctxt "table"
+msgid "Loop"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgctxt "table"
+msgid "Score"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgctxt "table"
+msgid "Start (ms)"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgctxt "table"
+msgid "End (ms)"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+msgctxt "table"
+msgid "Length"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/mass_transfer_dialog.py
@@ -797,9 +1225,66 @@ msgstr ""
 msgid "Onto Eternity!"
 msgstr ""
 
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Replace"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "With"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Replace in all names"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Copied"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "New name"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Status"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Paste"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgctxt "button"
+msgid "Cancel"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Not set"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Taken"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "Duplicate"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+msgid "OK"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/paste_events_dialog.py
+#, python-brace-format
+msgctxt "msg"
+msgid "{num} conflicts need to be resolved"
+msgstr ""
+
 #: ../../yonder/gui/dialogs/rename_bank_dialog.py
 #, python-brace-format
-msgid "Renaming bank to {new_id}"
+msgid "Renamed bank to {new_id}"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/rename_bank_dialog.py
@@ -809,6 +1294,11 @@ msgstr ""
 #: ../../yonder/gui/dialogs/rename_bank_dialog.py
 #: ../../yonder/gui/dialogs/rename_node_dialog.py
 msgid "Commence"
+msgstr ""
+
+#: ../../yonder/gui/dialogs/rename_node_dialog.py
+msgctxt "msg"
+msgid "ID already exists in bank"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/rename_node_dialog.py
@@ -912,7 +1402,7 @@ msgid "For unpacking and repacking soundbanks"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/settings_dialog.py
-msgid "For wonverting wav to wem"
+msgid "For converting wav to wem"
 msgstr ""
 
 #: ../../yonder/gui/dialogs/settings_dialog.py
@@ -1062,9 +1552,13 @@ msgid "RTPCs"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/section_widgets.py
+#: ../../yonder/gui/panels/section_widgets.py
 msgctxt "loading"
 msgid "loading..."
+msgstr ""
+
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "Relations"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
@@ -1080,10 +1574,6 @@ msgid "Actions"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
-msgid "RTPC"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
 msgid "Move sound file to correct location?"
 msgstr ""
 
@@ -1092,13 +1582,10 @@ msgid "Update Source Type"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/wav_player_widget.py
 msgid "Select Audio File"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/generic_input_widget.py
-#: ../../yonder/gui/widgets/wav_player_widget.py
 msgctxt "button"
 msgid "Browse"
 msgstr ""
@@ -1109,6 +1596,14 @@ msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
 msgid "Find me on ?ServerName? @managarm"
+msgstr ""
+
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "Scope"
+msgstr ""
+
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "target is bus"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
@@ -1178,63 +1673,15 @@ msgid "+ Layer"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/decision_tree_widget.py
-#: ../../yonder/gui/widgets/properties_table.py
-msgid "Value"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Create branch"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Delete branch"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Insert decision level"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Remove decision level"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Decision Tree"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgctxt "button"
-msgid "Add State Path"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "+ Add Marker"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgid "Markers"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/editable_table.py
-#, python-brace-format
-msgid "Track #{idx}"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-msgctxt "button"
-msgid "Edit on Track"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-#, python-brace-format
-msgctxt "log"
-msgid "Unknown clip automation type {type}"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
 msgid "Track has multiple sources, might not be handled correctly"
+msgstr ""
+
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "event"
+msgstr ""
+
+#: ../../yonder/gui/panels/node_widgets.py
+msgid "Clip"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
@@ -1281,10 +1728,6 @@ msgid "Weight"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
-msgid "(default)"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
 msgid "References"
 msgstr ""
 
@@ -1301,7 +1744,9 @@ msgid "Values"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
-msgid "Parameter"
+#: ../../yonder/gui/widgets/properties_table.py
+#: ../../yonder/gui/widgets/states_table.py
+msgid "Property"
 msgstr ""
 
 #: ../../yonder/gui/panels/node_widgets.py
@@ -1325,32 +1770,93 @@ msgstr ""
 msgid "Show empty switches"
 msgstr ""
 
+#: ../../yonder/gui/panels/section_widgets.py
+msgid "See Events tab"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+msgid "+ Add Bank"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+msgid "Entries"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+msgctxt "table"
+msgid "Bank ID"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+msgctxt "table"
+msgid "Name"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+msgid "Transitions"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+#: ../../yonder/gui/widgets/states_table.py
+msgid "State Groups"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+msgid "Switch Groups"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+msgid "Ramping Params"
+msgstr ""
+
+#: ../../yonder/gui/panels/section_widgets.py
+msgid "Textures"
+msgstr ""
+
 #: ../../yonder/gui/widgets/attenuation_plot.py
 msgid "Reset"
 msgstr ""
 
-#: ../../yonder/gui/widgets/decision_tree_widget.py
-msgid "Delete layer"
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgid "How closely a state path has to match"
 msgstr ""
 
-#: ../../yonder/gui/widgets/decision_tree_widget.py
-msgid "New Argument"
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgctxt "button"
+msgid "+ Decision"
 msgstr ""
 
-#: ../../yonder/gui/widgets/decision_tree_widget.py
-msgid "Add child"
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgctxt "button"
+msgid "+ Branch"
 msgstr ""
 
-#: ../../yonder/gui/widgets/decision_tree_widget.py
-msgid "Delete"
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgid "No decisions yet"
 msgstr ""
 
-#: ../../yonder/gui/widgets/decision_tree_widget.py
-msgid "Delete this node and all of its children?"
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgid "Pick Decision"
 msgstr ""
 
-#: ../../yonder/gui/widgets/decision_tree_widget.py
-msgid "Delete node"
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgid "State group"
+msgstr ""
+
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgid "Create branch"
+msgstr ""
+
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgid "Delete branch"
+msgstr ""
+
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgid "Insert decision level"
+msgstr ""
+
+#: ../../yonder/gui/widgets/decision_tree_editor.py
+msgid "Remove decision level"
 msgstr ""
 
 #: ../../yonder/gui/widgets/editable_table.py
@@ -1367,6 +1873,12 @@ msgid "+ Add Files"
 msgstr ""
 
 #: ../../yonder/gui/widgets/editable_table.py
+#: ../../yonder/gui/widgets/marker_editor.py
+#, python-brace-format
+msgid "Track #{idx}"
+msgstr ""
+
+#: ../../yonder/gui/widgets/editable_table.py
 msgid "Select Audio"
 msgstr ""
 
@@ -1377,10 +1889,6 @@ msgstr ""
 
 #: ../../yonder/gui/widgets/editable_table.py
 msgid "+ Add Node"
-msgstr ""
-
-#: ../../yonder/gui/widgets/equalizer_widget.py
-msgid "Custom"
 msgstr ""
 
 #: ../../yonder/gui/widgets/flags_widget.py
@@ -1415,13 +1923,69 @@ msgstr ""
 msgid "Buy me a ko-fi?"
 msgstr ""
 
-#: ../../yonder/gui/widgets/properties_table.py
-#: ../../yonder/gui/widgets/states_table.py
-msgid "Property"
+#: ../../yonder/gui/widgets/marker_editor.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Position (ms)"
 msgstr ""
 
-#: ../../yonder/gui/widgets/properties_table.py
-msgid "+ Add Property"
+#: ../../yonder/gui/widgets/marker_editor.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Marker"
+msgstr ""
+
+#: ../../yonder/gui/widgets/marker_editor.py
+msgid "+ Add Marker"
+msgstr ""
+
+#: ../../yonder/gui/widgets/marker_editor.py
+msgid "Segment has no tracks"
+msgstr ""
+
+#: ../../yonder/gui/widgets/marker_editor.py
+msgctxt "button"
+msgid "Edit on Track"
+msgstr ""
+
+#: ../../yonder/gui/widgets/marker_editor.py
+msgid "Place the loop markers on the track's waveform"
+msgstr ""
+
+#: ../../yonder/gui/widgets/marker_editor.py
+#, python-brace-format
+msgctxt "log"
+msgid "A marker with ID {mid} already exists"
+msgstr ""
+
+#: ../../yonder/gui/widgets/marker_editor.py
+#, python-brace-format
+msgctxt "log"
+msgid "{track} has no sources"
+msgstr ""
+
+#: ../../yonder/gui/widgets/marker_editor.py
+#, python-brace-format
+msgctxt "log"
+msgid "No sound file found for {track}"
+msgstr ""
+
+#: ../../yonder/gui/widgets/music_playlist_editor.py
+msgid "Mode"
+msgstr ""
+
+#: ../../yonder/gui/widgets/music_playlist_editor.py
+msgid "Weight"
+msgstr ""
+
+#: ../../yonder/gui/widgets/music_playlist_editor.py
+msgid "Add Child"
+msgstr ""
+
+#: ../../yonder/gui/widgets/music_playlist_editor.py
+msgid "Add Sibling"
+msgstr ""
+
+#: ../../yonder/gui/widgets/music_playlist_editor.py
+msgid "Delete"
 msgstr ""
 
 #: ../../yonder/gui/widgets/properties_table.py
@@ -1460,49 +2024,6 @@ msgstr ""
 msgid "+ Add RTPC"
 msgstr ""
 
-#: ../../yonder/gui/widgets/section_widgets.py
-msgid "See Events tab"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-msgid "+ Add Bank"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-msgid "Entries"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-msgctxt "table"
-msgid "Bank ID"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-msgctxt "table"
-msgid "Name"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-msgid "Transitions"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-#: ../../yonder/gui/widgets/states_table.py
-msgid "State Groups"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-msgid "Switch Groups"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-msgid "Ramping Params"
-msgstr ""
-
-#: ../../yonder/gui/widgets/section_widgets.py
-msgid "Textures"
-msgstr ""
-
 #: ../../yonder/gui/widgets/select_node.py
 msgid "States:"
 msgstr ""
@@ -1514,6 +2035,54 @@ msgstr ""
 
 #: ../../yonder/gui/widgets/select_node.py
 msgid "Create New"
+msgstr ""
+
+#: ../../yonder/gui/widgets/signal_preview.py
+#: ../../yonder/gui/widgets/track_arranger.py
+#, python-brace-format
+msgctxt "log"
+msgid "Error reading file: {exc}"
+msgstr ""
+
+#: ../../yonder/gui/widgets/signal_preview.py
+#, python-brace-format
+msgctxt "plot"
+msgid "Ch{idx}"
+msgstr ""
+
+#: ../../yonder/gui/widgets/signal_preview.py
+#: ../../yonder/gui/widgets/track_arranger.py
+#, python-brace-format
+msgid "{len:.03f} s"
+msgstr ""
+
+#: ../../yonder/gui/widgets/signal_preview.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "marker"
+msgid "pos"
+msgstr ""
+
+#: ../../yonder/gui/widgets/signal_preview.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "button"
+msgid "Markers"
+msgstr ""
+
+#: ../../yonder/gui/widgets/signal_preview.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "marker"
+msgid "begin_trim"
+msgstr ""
+
+#: ../../yonder/gui/widgets/signal_preview.py
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "marker"
+msgid "end_trim"
+msgstr ""
+
+#: ../../yonder/gui/widgets/signal_preview.py
+msgctxt "button"
+msgid "Edit Markers"
 msgstr ""
 
 #: ../../yonder/gui/widgets/states_table.py
@@ -1541,9 +2110,7 @@ msgid "+ State Group"
 msgstr ""
 
 #: ../../yonder/gui/widgets/states_table.py
-msgid ""
-"States refer to properties by index.\n"
-"Update affected states?"
+msgid "Remove the property's values from affected states?"
 msgstr ""
 
 #: ../../yonder/gui/widgets/states_table.py
@@ -1571,19 +2138,148 @@ msgid "State Group"
 msgstr ""
 
 #: ../../yonder/gui/widgets/states_table.py
-msgid "Default"
-msgstr ""
-
-#: ../../yonder/gui/widgets/states_table.py
-msgid "State"
-msgstr ""
-
-#: ../../yonder/gui/widgets/states_table.py
 msgid "(state node not found)"
 msgstr ""
 
 #: ../../yonder/gui/widgets/states_table.py
 msgid "State Value"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "<empty>"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+#, python-brace-format
+msgctxt "msg"
+msgid "Audio {file} not found"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "track"
+msgid "disabled"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+#, python-brace-format
+msgctxt "track"
+msgid "{name}: {value:.1f} {unit}"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "log"
+msgid "No audio to play"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "log"
+msgid "No audio to search for loop points"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+#, python-brace-format
+msgid "| {name}: {pos}"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "track"
+msgid "Mute"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "track"
+msgid "Minimize"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "markers"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "marker"
+msgid "L0"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "marker"
+msgid "L1"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "marker"
+msgid "loop_start"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "marker"
+msgid "loop_end"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+#, python-brace-format
+msgctxt "marker"
+msgid "m{idx}"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "time"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "amp"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+#, python-brace-format
+msgid "{dur:.3f} s"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "track"
+msgid "Enabled"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "track"
+msgid "Offset (ms)"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "track"
+msgid "Offset (s)"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Find loop points"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Trim silence"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "button"
+msgid "Add track"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "button"
+msgid "Remove track"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgid "Position (s)"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+msgctxt "button"
+msgid "+ Add Marker"
+msgstr ""
+
+#: ../../yonder/gui/widgets/track_arranger.py
+#, python-brace-format
+msgctxt "marker"
+msgid "Marker {idx}"
 msgstr ""
 
 #: ../../yonder/gui/widgets/transition_matrix.py
@@ -1609,132 +2305,6 @@ msgstr ""
 #: ../../yonder/gui/widgets/transition_matrix.py
 #, python-brace-format
 msgid "Sync type: {sync_type}"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-#, python-brace-format
-msgctxt "log"
-msgid "Audio {file} is not a file"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-#, python-brace-format
-msgctxt "log"
-msgid "Converting {file} to wav for playback"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-#, python-brace-format
-msgctxt "log"
-msgid "Audio {file} is not a wav or wem file"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-#, python-brace-format
-msgctxt "msg"
-msgid "Audio {file} not found"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-#, python-brace-format
-msgctxt "log"
-msgid "Error reading file: {exc}"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "markers"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "marker"
-msgid "L0"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "marker"
-msgid "L1"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "marker"
-msgid "T0"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "marker"
-msgid "T1"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-#, python-brace-format
-msgctxt "marker"
-msgid "m{idx}"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "amp"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "time"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "marker"
-msgid "loop_start"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "marker"
-msgid "loop_end"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "marker"
-msgid "begin_trim"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "marker"
-msgid "end_trim"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "Manual playback adjustments"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "Volume (dB)"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "Lowpass (Hz)"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "Highpass (Hz)"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "Pitch (cents)"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "Loop"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgid "Test"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "button"
-msgid "Markers"
-msgstr ""
-
-#: ../../yonder/gui/widgets/wav_player_widget.py
-msgctxt "button"
-msgid "Edit"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
@@ -1782,8 +2352,12 @@ msgctxt "menu"
 msgid "Bank"
 msgstr ""
 
+#: ../../yonder/gui/yonder.py
+msgid "Paste Clipboard"
+msgstr ""
+
 #: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/section_widgets.py ../../yonder/gui/yonder.py
+#: ../../yonder/gui/panels/section_widgets.py ../../yonder/gui/yonder.py
 msgid "Rename"
 msgstr ""
 
@@ -1809,22 +2383,17 @@ msgstr ""
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
+msgid "Clear Events"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+msgctxt "menu"
 msgid "Delete unused wems"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
 msgid "Create"
-msgstr ""
-
-#: ../../yonder/gui/yonder.py
-msgctxt "menu"
-msgid "Isolated Node"
-msgstr ""
-
-#: ../../yonder/gui/yonder.py
-msgctxt "menu"
-msgid "Play/Stop Event"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
@@ -1849,7 +2418,17 @@ msgstr ""
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
+msgid "Isolated Node"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+msgctxt "menu"
 msgid "Replace Music"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+msgctxt "menu"
+msgid "Graph Designer"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
@@ -2012,7 +2591,10 @@ msgstr ""
 msgid "Section"
 msgstr ""
 
-#: ../../yonder/gui/dialogs/edit_markers_dialog.py ../../yonder/gui/yonder.py
+#: ../../yonder/gui/dialogs/edit_markers_dialog.py
+#: ../../yonder/gui/dialogs/graph_designer.py
+#: ../../yonder/gui/dialogs/loop_point_candidates_dialog.py
+#: ../../yonder/gui/yonder.py
 msgctxt "button"
 msgid "Apply"
 msgstr ""
@@ -2043,6 +2625,11 @@ msgstr ""
 
 #: ../../yonder/gui/yonder.py
 msgid "As right side"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+msgctxt "menu"
+msgid "Open in Graph Designer"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
@@ -2292,6 +2879,12 @@ msgstr ""
 msgid "Working..."
 msgstr ""
 
+#: ../../yonder/gui/yonder.py
+#, python-brace-format
+msgctxt "log"
+msgid "Deleted {num} nodes"
+msgstr ""
+
 #: ../../yonder/gui/dialogs/compare_nodes_dialog.py ../../yonder/gui/yonder.py
 #, python-brace-format
 msgid "Copied node {node} to clipboard"
@@ -2320,28 +2913,12 @@ msgstr ""
 
 #: ../../yonder/gui/yonder.py
 #, python-brace-format
-msgid "Moved {node} to new parent {parent}"
-msgstr ""
-
-#: ../../yonder/gui/yonder.py
-msgid "Delete related play/stop events?"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/decision_tree_widget.py ../../yonder/gui/yonder.py
-msgid "Yes"
-msgstr ""
-
-#: ../../yonder/gui/panels/node_widgets.py
-#: ../../yonder/gui/widgets/decision_tree_widget.py
-#: ../../yonder/gui/widgets/states_table.py ../../yonder/gui/yonder.py
-msgid "No"
+msgid "Pasted {node} and {num} descendants"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
 #, python-brace-format
-msgctxt "log"
-msgid "Deleted {node}"
+msgid "Moved {node} to new parent {parent}"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
@@ -2352,13 +2929,26 @@ msgstr ""
 #: ../../yonder/gui/yonder.py
 #, python-brace-format
 msgctxt "log"
-msgid "Created node {node}"
+msgid "Deleted {node}"
+msgstr ""
+
+#: ../../yonder/gui/yonder.py
+msgid "Delete related play/stop events?"
+msgstr ""
+
+#: ../../yonder/gui/panels/node_widgets.py ../../yonder/gui/yonder.py
+msgid "Yes"
+msgstr ""
+
+#: ../../yonder/gui/panels/node_widgets.py
+#: ../../yonder/gui/widgets/states_table.py ../../yonder/gui/yonder.py
+msgid "No"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py
 #, python-brace-format
 msgctxt "log"
-msgid "Created new event {node}"
+msgid "Created node {node}"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py

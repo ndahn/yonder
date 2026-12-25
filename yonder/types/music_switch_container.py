@@ -24,7 +24,9 @@ from .mixins import PropertyMixin, RtpcMixin, StateMixin, DecisionTreeMixin
 
 
 @dataclass(repr=False, eq=False)
-class MusicSwitchContainer(DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMixin, HIRCNode):
+class MusicSwitchContainer(
+    DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMixin, HIRCNode
+):
     body_type: ClassVar[int] = 12
     music_trans_node_params: MusicTransNodeParams = field(
         default_factory=MusicTransNodeParams
@@ -41,14 +43,14 @@ class MusicSwitchContainer(DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMix
     def new(
         cls,
         nid: Hash,
-        arguments: list[tuple[Hash, GroupType]],
+        arguments: list[tuple[Hash, GroupType]] = None,
         branches: list[tuple[list[Hash], int]] = None,
         props: dict[PropID, float] = None,
         parent: int | HIRCNode = 0,
     ) -> MusicSwitchContainer:
         obj = cls(nid)
 
-        for arg, group_type in arguments:
+        for arg, group_type in arguments or []:
             obj.insert_argument(-1, arg, group_type)
 
         if branches:
@@ -140,6 +142,8 @@ class MusicSwitchContainer(DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMix
                 f"{self}: found mismatch between group_types and arguments"
             )
 
+        self.update_tree_size()
+
         def delve(branch: DecisionTreeNode, path: list) -> None:
             if len(path) == len(self.arguments) and branch.children:
                 raise ValueError(
@@ -172,7 +176,8 @@ class MusicSwitchContainer(DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMix
         return ret
 
     def _build_pyo(self, my_pyo: PlaybackState) -> pyo.InputFader:
-        fader = pyo.InputFader(pyo.Sig(0))
+        # Faders have as many channels as their first input
+        fader = pyo.InputFader(pyo.Sig([0, 0]))
         my_pyo.cache["fader"] = fader
         return pyo.Sig(fader)
 
@@ -193,12 +198,16 @@ class MusicSwitchContainer(DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMix
         fader: pyo.InputFader = my_pyo.cache["fader"]
 
         values = [ctx.states.get(arg.group_id, 0) for arg in self.arguments]
-        selected = self.select_child(values)
+        try:
+            selected = self.select_child(values)
+        except ValueError:
+            # Wwise plays nothing if no path matches the current states
+            selected = None
         node = ctx.bank.get(selected.node_id) if selected else None
         prev_node = ctx.bank.get(my_pyo.cache.get("prev_node", -1))
 
         if node == prev_node:
-            super().update_playback(ctx)
+            self._update_children(ctx)
             return
 
         rule = self.music_trans_node_params.get_transition_rule(prev_node, node)
@@ -223,4 +232,4 @@ class MusicSwitchContainer(DecisionTreeMixin, StateMixin, RtpcMixin, PropertyMix
 
         my_pyo.cache["prev_node"] = node.id if node else -1
 
-        super().update_playback(ctx)
+        self._update_children(ctx)

@@ -25,12 +25,19 @@ class Soundbank:
     def create_empty_soundbank(
         cls, bnk_dir: Path | str, name: str, save: bool = True
     ) -> Soundbank:
+        bnk_dir = Path(bnk_dir)
         if not bnk_dir.is_dir():
             raise ValueError(f"{bnk_dir} is not a directory")
 
         bnk_data = json.loads(resource_data("empty_soundbank.json"))
         bnk = cls.from_dict(bnk_dir / "soundbank.json", bnk_data)
         bnk.bkhd.bank_id = calc_hash(name)
+
+        # The template's own actor mixers are named after the bank, so that banks
+        # created from it don't share them
+        for node in list(bnk.hirc.objects):
+            if node.name and node.name.startswith("yonder_"):
+                bnk.rename_node(node, name + node.name.removeprefix("yonder"))
 
         if save:
             bnk.save(backup=False)
@@ -119,18 +126,13 @@ class Soundbank:
     @property
     def name(self) -> str:
         name = self.bkhd.bank_name
+
         if not name:
-            h = calc_hash(self.bnk_dir.name)
-            if h == self.bank_id:
-                return self.bnk_dir.name
-        
+            name = self.bnk_dir.name
+            if calc_hash(name) != self.bank_id:
+                logger.warning("Bank folder name does not match bank_id")
+
         return name
-
-    def get_name(self, default: str = None) -> str:
-        if default is None:
-            default = f"#{self.bank_id}"
-
-        return self.bkhd.get_bank_name(default)
 
     def rename_bank(self, new_id: str | int, rename_dir: bool) -> None:
         old_id = self.bank_id
@@ -183,7 +185,7 @@ class Soundbank:
 
         This function will only add sounds, never remove them.
 
-        Note that for PrefetchStreaming the passed in wem should be the *full* sound and that the prefetch snippet will not be created automatically. To add a prefetch snippet, use [[yonder.wem.create_prefetch_snippet]] and add it with source type Embedded.
+        Note that for PrefetchStreaming the passed in wem should be the *full* sound and that the prefetch snippet will not be created automatically. To add a prefetch snippet, use [[yonder.wem.create_prefetch_wem]] and add it with source type Embedded.
 
         Parameters
         ----------
@@ -263,9 +265,13 @@ class Soundbank:
         return max(candidates, key=lambda f: f.stat().st_size, default=None)
 
     def delete_unused_wems(self) -> None:
-        used = set(self.sound_sources())
+        used = {source_id for source_id, _ in self.sound_sources()}
         removed = []
         for f in self.wems():
+            # Wems are named after their source ID, leave anything else alone
+            if not f.stem.isdigit():
+                continue
+
             wem = int(f.stem)
             if wem not in used:
                 removed.append(wem)
@@ -295,8 +301,10 @@ class Soundbank:
         else:
             backup = False
 
+        # Serialize first, so a failure doesn't leave behind an empty file
+        data = self.to_dict()
         with path.open("w") as f:
-            json.dump(self.to_dict(), f, indent=2)
+            json.dump(data, f, indent=2)
 
         if backup:
             logger.info(f"Saved {self} to {path}, a backup was created")
@@ -306,13 +314,16 @@ class Soundbank:
     def copy_to(
         self, folder: Path | str, update_bnk_path: bool = True, backup: bool = True
     ) -> None:
+        folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         new_bnk_dir = folder / self.name
 
         if backup and new_bnk_dir.is_dir():
-            shutil.copy(new_bnk_dir, str(new_bnk_dir) + ".bak")
+            backup_dir = new_bnk_dir.parent / (new_bnk_dir.name + ".bak")
+            shutil.rmtree(backup_dir, ignore_errors=True)
+            new_bnk_dir.rename(backup_dir)
 
-        shutil.copytree(self.bnk_dir, new_bnk_dir)
+        shutil.copytree(self.bnk_dir, new_bnk_dir, dirs_exist_ok=True)
         with (new_bnk_dir / "soundbank.json").open("w") as f:
             json.dump(self.to_dict(), f, indent=2)
 
@@ -345,26 +356,28 @@ class Soundbank:
         if not isinstance(node, HIRCNode):
             node = self[node]
 
-        if isinstance(new_id, str):
-            new_id = calc_hash(new_id)
-
-        if new_id in self:
-            raise ValueError(f"Hash {new_id} already exists in bank")
+        new_hash = calc_hash(new_id)
+        if new_hash in self:
+            raise ValueError(f"Hash {new_hash} already exists in bank")
 
         old_id = node.id
-        node.id = new_id
+        if isinstance(new_id, str) and not new_id.startswith("#"):
+            # Keep the name, calc_hash only records it in some cases
+            node.name = new_id
+        else:
+            node.id = new_hash
 
         for parent_id in self.tree.predecessors(old_id):
             parent = self[parent_id]
             for path, ref in parent.get_references():
                 if ref == old_id:
-                    parent.set_value(path, new_id)
+                    parent.set_value(path, new_hash)
 
         if hasattr(node, "children"):
             for child_id in node.children:
                 child = self.get(child_id)
                 if child and hasattr(child, "parent"):
-                    child.parent = new_id
+                    child.parent = new_hash
 
         self._regenerate_index_table()
 
@@ -389,26 +402,29 @@ class Soundbank:
 
         # TODO use the tree instead!
         # Search for any nodes referencing the deleted nodes and clear those references
+        abandoned = set(abandoned)
         for node in self.hirc.objects:
+            # detach also takes care of related data like playlists
             if hasattr(node, "detach"):
                 for ref in abandoned:
                     node.detach(ref)
-            else:
-                for path, ref in node.get_references():
-                    if ref not in abandoned:
-                        continue
 
-                    # Remove reference from an array
-                    parts = path.rsplit("/", maxsplit=1)
-                    if ":" in parts[-1]:
-                        key, _ = path.rsplit(":", maxsplit=1)
-                        parent_value: list[int] = node[key]
-                        # Luckily the X_count fields don't matter to rewwise,
-                        # otherwise we'd have to update them here, too
-                        parent_value.remove(ref)
-                    else:
-                        # Unset reference field
-                        node[path] = 0
+            # Clear references detach doesn't know about (properties, busses, ...)
+            for path, ref in node.get_references():
+                if ref not in abandoned:
+                    continue
+
+                # Remove reference from an array
+                parts = path.rsplit("/", maxsplit=1)
+                if ":" in parts[-1]:
+                    key, _ = path.rsplit(":", maxsplit=1)
+                    parent_value: list[int] = node[key]
+                    # Luckily the X_count fields don't matter to rewwise,
+                    # otherwise we'd have to update them here, too
+                    parent_value.remove(ref)
+                else:
+                    # Unset reference field, property values are floats
+                    node[path] = type(node[path])(0)
 
         self._regenerate_index_table()
 
@@ -482,6 +498,25 @@ class Soundbank:
 
         return default
 
+    def move_node(self, node: HIRCNode, new_parent: HIRCNode) -> None:
+        """Attach a node to a new parent and detach it from its previous one."""
+        if not hasattr(new_parent, "children"):
+            raise ValueError(f"{new_parent} cannot have children")
+
+        # Attaching changes the parent
+        old_parent = self.get_parent(node)
+
+        if hasattr(new_parent, "attach"):
+            new_parent.attach(node)
+        else:
+            new_parent.children.add(node.id)
+
+        if old_parent and old_parent is not new_parent:
+            if hasattr(old_parent, "detach"):
+                old_parent.detach(node.id)
+            elif hasattr(old_parent, "children"):
+                old_parent.children.remove(node.id, missing_ok=True)
+
     def get_parent_chain(self, entrypoint: HIRCNode) -> list[int]:
         """Go up in the HIRC from the specified entrypoint and collect all node IDs along the way until we reach the top."""
         if not hasattr(entrypoint, "parent"):
@@ -516,26 +551,38 @@ class Soundbank:
         return upchain
 
     def query(
-        self, query: str = None, node_type: str | type = None
+        self,
+        query: str = None,
+        node_type: str | type = None,
+        start_from: int | HIRCNode = None,
     ) -> Generator[HIRCNode, None, None]:
+        if start_from:
+            nodes = [self[n] for n in self.get_subtree(start_from).nodes]
+        else:
+            nodes = self.hirc.objects
+
         if node_type:
             if isinstance(node_type, type):
                 node_type = node_type.__name__
 
             node_type = node_type.lower()
-            candidates = [
-                n for n in self.hirc.objects if n.type_name.lower() == node_type
-            ]
+            candidates = [n for n in nodes if n.type_name.lower() == node_type]
         else:
-            candidates = self.hirc.objects
+            candidates = nodes
 
         if query:
             yield from query_nodes(candidates, query)
         else:
             yield from candidates
 
-    def query_one(self, query: str, default: Any = None) -> HIRCNode:
-        return next(self.query(query), default)
+    def query_one(
+        self,
+        query: str,
+        node_type: str | type = None,
+        start_from: int | HIRCNode = None,
+        default: Any = None,
+    ) -> HIRCNode:
+        return next(self.query(query, node_type, start_from), default)
 
     def find_orphans(self) -> list[HIRCNode]:
         from yonder.types import (
@@ -609,20 +656,21 @@ class Soundbank:
         # Not an event or action, go up the chain until we find the root
         root = node
         while True:
-            parent_ids = list(self.tree.predecessors(root.id))
-            if not parent_ids:
+            parents = list(
+                filter(
+                    lambda x: x and not isinstance(x, (Event, Action)),
+                    (self.get(pid) for pid in self.tree.predecessors(root.id)),
+                )
+            )
+            if not parents:
                 return root
 
-            for pid in parent_ids:
-                parent_node = self.get(pid)
-                if not parent_node:
+            for parent_node in parents:
+                if isinstance(parent_node, ActorMixer):
                     return root
 
-                if parent_node and isinstance(parent_node, ActorMixer):
-                    return root
-
-                if not isinstance(parent_node, (Event, Action)):
-                    root = parent_node
+                root = parent_node
+                break
 
     def find_events(
         self, action_type: ActionType = ActionType.Play
@@ -678,6 +726,8 @@ class Soundbank:
             ActionType.StopE,
         ),
     ) -> list[Event]:
+        from yonder.types import Event
+
         if not isinstance(node, HIRCNode):
             node = self[node]
 
@@ -693,7 +743,10 @@ class Soundbank:
 
         related = []
 
-        for evt in self._src_bnk.find_events_for(target_id):
+        for evt in self.find_events_for(target_id):
+            if evt is node:
+                continue
+
             play_actions = evt.get_action_nodes(self, ActionType.Play)
 
             if play_actions:
@@ -702,19 +755,19 @@ class Soundbank:
                         # Explicitly plays our target_id, should be included
                         break
                 else:
-                    if evt.has_action_type(
-                        self, ActionType.StopEO, ActionType.StopE
-                    ):
+                    if evt.has_action_type(self, ActionType.StopEO, ActionType.StopE):
                         # Has a play action targeting a different node, don't include it
                         continue
 
-                related.append(evt)
-        
+            related.append(evt)
+
         return related
 
     def solve(self) -> None:
         from yonder.types import Action, Event
 
+        # Edits like moving nodes don't update the tree
+        self.regenerate_tree()
         g = self.tree
         objects = []
 
@@ -722,7 +775,6 @@ class Soundbank:
             logger.warning("HIRC is not acyclic")
 
         # These will be appended at the very end
-        late_nodes: list[HIRCNode] = []
         events: list[Event] = []
         actions: list[Action] = []
 
@@ -887,7 +939,7 @@ class Soundbank:
         for node in self:
             on = other.get(node.id)
             if on:
-                if type(on) != type(node) or soft and on.json() != node.json():
+                if type(on) is not type(node) or soft and on.json() != node.json():
                     conflicts.append((node.id, type(node), type(on)))
 
         return conflicts

@@ -1,5 +1,5 @@
 __author__ = "Nikolas Dahn"
-__version__ = "2.0.4"
+__version__ = "2.2.0"
 
 # suppress pyo warning about wxpython
 import os

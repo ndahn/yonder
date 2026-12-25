@@ -4,6 +4,8 @@ import colorsys
 from functools import cache
 from dearpygui import dearpygui as dpg
 
+from yonder.types import HIRCNode
+
 
 class RGBA(tuple):
     def __new__(
@@ -134,6 +136,7 @@ muted_sky = RGBA(48, 70, 100, 255)
 
 type_colors = {}
 
+
 class themes:
     notification_frame = None
     item_default = None
@@ -148,6 +151,7 @@ class themes:
     plot_blue = None
     plot_red = None
     plot_fit_padding = None
+    node_editor = None
 
     @cache
     @staticmethod
@@ -177,11 +181,27 @@ class themes:
 
     @cache
     @staticmethod
+    def make_series_theme(color: RGBA, item_type: int = dpg.mvLineSeries) -> str:
+        with dpg.theme() as theme:
+            with dpg.theme_component(item_type):
+                dpg.add_theme_color(
+                    dpg.mvPlotCol_Line, color, category=dpg.mvThemeCat_Plots
+                )
+                dpg.add_theme_color(
+                    dpg.mvPlotCol_Fill, color, category=dpg.mvThemeCat_Plots
+                )
+
+        return theme
+
+    @cache
+    @staticmethod
     def make_link_theme(alignment: float = 0, color: RGBA = light_blue) -> str:
         with dpg.theme() as theme:
             with dpg.theme_component(0):
                 dpg.add_theme_style(
-                    dpg.mvStyleVar_ButtonTextAlign, alignment, category=dpg.mvThemeCat_Core
+                    dpg.mvStyleVar_ButtonTextAlign,
+                    alignment,
+                    category=dpg.mvThemeCat_Core,
                 )
                 dpg.add_theme_style(
                     dpg.mvStyleVar_CellPadding, 1, 1, category=dpg.mvThemeCat_Core
@@ -432,11 +452,16 @@ def init_themes():
                 dpg.mvPlotStyleVar_FitPadding, 0.2, 0.2, category=dpg.mvThemeCat_Plots
             )
 
-    from yonder.types.hirc_node import HIRCNode
-
-    colorgen = HighContrastColorGenerator(0.5, hue_step=0.2573, saturation=0.52)
-    for tp in HIRCNode.__subclasses__():
-        type_colors[tp.__name__] = colorgen()
+    with dpg.theme() as themes.node_editor:
+        with dpg.theme_component(dpg.mvAll):
+            dpg.add_theme_color(
+                dpg.mvNodeCol_GridBackground,
+                (0, 0, 0, 0),
+                category=dpg.mvThemeCat_Nodes,
+            )
+            dpg.add_theme_color(
+                dpg.mvNodeCol_GridLine, (0, 0, 0, 64), category=dpg.mvThemeCat_Nodes
+            )
 
 
 class HighContrastColorGenerator:
@@ -481,3 +506,8 @@ class HighContrastColorGenerator:
             return self.cache[key]
 
         return next(self)
+
+
+_colorgen = HighContrastColorGenerator(0.5, hue_step=0.2573, saturation=0.52)
+for tp in HIRCNode.__subclasses__():
+    type_colors[tp.__name__] = _colorgen()

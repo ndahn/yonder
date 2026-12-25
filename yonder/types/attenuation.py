@@ -41,9 +41,10 @@ class Attenuation(RtpcMixin, HIRCNode):
 
         return cls(
             nid,
-            curves_to_use=curves_to_use or (-1,) * 7,
+            curves_to_use=list(curves_to_use) if curves_to_use else [NO_CURVE] * 7,
             curves=curves or [],
-            is_cone_enabled=bool(cone_params),
+            # NOTE an int, not a bool
+            is_cone_enabled=1 if cone_params else 0,
             cone_params=cone_params or ConeParams(),
         )
 

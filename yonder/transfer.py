@@ -84,8 +84,13 @@ def copy_node_structure(
     dst_bnk.add_nodes(*transfer_nodes)
 
     if parent_override:
-        if hasattr(entrypoint, "parent"):
-            entrypoint.parent = parent_override
+        # Only the copy is moved, the source bank stays untouched
+        copied = dst_bnk.get(entrypoint.id)
+        if copied is not None and hasattr(copied, "parent"):
+            copied.parent = parent_override
+            new_parent = dst_bnk.get(copied.parent)
+            if new_parent is not None and hasattr(new_parent, "children"):
+                new_parent.children.add(copied.id)
         else:
             logger.warning(f"Parent override is set, but {entrypoint} has no parent")
     else:
@@ -179,9 +184,9 @@ def copy_wwise_events(
 
         # Collect the structures attached to each action
         for action_id in evt.actions:
-            action: Action = src_bnk[action_id]
+            # The copy's bank id was translated from src_bnk to dst_bnk
+            action: Action = dst_bnk[action_id]
 
-            # NOTE action_bnk_id will already be translated from src_bnk to dst_bnk
             bnk_id = getattr(action.params, "bank_id", None)
             if bnk_id not in (None, 0, dst_bnk.bank_id):
                 logger.info(
@@ -210,47 +215,6 @@ def copy_wwise_events(
     severity = dst_bnk.verify()
     if severity > 0:
         logger.warning(" - some issues were found in your soundbank. Check the log!")
-    else:
-        logger.info(" - seems surprisingly fine :o\n")
-
-    # Copy WEMs
-    copy_wems(src_bnk, dst_bnk, wems)
-
-    # Yay!
-    logger.info("Done. Yay!")
-
-
-def copy_structures_with_new_events(
-    src_bnk: Soundbank,
-    dst_bnk: Soundbank,
-    nodes: dict[HIRCNode, str],
-) -> None:
-    wems = []
-
-    for entrypoint, wwise_dst in nodes.items():
-        play_event = Event.new(f"Play_{wwise_dst}")
-        play_action = Action.new_play_action(
-            dst_bnk.new_id(), f"Stop_{wwise_dst}", bank_id=dst_bnk.id
-        )
-        play_action.external_id = entrypoint.id
-        play_event.add_action(play_action)
-
-        stop_event = Event.new(f"Stop_{wwise_dst}")
-        stop_action = Action.new_stop_action(dst_bnk.new_id(), f"Stop_{wwise_dst}")
-        stop_action.external_id = entrypoint.id
-        stop_event.add_action(stop_action)
-
-        dst_bnk.add_nodes(play_event, play_action, stop_event, stop_action)
-        new_wems = copy_node_structure(src_bnk, dst_bnk, entrypoint)
-        wems.extend(new_wems)
-
-    # Verify
-    logger.info("\nVerifying soundbank...")
-    dst_bnk.solve()
-    issues = dst_bnk.verify()
-    if issues:
-        for issue in issues:
-            logger.warning(f" - {issue}")
     else:
         logger.info(" - seems surprisingly fine :o\n")
 

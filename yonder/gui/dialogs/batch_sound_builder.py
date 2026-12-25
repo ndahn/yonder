@@ -154,6 +154,22 @@ class create_batch_sound_builder_dialog(DpgItem):
         g.name = name
         self._w_groups.refresh()
 
+    def _on_group_removed(self, idx: int) -> None:
+        del self._groups[idx]
+
+        if not self._groups:
+            # The editor always needs a group to work on
+            group = BatchGroup(self._new_group_name())
+            self._groups.append(group)
+            self._w_groups.append(group)
+
+        selected = self._selected_group
+        if idx < selected or selected >= len(self._groups):
+            selected -= 1
+
+        self.select_group(selected)
+        self._w_groups.select(selected)
+
     def _on_track_added(self, track: Path) -> None:
         g = self._groups[self._selected_group]
         g.soundfiles.append(track)
@@ -161,15 +177,23 @@ class create_batch_sound_builder_dialog(DpgItem):
         self._w_groups.refresh()
         self._refresh_layers_table()
 
-    def _on_track_removed(self, idx: int) -> None:
+    def _on_track_removed(self, idx: int, path: Path) -> None:
         g = self._groups[self._selected_group]
+        if path is None:
+            # The table was cleared
+            g.soundfiles.clear()
+            g.layers.clear()
+            self._w_groups.refresh()
+            self._refresh_layers_table()
+            return
+
         del g.soundfiles[idx]
         del g.layers[idx]
 
-        # Condense
-        for i, layer in enumerate(g.layers):
-            if layer >= idx:
-                g.layers[i] = layer - 1
+        # Condense the remaining layer ids to 0..n-1. Sounds may share a layer,
+        # so the ids are unrelated to the index of the removed sound.
+        layer_ids = {layer: i for i, layer in enumerate(sorted(set(g.layers)))}
+        g.layers = [layer_ids[layer] for layer in g.layers]
 
         self._w_groups.refresh()
         self._refresh_layers_table()
@@ -482,7 +506,7 @@ class create_batch_sound_builder_dialog(DpgItem):
                             self._group_to_row,
                             new_item=lambda cb: cb(BatchGroup(self._new_group_name())),
                             on_add=lambda s, a, u: self._groups.append(a[1]),
-                            on_remove=lambda s, a, u: self._groups.pop(a[0]),
+                            on_remove=lambda s, a, u: self._on_group_removed(a[0]),
                             on_select=lambda s, a, u: self.select_group(a[0]),
                             selected_row_color=style.muted_ocean,
                             height=300,
@@ -615,7 +639,9 @@ class create_batch_sound_builder_dialog(DpgItem):
                             [],
                             label=µ("Sound Files"),
                             on_add=lambda s, a, u: self._on_track_added(a[1]),
-                            on_remove=lambda s, a, u: self._on_track_removed(a[0]),
+                            on_remove=lambda s, a, u: self._on_track_removed(
+                                a[0], a[1]
+                            ),
                             on_select=lambda s, a, u: self._on_track_selected(a[0]),
                             add_item_label=µ("+ Add Sounds"),
                             selected_row_color=style.muted_purple,
