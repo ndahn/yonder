@@ -19,7 +19,9 @@ dependencies = [
     "pywin32>=311 ; sys_platform == 'win32'",
     "pyyaml>=6.0.3",
     "rapidfuzz>=3.14.5",
-    "sounddevice>=0.5.5",
+    # Fixes subprocess calls in frozen apps on Windows until this is released:
+    # https://github.com/spatialaudio/python-sounddevice/pull/628
+    "sounddevice @ git+https://github.com/ndahn/python-sounddevice.git@a83cd04b7c980989e71a61b5d191e12c26f139c6",
     "tqdm>=4.70.0",
     "pycryptodome>=3.23.0",
     "pyo>=1.0.6",
