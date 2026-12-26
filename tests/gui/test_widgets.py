@@ -211,6 +211,34 @@ def test_curve_add_remove_points(curve_widget):
     assert len(curve_widget.changes[-1]) == 3
 
 
+def test_curve_drawing_follows_edits(curve_widget, monkeypatch):
+    from yonder.enums import CurveInterpolation
+
+    def drawn() -> list:
+        return find_items(curve_widget._t("yaxis"), type="mvLineSeries")
+
+    # Two segments and the extensions on both sides
+    assert len(drawn()) == 4
+
+    # Typed values move the drag point and the drawing
+    curve_widget.select_point(1)
+    trigger(curve_widget._t("point_y"), -24.0)
+    dp = curve_widget._drag_points[1]
+    assert tuple(dpg.get_value(dp)[:2]) == (10.0, -24.0)
+    assert any((10.0, -24.0) in zip(*dpg.get_value(line)[:2]) for line in drawn())
+
+    trigger(curve_widget._t("point_interpolation"), CurveInterpolation.Exp3.name)
+    assert "Exp3" in dpg.get_item_label(dp)
+
+    # Clicking near a point selects it
+    monkeypatch.setattr(dpg, "is_item_hovered", lambda item: True)
+    monkeypatch.setattr(dpg, "get_plot_mouse_pos", lambda: (20.1, -12.1))
+    monkeypatch.setattr(dpg, "get_axis_limits", lambda axis: (-30.0, 30.0))
+    monkeypatch.setattr(dpg, "get_item_rect_size", lambda item: (600, 600))
+    curve_widget._on_mouse_click()
+    assert curve_widget._selected == 2
+
+
 def test_curves_table_keeps_picked_type(window):
     from yonder.gui.helpers import GraphCurve
     from yonder.gui.widgets.editable_table import add_curves_table
@@ -312,22 +340,45 @@ def test_attenuation_plot_cone(window, angle: float, highlighted: str):
     with dpg.group(parent=window):
         plot = add_attenuation_plot(att, distance=50.0, angle=angle)
 
-    # Pixel coordinates of the plot points (0, 0) and (100, 100)
-    series = plot._t("background_series")
-    plot._render_background(series, [None, [120.0, 220.0], [120.0, 20.0]], None)
-    outer, inner = find_items(series, type="mvDrawPolygon")
+    def highlighted_wedges() -> list[str]:
+        (outer, inner) = plot._cone_wedges()
+        return [
+            name for name, w in (("outer", outer), ("inner", inner)) if w[2][3] > 100
+        ]
 
-    def is_highlighted(polygon) -> bool:
-        return dpg.get_item_configuration(polygon)["fill"][3] > 0.4
+    assert highlighted_wedges() == ([highlighted] if highlighted else [])
 
-    assert is_highlighted(inner) == (highlighted == "inner")
-    assert is_highlighted(outer) == (highlighted == "outer")
+    # The outer cone spans 180 degrees and opens upwards, in plot units
+    outline = find_items(plot._t("background"), type="mvDrawPolygon")[0]
+    points = dpg.get_item_configuration(outline)["points"]
+    assert min(p[1] for p in points) == pytest.approx(0.0, abs=1e-6)
+    assert max(p[1] for p in points) == pytest.approx(100.0)
+    assert {round(p[0]) for p in points} >= {-100, 100}
 
-    # The outer cone spans 180 degrees and opens upwards, i.e. towards negative pixel y
-    points = dpg.get_item_configuration(outer)["points"]
-    assert min(p[1] for p in points) == pytest.approx(20.0)
-    assert max(p[1] for p in points) == pytest.approx(120.0)
-    assert {round(p[0]) for p in points} >= {20, 220}
+    # Both cones are filled, each in two pieces left and right of the center
+    assert len(find_items(plot._t("yaxis"), type="mvShadeSeries")) == 4
+
+    # Moving the listener updates the highlight
+    plot.set_distance_angle(50.0, 0.0)
+    assert highlighted_wedges() == ["inner"]
+
+
+def test_sector_shade_stays_inside_the_sector(window):
+    import math
+    from yonder.gui.widgets.dpg_draw import add_sector_shade
+
+    with dpg.plot(parent=window):
+        dpg.add_plot_axis(dpg.mvXAxis)
+        yaxis = dpg.add_plot_axis(dpg.mvYAxis)
+
+    # A cone of 200 degrees pointing up crosses below the center on both sides
+    for shade in add_sector_shade(100.0, -10.0, 190.0, parent=yaxis):
+        x, lower, upper = dpg.get_value(shade)[:3]
+        for px, y0, y1 in zip(x, lower, upper):
+            limit = math.sqrt(max(100.0**2 - px**2, 0.0))
+            assert -limit - 1e-6 <= y0 <= y1 <= limit + 1e-6
+            # Nothing below the cone's edges
+            assert y0 >= -abs(px) * math.tan(math.radians(10)) - 1e-6
 
 
 def test_node_palette(window):

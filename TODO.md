@@ -15,7 +15,6 @@
   - no batch processing in the convert wav dialog
   - designer nodes lack effects, aux sends and ducking
 - Streamed wems are not copied when saving a bank to a new location (`yonder.py`, "copy streamed wems to new location").
-- `attenuation_plot.py` and `interpolation_curve.py` redraw their custom series every frame while visible, which keeps dpg's callback thread busy. The graph view now draws static items instead.
 
 ## Ideas
 - yonder bank: ship the vanilla actor mixer hierarchy, buses and rtpc defaults of each game as a stripped down bank, and generate a mod specific one when a mod ships its own cs_main or init bank.

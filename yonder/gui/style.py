@@ -166,6 +166,33 @@ class themes:
 
     @cache
     @staticmethod
+    def make_line_series_theme(color: RGBA, weight: float = 1.0) -> int:
+        with dpg.theme() as theme:
+            with dpg.theme_component(dpg.mvLineSeries):
+                dpg.add_theme_color(
+                    dpg.mvPlotCol_Line, color, category=dpg.mvThemeCat_Plots
+                )
+                dpg.add_theme_style(
+                    dpg.mvPlotStyleVar_LineWeight,
+                    weight,
+                    category=dpg.mvThemeCat_Plots,
+                )
+
+        return theme
+
+    @cache
+    @staticmethod
+    def make_shade_series_theme(color: RGBA) -> int:
+        with dpg.theme() as theme:
+            with dpg.theme_component(dpg.mvShadeSeries):
+                dpg.add_theme_color(
+                    dpg.mvPlotCol_Fill, color, category=dpg.mvThemeCat_Plots
+                )
+
+        return theme
+
+    @cache
+    @staticmethod
     def make_slider_theme(color: RGBA, handle_color: RGBA = None) -> str:
         if handle_color is None:
             handle_color = color.brightness(0.7).shift(0.2)

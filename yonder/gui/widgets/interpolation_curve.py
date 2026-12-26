@@ -7,7 +7,7 @@ from yonder.types.base_types import RTPCGraphPoint
 from yonder.gui import style
 from yonder.gui.localization import µ
 from yonder.gui.helpers import GraphCurve
-from .dpg_draw import draw_curve
+from .dpg_draw import curve_points
 from .dpg_item import DpgItem
 
 
@@ -28,8 +28,8 @@ interpolation_colors = {
 class add_interpolation_curve(DpgItem):
     """An interactive piecewise interpolation curve editor for Dear PyGui.
 
-    Renders a plot with draggable control points and a custom series that
-    draws each segment using its interpolation type. A toolbar below the plot
+    Renders a plot with draggable control points, drawing each segment using
+    its interpolation type. A toolbar below the plot
     lets the user select the active point's interpolation mode and edit its
     x/y values numerically. Points can be added (midpoint between selected and
     next) or removed (minimum 2 points enforced).
@@ -71,11 +71,7 @@ class add_interpolation_curve(DpgItem):
         self._y_label = y_label
         self._user_data = user_data
 
-        # Render state
-        self._dirty: bool = True
-        self._first_draw: bool = True
         self._drag_points: list[int] = []
-        self._hovered: int = -1
         self._selected: int = 0
         self._handler_reg: str = None
 
@@ -86,7 +82,8 @@ class add_interpolation_curve(DpgItem):
         self._handler_reg = reg
 
         self.regenerate()
-        dpg.split_frame()
+        # Drag points count when fitting
+        dpg.fit_axis_data(self._t("xaxis"))
         dpg.fit_axis_data(self._t("yaxis"))
 
     # === Build =========================================================
@@ -161,9 +158,7 @@ class add_interpolation_curve(DpgItem):
         p.from_ = x
         p.to = y
 
-        dpg.configure_item(
-            self._t("series"), x=list(self._curve.x), y=list(self._curve.y)
-        )
+        self._redraw()
         self.select_point(point_idx)
 
         if self._on_curve_changed:
@@ -175,8 +170,15 @@ class add_interpolation_curve(DpgItem):
         if self._selected < 0:
             return
 
-        self._dirty = True
-        self._curve[self._selected].interpolation = CurveInterpolation[interp]
+        p = self._curve[self._selected]
+        p.interpolation = CurveInterpolation[interp]
+        dpg.configure_item(
+            self._drag_points[self._selected],
+            label=f"p{self._selected} ({p.interpolation.name})",
+            color=interpolation_colors.get(p.interpolation, style.white),
+        )
+        self._redraw()
+
         if self._on_curve_changed:
             self._on_curve_changed(self._tag, self._curve, self._user_data)
 
@@ -193,7 +195,11 @@ class add_interpolation_curve(DpgItem):
         else:
             raise ValueError(f"Bug: unexpected field {field}")
 
-        self._dirty = True
+        dpg.set_value(
+            self._drag_points[self._selected], self._curve[self._selected].coords
+        )
+        self._redraw()
+
         if self._on_curve_changed:
             self._on_curve_changed(self._tag, self._curve, self._user_data)
 
@@ -240,72 +246,47 @@ class add_interpolation_curve(DpgItem):
             dpg.delete_item(self._handler_reg)
             return
 
-        if not dpg.is_item_hovered(self._tag):
+        if not dpg.is_item_hovered(self._t("canvas")):
             return
 
-        if self._hovered >= 0:
-            self.select_point(self._hovered)
+        # Select a point within a few pixels of the mouse
+        mx, my = dpg.get_plot_mouse_pos()
+        x0, x1 = dpg.get_axis_limits(self._t("xaxis"))
+        y0, y1 = dpg.get_axis_limits(self._t("yaxis"))
+        w, h = dpg.get_item_rect_size(self._t("canvas"))
+        tol_x = 6 * (x1 - x0) / max(w, 1)
+        tol_y = 6 * (y1 - y0) / max(h, 1)
 
-    def _render_curve(self, sender: str, series_data: list, ud: Any) -> None:
-        # Save some cpu cycles when no updates are needed
-        if not (
-            self._dirty
-            or self._first_draw
-            # or dpg.is_mouse_button_down(dpg.mvMouseButton_Left)
-            # or dpg.is_item_hovered(dpg.get_item_parent(self._t("canvas")))
-            or dpg.is_item_visible(self._t("canvas"))
-        ):
-            return
+        for i, p in enumerate(self._curve):
+            if abs(p.from_ - mx) <= tol_x and abs(p.to - my) <= tol_y:
+                self.select_point(i)
+                return
 
-        # Allow for a second render pass after startup to settle axis ranges
-        if self._first_draw:
-            self._first_draw = False
-        else:
-            self._dirty = False
+    def _redraw(self) -> None:
+        """Show each segment as a line series, so the plot can pan and zoom them."""
+        yaxis = self._t("yaxis")
+        dpg.delete_item(yaxis, children_only=True, slot=1)
 
-        self._hovered = -1
+        def add_line(points: list[tuple], color: style.RGBA) -> None:
+            x, y = zip(*points)
+            line = dpg.add_line_series(list(x), list(y), parent=yaxis)
+            dpg.bind_item_theme(line, style.themes.make_line_series_theme(color, 2))
 
-        helper_data = series_data[0]
-        transformed_x = series_data[1]
-        transformed_y = series_data[2]
-        mouse_x = helper_data["MouseX_PixelSpace"]
-        mouse_y = helper_data["MouseY_PixelSpace"]
+        points = [p.coords for p in self._curve]
+        first, last = points[0], points[-1]
 
-        dpg.delete_item(sender, children_only=True, slot=2)
-        dpg.push_container_stack(sender)
-
-        # Flat extension before the first point
-        first = (transformed_x[0], transformed_y[0])
-        draw_curve(
-            (first[0] - 10**9, first[1]),
-            first,
-            CurveInterpolation.Linear,
-            color=style.light_grey,
+        # The view can't leave the constraints and fitting ignores anything beyond
+        # them, so the flat extensions seem endless without spoiling the fit
+        reach = 10 * max(last[0] - first[0], 1.0)
+        dpg.set_axis_limits_constraints(
+            self._t("xaxis"), first[0] - reach, last[0] + reach
         )
+        add_line([(first[0] - 2 * reach, first[1]), first], style.light_grey)
+        add_line([last, (last[0] + 2 * reach, last[1])], style.light_grey)
 
-        # Flat extension after the last point
-        last = (transformed_x[-1], transformed_y[-1])
-        draw_curve(last, None, CurveInterpolation.Constant, color=style.light_grey)
-
-        for i, (x, y, interp) in enumerate(
-            zip(transformed_x, transformed_y, self._curve.interp)
-        ):
-            color = interpolation_colors.get(interp, style.white)
-            next_pt = (
-                (transformed_x[i + 1], transformed_y[i + 1])
-                if i < len(transformed_x) - 1
-                else None
-            )
-            draw_curve((x, y), next_pt, interp, color=color)
-
-            if (
-                self._hovered < 0
-                and x - 5 <= mouse_x <= x + 5
-                and y - 5 <= mouse_y <= y + 5
-            ):
-                self._hovered = i
-
-        dpg.pop_container_stack()
+        for i, p in enumerate(self._curve.points[:-1]):
+            color = interpolation_colors.get(p.interpolation, style.white)
+            add_line(curve_points(points[i], points[i + 1], p.interpolation), color)
 
     # === Public ========================================================
 
@@ -319,27 +300,16 @@ class add_interpolation_curve(DpgItem):
         dpg.set_value(self._t("point_y"), p.to)
 
     def regenerate(self) -> None:
-        """Rebuild drag points and the custom series from the current curve."""
-        dpg.delete_item(self._t("yaxis"), children_only=True, slot=1)
+        """Rebuild the drag points and the drawing from the current curve."""
         for dp in self._drag_points:
             dpg.delete_item(dp)
         self._drag_points.clear()
-        self._dirty = True
-
-        dpg.add_custom_series(
-            list(self._curve.x),
-            list(self._curve.y),
-            2,
-            callback=self._render_curve,
-            tooltip=True,
-            parent=self._t("yaxis"),
-            tag=self._t("series"),
-        )
+        self._redraw()
 
         for i, p in enumerate(self._curve):
             color = interpolation_colors.get(p.interpolation, style.white)
             dp = dpg.add_drag_point(
-                label=f"p{i} ({p.interpolation})",
+                label=f"p{i} ({p.interpolation.name})",
                 default_value=p.coords,
                 color=color,
                 thickness=3,
