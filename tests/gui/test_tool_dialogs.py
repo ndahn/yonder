@@ -167,12 +167,10 @@ def test_convert_wavs_volume(convert_dialog, file_dialogs, wavs, tmp_path: Path)
 
 
 def test_convert_wavs_trim_silence(convert_dialog, file_dialogs, wavs, tmp_path: Path):
-    from pydub import AudioSegment
+    from helpers import pad_wav
 
     # 1s of silence on both sides of the 2s tone
-    tone = AudioSegment.from_file(str(wavs[0]))
-    silent = AudioSegment.silent(1000, tone.frame_rate)
-    (silent + tone + silent).export(str(wavs[0]), format="wav")
+    pad_wav(wavs[0], 1000, 1000)
 
     dlg = convert_dialog
     add_wavs(dlg, file_dialogs, wavs[:1])

@@ -4,16 +4,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-import warnings
+import wave
 
 from yonder.hash import calc_hash
 from yonder.util import logger, get_temp_dir
-
-# suppress pydub warning about ffmpeg/avconv, we don't need the encoder
-warnings.filterwarnings("ignore", message="^.*find ffmpeg or avconv.*$")
-
-# NOTE need to manually install audioop-lts
-from pydub import AudioSegment, silence  # noqa: E402
+from yonder.audio.audiomath import db_to_amp, find_silence
+from yonder.audio.wavesignal import read_wav, write_wav
 
 if TYPE_CHECKING:
     from yonder import Soundbank
@@ -176,9 +172,13 @@ def get_wem_metadata(wem: Path) -> dict:
 
 
 def set_volume(wav: Path, volume: float, *, out_file: Path = None) -> Path:
-    audio: AudioSegment = AudioSegment.from_file(wav)
-    audio = audio.apply_gain(volume)
-    audio.export(str(out_file or wav), format="wav")
+    """Change the volume of a wav file by `volume` dB, keeping its sample format."""
+    with wave.open(str(wav), "rb") as wf:
+        sampwidth = wf.getsampwidth()
+
+    signal, framerate = read_wav(wav, fit_output=False)
+    out_file = Path(out_file or wav)
+    write_wav(out_file, signal * db_to_amp(volume), framerate, sampwidth)
     return out_file
 
 
@@ -199,72 +199,39 @@ def create_prefetch_wem(wem: Path, length: float = 200, *, out_file: Path) -> Pa
     return out_file
 
 
-def find_silence(
-    audio: AudioSegment | Path,
-    threshold: float = -50.0,
-    *,
-    min_silence_length: float = 500,
-    start_end_tolerance: float = 500,
-) -> tuple[int, int]:
-    """Measure the silent head and tail of a sound.
-
-    Parameters
-    ----------
-    audio : AudioSegment or Path
-        The sound or an audio file.
-    threshold : float
-        Everything quieter than this counts as silence, in dBFS (0 is the loudest
-        possible level).
-    min_silence_length : float
-        Shorter quiet sections in ms are ignored.
-    start_end_tolerance : float
-        How close in ms to the start or end a quiet section has to begin or end.
-
-    Returns
-    -------
-    tuple of (int, int)
-        The lengths of the silent head and tail in ms.
-    """
-    if not isinstance(audio, AudioSegment):
-        audio = AudioSegment.from_file(str(audio))
-
-    quiets = silence.detect_silence(
-        audio,
-        min_silence_len=min_silence_length,
-        silence_thresh=threshold,
-    )
-    head = tail = 0
-
-    # A quiet section close to the beginning
-    if quiets and quiets[0][0] <= start_end_tolerance:
-        head = quiets[0][1]
-
-    # A quiet section close to the end
-    if quiets and quiets[-1][1] >= len(audio) - start_end_tolerance:
-        tail = len(audio) - max(quiets[-1][0], head)
-
-    return head, tail
-
-
 def trim_silence(
     wav: Path,
     threshold: float = -50.0,
     *,
-    min_silence_length: float = 500,
-    start_end_tolerance: float = 500,
+    min_silence_length: int = 500,
+    start_end_tolerance: int = 500,
     out_file: Path = None,
 ) -> Path:
-    audio: AudioSegment = AudioSegment.from_file(str(wav))
+    """Cut the silent head and tail from a wav file, see `find_silence`."""
+    signal, framerate = read_wav(wav, fit_output=False)
     head, tail = find_silence(
-        audio,
+        signal,
+        framerate,
         threshold,
         min_silence_length=min_silence_length,
         start_end_tolerance=start_end_tolerance,
     )
 
-    audio = audio[head : len(audio) - tail]
-    audio.export(str(out_file or wav), format="wav")
-    return Path(out_file or wav)
+    with wave.open(str(wav), "rb") as wf:
+        params = wf.getparams()
+        raw = wf.readframes(params.nframes)
+
+    # Slice the raw frames so the samples stay untouched
+    frame_size = params.nchannels * params.sampwidth
+    start = head * framerate // 1000
+    end = max(start, params.nframes - tail * framerate // 1000)
+
+    out_file = Path(out_file or wav)
+    with wave.open(str(out_file), "wb") as wf:
+        wf.setparams(params)
+        wf.writeframes(raw[start * frame_size : end * frame_size])
+
+    return out_file
 
 
 def wav2wem(

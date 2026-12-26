@@ -522,7 +522,42 @@ def test_mix_normalizes_only_when_clipping():
         audiomath.mix([loud], [0.0, 1.0], [1000])
 
 
-@pytest.mark.parametrize("sampwidth", [1, 2, 4])
+@pytest.mark.parametrize("head, tail", [(0, 0), (1000, 0), (0, 1500), (1000, 1500)])
+@pytest.mark.parametrize("channels", [1, 2])
+def test_find_silence(head: int, tail: int, channels: int):
+    tone = _sine(440, 44100)
+    signal = np.concatenate(
+        [np.zeros(head * 441 // 10), tone, np.zeros(tail * 441 // 10)]
+    )
+    if channels > 1:
+        signal = np.stack([signal, -signal], axis=1)
+
+    assert audiomath.find_silence(signal, 44100) == (head, tail)
+
+
+def test_find_silence_ignores_short_and_inner_quiet():
+    tone = _sine(440, 44100)
+    gap = np.zeros(44100)
+
+    # A quiet section in the middle is no head or tail
+    signal = np.concatenate([tone, gap, tone])
+    assert audiomath.find_silence(signal, 44100) == (0, 0)
+
+    # Neither are quiet sections shorter than the minimum length
+    signal = np.concatenate([gap[:4410], tone, gap[:4410]])
+    assert audiomath.find_silence(signal, 44100) == (0, 0)
+
+    # Sounds below the threshold count as silence
+    signal = np.concatenate([tone * 0.001, tone])
+    assert audiomath.find_silence(signal, 44100) == (1000, 0)
+    assert audiomath.find_silence(signal, 44100, -70.0) == (0, 0)
+
+    # Complete silence is all head
+    assert audiomath.find_silence(gap, 44100) == (1000, 0)
+    assert audiomath.find_silence(gap[:100], 44100) == (0, 0)
+
+
+@pytest.mark.parametrize("sampwidth", [1, 2, 3, 4])
 def test_wav_roundtrip(tmp_path: Path, sampwidth: int):
     signal = np.stack([_sine(440, 8000), _sine(880, 8000)], axis=1)
     write_wav(tmp_path / "x.wav", signal, 8000, sampwidth)
@@ -535,6 +570,10 @@ def test_wav_roundtrip(tmp_path: Path, sampwidth: int):
 
     mono, _ = read_wav(tmp_path / "x.wav", mono=True)
     assert mono.shape == (8000,)
+
+    # Writing what was read keeps every sample
+    write_wav(tmp_path / "y.wav", data, sr, sampwidth)
+    assert (tmp_path / "y.wav").read_bytes() == (tmp_path / "x.wav").read_bytes()
 
 
 def test_channel_folding():
