@@ -202,44 +202,26 @@ class Soundbank:
         if wem.suffix != ".wem":
             raise ValueError("Only .wem files can be added to a soundbank")
 
-        if not wem.stem.isnumeric():
-            new_file = wem.parent / (str(calc_hash(wem.stem)) + wem.suffix)
-            shutil.copy(wem, new_file)
-            logger.info(f"Renamed {wem.name} to {new_file.name}")
-            wem = new_file
-        elif wem.stem.startswith("0"):
-            new_file = wem.parent / (str(int(wem.stem)) + wem.suffix)
-            shutil.copy(wem, new_file)
-            logger.info(f"Renamed {wem.name} to {new_file.name}")
-            wem = new_file
+        # Wems are named after their source ID. They are copied straight to their
+        # target to leave the source folder untouched.
+        if wem.stem.isdecimal():
+            stem = str(int(wem.stem))
+        else:
+            stem = str(calc_hash(wem.stem))
 
         if source_type == SourceType.Embedded:
-            target = self.bnk_dir / f"{wem.stem}.wem"
-            if wem.is_file() and target.is_file() and wem.samefile(target):
-                return target
-
-            if target.is_file():
-                target.unlink()
-
-            shutil.copy(wem, target)
-            logger.info(f"Added embedded sound {wem.name} to {self.bnk_dir.name}/")
-            return target
+            target = self.bnk_dir / f"{stem}.wem"
         else:
-            streaming_dir = self.bnk_dir.parent / "wem" / wem.stem[:2]
-            streaming_dir.mkdir(parents=True, exist_ok=True)
+            target = self.bnk_dir.parent / "wem" / stem[:2] / f"{stem}.wem"
+            target.parent.mkdir(parents=True, exist_ok=True)
 
-            target = streaming_dir / f"{wem.stem}.wem"
-            if wem.is_file() and target.is_file() and wem.samefile(target):
-                return target
-
-            if target.is_file():
-                target.unlink()
-
-            shutil.copy(wem, streaming_dir)
-            logger.info(
-                f"Added streaming sound {wem.name} to {self.bnk_dir.name}/wem/{wem.stem[:2]}/"
-            )
+        if wem.is_file() and target.is_file() and wem.samefile(target):
             return target
+
+        target.unlink(missing_ok=True)
+        shutil.copy(wem, target)
+        logger.info(f"Added {wem.name} as {target.relative_to(self.bnk_dir.parent)}")
+        return target
 
     def get_wem_path(
         self,

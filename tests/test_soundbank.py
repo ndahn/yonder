@@ -609,6 +609,27 @@ def test_add_wem_renames_non_numeric(empty_bank: Soundbank, tmp_path: Path):
     wem = _make_wem(tmp_path / "src" / "my_sound.wem")
     target = empty_bank.add_wem(wem, SourceType.Embedded)
     assert target.stem == str(calc_hash("my_sound"))
+    assert list(wem.parent.iterdir()) == [wem]
+
+
+def test_add_wem_renames_streamed(empty_bank: Soundbank, tmp_path: Path):
+    wem = _make_wem(tmp_path / "src" / "my_sound.wem")
+    target = empty_bank.add_wem(wem, SourceType.Streaming)
+
+    name = str(calc_hash("my_sound"))
+    assert target == empty_bank.bnk_dir.parent / "wem" / name[:2] / f"{name}.wem"
+    assert target.is_file()
+
+
+def test_add_wem_keeps_decimal_names(empty_bank: Soundbank, tmp_path: Path):
+    wem = _make_wem(tmp_path / "src" / "123456.wem")
+    assert empty_bank.add_wem(wem, SourceType.Streaming).name == "123456.wem"
+
+
+def test_add_wem_hashes_other_digits(empty_bank: Soundbank, tmp_path: Path):
+    wem = _make_wem(tmp_path / "src" / "½.wem")
+    target = empty_bank.add_wem(wem, SourceType.Embedded)
+    assert target.stem == str(calc_hash("½"))
 
 
 def test_add_wem_strips_leading_zeros(empty_bank: Soundbank, tmp_path: Path):
