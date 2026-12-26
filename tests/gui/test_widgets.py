@@ -424,6 +424,73 @@ def test_graph_widget_collapses_branches(window, demo):
     assert children[4] in graph._visible_g
 
 
+def test_graph_widget_badges_hover_and_clicks(window, demo, monkeypatch):
+    from yonder.gui.widgets.graph_view import add_graph_widget
+    from yonder.types import Sound
+
+    rsc = demo[1001]
+    for _ in range(4):
+        snd = Sound.new(demo.new_id())
+        demo.add_nodes(snd)
+        rsc.attach(snd)
+
+    selected = []
+    with dpg.group(parent=window):
+        graph = add_graph_widget(
+            demo, None, lambda s, n, u: selected.append(n), max_children=3
+        )
+    graph.regenerate(demo, demo.get_branch_root(rsc), rsc)
+
+    # Collapsed nodes get a badge with the number of hidden branches
+    labels = [dpg.get_item_label(b) for b in graph._badges]
+    assert labels == ["+5"]
+
+    graph._set_hovered(1001)
+    tooltip = graph._t("tooltip")
+    assert dpg.get_item_label(tooltip).endswith("(+5 more)")
+    assert dpg.is_item_shown(tooltip)
+    graph._set_hovered(0)
+    assert not dpg.is_item_shown(tooltip)
+
+    pos = graph._layout[1001].pos
+    assert graph._node_at(pos) == 1001
+    assert graph._node_at((pos[0] + 1000, pos[1])) == 0
+
+    # Clicking the selected node again does nothing
+    monkeypatch.setattr(graph, "_node_under_mouse", lambda: 1001)
+    graph._on_mouse_click()
+    assert selected == []
+
+    child = graph.get_selected_branch(1001)
+    monkeypatch.setattr(graph, "_node_under_mouse", lambda: child)
+    graph._on_mouse_click()
+    assert selected == [child]
+    ring = dpg.get_item_configuration(graph._t("selection_ring"))
+    assert tuple(ring["center"][:2]) == pytest.approx(graph._layout[child].pos)
+
+
+def test_destroy_container_destroys_wrapped_widgets(window):
+    from yonder.gui.widgets import DpgItem
+
+    destroyed = []
+
+    class Widget(DpgItem):
+        def destroy(self) -> None:
+            destroyed.append(self.tag)
+
+    with dpg.group(parent=window) as container:
+        with dpg.group(tag="outer_widget"):
+            dpg.add_group(tag="inner_widget")
+    dpg.add_group(parent=window, tag="other_widget")
+    widgets = [Widget(tag) for tag in ("outer_widget", "inner_widget", "other_widget")]
+
+    # Children before their parents, and nothing outside the container
+    DpgItem.destroy_container(container)
+    assert destroyed == ["inner_widget", "outer_widget"]
+    assert DpgItem.get_instance("inner_widget") is None
+    assert DpgItem.get_instance("other_widget") is widgets[2]
+
+
 # === Paragraphs ===
 
 

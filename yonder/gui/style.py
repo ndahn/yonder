@@ -451,6 +451,11 @@ def init_themes():
             dpg.add_theme_style(
                 dpg.mvPlotStyleVar_FitPadding, 0.2, 0.2, category=dpg.mvThemeCat_Plots
             )
+        # The graph's only series sets the view bounds and should not be visible.
+        # Scatter series always get a marker, so it is made transparent instead.
+        with dpg.theme_component(dpg.mvScatterSeries):
+            for col in (dpg.mvPlotCol_MarkerFill, dpg.mvPlotCol_MarkerOutline):
+                dpg.add_theme_color(col, (0, 0, 0, 0), category=dpg.mvThemeCat_Plots)
 
     with dpg.theme() as themes.node_editor:
         with dpg.theme_component(dpg.mvAll):

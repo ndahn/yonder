@@ -1,4 +1,6 @@
 from typing import Any, Callable
+import itertools
+import math
 import networkx as nx
 from dataclasses import dataclass
 from dearpygui import dearpygui as dpg
@@ -7,7 +9,6 @@ from yonder import Soundbank, HIRCNode
 from yonder.gui import style
 from yonder.gui.icons import Icons
 from yonder.gui.localization import µ
-from yonder.gui.helpers import estimate_drawn_text_size
 from .dpg_item import DpgItem
 from .graph_layout import GraphLayout
 
@@ -26,8 +27,9 @@ class GraphNode:
 class add_graph_widget(DpgItem):
     """An interactive directed-graph widget.
 
-    Renders a ``Soundbank`` subtree as a node-edge diagram using a
-    ``dpg.custom_series`` inside a plot. Nodes are laid out on a radial
+    Renders a ``Soundbank`` subtree as a node-edge diagram inside a plot. The
+    diagram is drawn once whenever the tree changes, panning and zooming are
+    left to the plot. Nodes are laid out on a radial
     half-ring: the root sits at the center, each generation forms a wider
     ring around it (opening downward when vertical, rightward when
     horizontal), and siblings share their parent's angular wedge in
@@ -36,7 +38,7 @@ class add_graph_widget(DpgItem):
     shows a tooltip with the node type and ID.
 
     Nodes with more than ``max_children`` children only show a single
-    branch at a time, drawn with a "+N" badge instead of a type label.
+    branch at a time, marked with a "+N" badge.
     Right-clicking such a node opens a popup to pick which branch to
     reveal. The currently shown branches, and the current selection, can
     also be driven manually so the widget can be used breadcrumb-style:
@@ -65,6 +67,7 @@ class add_graph_widget(DpgItem):
         Nodes with more children than this only show one branch at a time.
     node_spacing : float
         Radial distance in plot units between successive rings (generations).
+        Nodes are drawn up to a third of this in size.
     width : int
         Pixel width of the plot.
     height : int
@@ -106,17 +109,17 @@ class add_graph_widget(DpgItem):
             self._store_node, None, horizontal=horizontal, node_spacing=node_spacing
         )
         self._branch_selection: dict[int, int] = {}  # parent id -> chosen child id
-        self._current_highlight: int = -1  # hovered node this frame
+        self._hovered_node: int = 0
         self._selected_node: int = -1  # persistently selected node
-        self._force_redraw: bool = (
-            False  # redraw next frame even without mouse activity
-        )
+        self._node_radius: float = node_spacing / 3
+        self._badges: list[int] = []  # annotations can't go into a draw layer
 
         self._build(width, height)
         self.regenerate()
 
     def destroy(self) -> None:
         self._delete_item(self._t("mouse_handler_reg"))
+        self._delete_item(self._t("resize_handler_reg"))
         self._delete_item(self._t("branch_popup"))
 
     # === Build =========================================================
@@ -131,6 +134,7 @@ class add_graph_widget(DpgItem):
             no_menus=True,
             no_frame=True,
             no_title=True,
+            equal_aspects=True,
             width=width,
             height=height,
             tag=self._tag,
@@ -155,10 +159,36 @@ class add_graph_widget(DpgItem):
                 no_gridlines=True,
                 no_menus=True,
             )
+            # Invisible, only there to fit the view around the nodes
+            dpg.add_scatter_series(
+                [], [], parent=self._t("yaxis"), tag=self._t("bounds")
+            )
+
+            dpg.add_draw_layer(tag=self._t("content"))
+            with dpg.draw_layer():
+                for ring in ("selection_ring", "hover_ring"):
+                    dpg.draw_circle(
+                        (0, 0), 1, color=style.white, show=False, tag=self._t(ring)
+                    )
+
+            # Plots can't have tooltips
+            dpg.add_plot_annotation(
+                default_value=(0, 0),
+                offset=(0, -10),
+                color=(30, 30, 30, 230),
+                show=False,
+                tag=self._t("tooltip"),
+            )
 
         dpg.bind_item_theme(self._tag, style.themes.graph_view)
 
+        with dpg.item_handler_registry(tag=self._t("resize_handler_reg")):
+            dpg.add_item_resize_handler(callback=self._rebuild)
+
+        dpg.bind_item_handler_registry(self._tag, self._t("resize_handler_reg"))
+
         with dpg.handler_registry(tag=self._t("mouse_handler_reg")):
+            dpg.add_mouse_move_handler(callback=self._on_mouse_move)
             dpg.add_mouse_click_handler(
                 button=dpg.mvMouseButton_Left, callback=self._on_mouse_click
             )
@@ -215,31 +245,51 @@ class add_graph_widget(DpgItem):
 
         return visible
 
+    def _node_at(self, pos: tuple[float, float]) -> int:
+        """the visible node at a position in plot units, or 0."""
+        for nid, gnode in self._layout.nodes.items():
+            if math.dist(pos, gnode.pos) <= self._node_radius:
+                return nid
+
+        return 0
+
+    def _node_under_mouse(self) -> int:
+        if not dpg.is_item_hovered(self._tag):
+            return 0
+
+        return self._node_at(dpg.get_plot_mouse_pos())
+
     # === DPG callbacks =================================================
 
-    def _on_mouse_click(self) -> None:
+    def _on_mouse_move(self) -> None:
         if not dpg.does_item_exist(self._tag):
             # Widget destroyed; remove the stale handler registry
             dpg.delete_item(self._t("mouse_handler_reg"))
             return
 
-        if not dpg.is_item_hovered(self._tag) or self._current_highlight <= 0:
+        self._set_hovered(self._node_under_mouse())
+
+    def _on_mouse_click(self) -> None:
+        if not dpg.does_item_exist(self._tag):
             return
 
-        self.select_node(self._current_highlight)
+        # Selecting the selected node again would only rebuild its attributes
+        nid = self._node_under_mouse()
+        if nid <= 0 or nid == self._selected_node:
+            return
+
+        self.select_node(nid)
 
         if self._on_node_selected:
-            self._on_node_selected(self._tag, self._current_highlight, self._user_data)
+            self._on_node_selected(self._tag, nid, self._user_data)
 
     def _on_mouse_right_click(self) -> None:
         if not dpg.does_item_exist(self._tag):
             return
 
-        if not dpg.is_item_hovered(self._tag) or self._current_highlight <= 0:
-            return
-
-        if self._layout.hidden_branches.get(self._current_highlight):
-            self._open_branch_popup(self._current_highlight)
+        nid = self._node_under_mouse()
+        if self._layout.hidden_branches.get(nid):
+            self._open_branch_popup(nid)
 
     def _open_branch_popup(self, node_id: int) -> None:
         """let the user pick which child branch to reveal under node_id."""
@@ -270,102 +320,135 @@ class add_graph_widget(DpgItem):
         dpg.delete_item(popup)
         self.select_branch(parent_id, child_id)
 
-    def _render_graph(
-        self, sender: str, series_data: list, node_indices: dict[int, int]
-    ) -> None:
-        # Save some cpu cycles when no updates are needed
-        if not (dpg.is_item_visible(self._tag) or self._force_redraw):
+    def _set_hovered(self, nid: int) -> None:
+        if nid == self._hovered_node:
             return
 
-        self._force_redraw = False
-        self._current_highlight = 0
+        self._hovered_node = nid
+        gnode = self._layout.nodes.get(nid)
 
-        helper_data = series_data[0]
-        transformed_x = series_data[1]
-        transformed_y = series_data[2]
-        mouse_x = helper_data["MouseX_PixelSpace"]
-        mouse_y = helper_data["MouseY_PixelSpace"]
+        if not gnode:
+            dpg.hide_item(self._t("hover_ring"))
+            dpg.hide_item(self._t("tooltip"))
+            return
 
-        dpg.delete_item(sender, children_only=True, slot=2)
-        dpg.push_container_stack(sender)
-        dpg.configure_item(sender, tooltip=False)
+        x, y = gnode.pos
+        label = gnode.label
+        if gnode.hidden:
+            label += f"  (+{len(gnode.hidden)} more)"
 
-        # Draw edges
+        dpg.configure_item(
+            self._t("hover_ring"),
+            center=gnode.pos,
+            radius=self._node_radius * 1.2,
+            show=True,
+        )
+        dpg.configure_item(self._t("tooltip"), label=label, show=True)
+        dpg.set_value(self._t("tooltip"), (x, y + self._node_radius))
+
+    def _update_selection_ring(self) -> None:
+        gnode = self._layout.nodes.get(self._selected_node)
+        if gnode:
+            dpg.configure_item(
+                self._t("selection_ring"),
+                center=gnode.pos,
+                radius=self._node_radius * 1.2,
+                show=True,
+            )
+        else:
+            dpg.hide_item(self._t("selection_ring"))
+
+    def _clear_drawing(self) -> None:
+        dpg.delete_item(self._t("content"), children_only=True)
+        for badge in self._badges:
+            if dpg.does_item_exist(badge):
+                dpg.delete_item(badge)
+
+        self._badges.clear()
+        self._hovered_node = 0
+        dpg.hide_item(self._t("hover_ring"))
+        dpg.hide_item(self._t("tooltip"))
+        dpg.hide_item(self._t("selection_ring"))
+
+    def _draw(self) -> None:
+        """draw edges and nodes in plot units, so the plot can pan and zoom them."""
+        r = self._node_radius
+        content = self._t("content")
+
         for src, dst in self._visible_g.edges:
-            sx = transformed_x[node_indices[src]]
-            sy = transformed_y[node_indices[src]]
-            dx = transformed_x[node_indices[dst]]
-            dy = transformed_y[node_indices[dst]]
-
-            mx, my = (sx, dy) if self._layout.horizontal else (dx, sy)
+            sx, sy = self._layout[src].pos
+            dx, dy = self._layout[dst].pos
+            mid = (sx, dy) if self._layout.horizontal else (dx, sy)
 
             dpg.draw_bezier_quadratic(
                 (sx, sy),
-                (mx, my),
+                mid,
                 (dx, dy),
                 color=style.purple.but(a=127),
                 thickness=2,
-                tag=self._t(f"edge_{src}_{dst}"),
+                parent=content,
             )
 
-        # Draw nodes
-        node_r = 21
-        font_size = 18
         for nid in self._visible_g:
-            idx = node_indices[nid]
-            px = transformed_x[idx]
-            py = transformed_y[idx]
             gnode = self._layout[nid]
+            px, py = gnode.pos
             color = style.type_colors.get(gnode.type_name)
-
-            if gnode.hidden:
-                # grouped node: badge with hidden-branch count, no type label
-                text = f"+{len(gnode.hidden)}"
-            else:
-                text = gnode.short_label
+            if not gnode.hidden:
                 color = color.mix(style.black, 0.3)
 
-            dpg.draw_circle((px, py), node_r, fill=color)
+            dpg.draw_circle(gnode.pos, r, fill=color, parent=content)
 
             icon = Icons.get_type_icon_tag(gnode.type_name)
             if icon:
-                dpg.draw_image(
-                    icon,
-                    (px - 12, py - 12),
-                    (px + 12, py + 12),
-                )
+                d = r * 0.57
+                dpg.draw_image(icon, (px - d, py + d), (px + d, py - d), parent=content)
             else:
-                tw, th = estimate_drawn_text_size(len(text), font_size=font_size)
-                dpg.draw_text(
-                    # TODO Seems like our font size estimates are completely off right now :)
-                    (px - tw / 4, py - th / 3),
-                    text,
-                    size=font_size,
-                    color=style.white,
+                # Plot y points up, text grows down from its position
+                size = r * 0.8
+                text = gnode.short_label
+                pos = (px - len(text) * size / 4, py + size / 2)
+                dpg.draw_text(pos, text, size=size, color=style.white, parent=content)
+
+            if gnode.hidden:
+                badge = dpg.add_plot_annotation(
+                    label=f"+{len(gnode.hidden)}",
+                    default_value=(px + r * 0.7, py - r * 0.7),
+                    color=color.mix(style.black, 0.5),
+                    parent=self._tag,
                 )
+                self._badges.append(badge)
 
-            hovered = self._current_highlight <= 0 and (
-                px - node_r - 2 <= mouse_x <= px + node_r + 2
-                and py - node_r - 2 <= mouse_y <= py + node_r + 2
-            )
-            if hovered:
-                self._current_highlight = nid
-                dpg.configure_item(sender, tooltip=True)
-                tooltip = gnode.label
-                if gnode.hidden:
-                    tooltip += f"  (+{len(gnode.hidden)} more)"
-                dpg.set_value(self._t("tooltip"), tooltip)
+    def _stretch_to_plot(self) -> None:
+        """stretch the layout along the plot's longer side to use its space."""
+        pw, ph = dpg.get_item_rect_size(self._tag)
+        xs = [gnode.pos[0] for gnode in self._layout.nodes.values()]
+        ys = [gnode.pos[1] for gnode in self._layout.nodes.values()]
+        lw, lh = max(xs) - min(xs), max(ys) - min(ys)
+        if min(pw, ph, lw, lh) <= 0:
+            return
 
-            # ring for hover and/or a persistent selection
-            if hovered or nid == self._selected_node:
-                dpg.draw_circle((px, py), node_r + 4, color=style.white)
+        # Only one of these can be larger than 1
+        sx = max(1.0, (pw / ph) / (lw / lh))
+        sy = max(1.0, (ph / pw) / (lh / lw))
+        for gnode in self._layout.nodes.values():
+            gnode.pos = (gnode.pos[0] * sx, gnode.pos[1] * sy)
 
-        dpg.pop_container_stack()
+    def _fit_node_radius(self) -> float:
+        # Shrink the nodes where the layout puts them close together
+        positions = [gnode.pos for gnode in self._layout.nodes.values()]
+        closest = min(
+            (math.dist(a, b) for a, b in itertools.combinations(positions, 2)),
+            default=math.inf,
+        )
+        return min(self._layout.node_spacing / 3, closest * 0.45)
 
     # === Public ========================================================
 
     def clear(self) -> None:
-        dpg.delete_item(self._t("yaxis"), children_only=True, slot=1)
+        self._g = None
+        self._layout.nodes = {}
+        self._clear_drawing()
+        dpg.set_value(self._t("bounds"), [[], []])
 
     def regenerate(
         self,
@@ -459,12 +542,12 @@ class add_graph_widget(DpgItem):
             self._rebuild()
 
         self._selected_node = node_id
-        self._force_redraw = True
+        self._update_selection_ring()
 
     def select_node(self, node_id: int) -> None:
         """Select node_id without rebuilding the graph."""
         self._selected_node = node_id
-        self._force_redraw = True
+        self._update_selection_ring()
 
     def _ancestor_chain(self, node_id: int) -> tuple[list[int], list[int]]:
         """parents and children, in order, from node_id's root down to it."""
@@ -485,30 +568,27 @@ class add_graph_widget(DpgItem):
         if self._g is None:
             return
 
-        dpg.delete_item(self._t("yaxis"), children_only=True, slot=1)
-
         self._visible_g = self._build_visible_subgraph()
         self._layout.regenerate(self._visible_g)
+        if self._layout:
+            self._stretch_to_plot()
 
-        if not self._layout:
-            return
+        self._node_radius = r = self._fit_node_radius()
 
-        node_ids = list(self._layout.nodes.keys())
-        x = [self._layout[n].pos[0] for n in node_ids]
-        y = [self._layout[n].pos[1] for n in node_ids]
-        node_indices = {nid: idx for idx, nid in enumerate(node_ids)}
+        # Holding the lock makes the new drawing appear in one go
+        with dpg.mutex():
+            self._clear_drawing()
+            if not self._layout:
+                return
 
-        with dpg.custom_series(
-            x,
-            y,
-            2,
-            callback=self._render_graph,
-            tooltip=False,
-            user_data=node_indices,
-            parent=self._t("yaxis"),
-        ):
-            dpg.add_text("", tag=self._t("tooltip"))
+            self._draw()
+            self._update_selection_ring()
 
-        dpg.split_frame()
-        dpg.fit_axis_data(self._t("xaxis"))
-        dpg.fit_axis_data(self._t("yaxis"))
+            xs = [gnode.pos[0] for gnode in self._layout.nodes.values()]
+            ys = [gnode.pos[1] for gnode in self._layout.nodes.values()]
+            dpg.set_value(
+                self._t("bounds"),
+                [[min(xs) - r, max(xs) + r], [min(ys) - r, max(ys) + r]],
+            )
+            dpg.fit_axis_data(self._t("xaxis"))
+            dpg.fit_axis_data(self._t("yaxis"))

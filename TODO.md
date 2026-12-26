@@ -15,6 +15,8 @@
   - no batch processing in the convert wav dialog
   - designer nodes lack effects, aux sends and ducking
 - Streamed wems are not copied when saving a bank to a new location (`yonder.py`, "copy streamed wems to new location").
+- Large attributes panels are slow: the transition matrix of the main MSC in cs_smain creates about 100k items (a click handler registry and a tooltip per cell) and takes several seconds to build in the app.
+- `attenuation_plot.py` and `interpolation_curve.py` redraw their custom series every frame while visible, which keeps dpg's callback thread busy. The graph view now draws static items instead.
 
 ## Ideas
 - yonder bank: ship the vanilla actor mixer hierarchy, buses and rtpc defaults of each game as a stripped down bank, and generate a mod specific one when a mod ships its own cs_main or init bank.
