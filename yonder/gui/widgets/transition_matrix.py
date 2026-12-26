@@ -155,42 +155,47 @@ class add_transition_matrix(DpgItem):
         return self._color_cache[rule_idx]
 
     @staticmethod
-    def _find_best_rule(
-        rules: list[MusicTransitionRule],
-        src_id: int,
-        dst_id: int,
-    ) -> tuple[int, MusicTransitionRule]:
-        """Return ``(index, rule)`` of the most specific matching rule.
+    def _find_best_rules(
+        rules: list[MusicTransitionRule], ids: list[int]
+    ) -> dict[tuple[int, int], tuple[int, MusicTransitionRule]]:
+        """Return ``(index, rule)`` of the most specific matching rule for every
+        ``(source, destination)`` pair of ids. Pairs without a matching rule are
+        left out.
 
         Specificity: exact+exact > exact+wildcard > wildcard+exact > wildcard+wildcard. First encountered wins among equal scores.
         """
-        best_idx = -1
-        best_rule = None
-        best_score = -1
+        # Sets, since rules of large containers can list hundreds of ids
+        rule_ids = [(set(r.source_ids), set(r.destination_ids)) for r in rules]
+        best = {}
 
-        for i, rule in enumerate(rules):
-            src_match = src_id in rule.source_ids
-            dst_match = dst_id in rule.destination_ids
-            src_wild = -1 in rule.source_ids
-            dst_wild = -1 in rule.destination_ids
+        for src in ids:
+            # An exact source counts for more than any destination
+            candidates = [
+                (i, 2 if src in src_ids else 0, dst_ids)
+                for i, (src_ids, dst_ids) in enumerate(rule_ids)
+                if src in src_ids or -1 in src_ids
+            ]
 
-            if src_match and dst_match:
-                score = 3
-            elif src_match and dst_wild:
-                score = 2
-            elif src_wild and dst_match:
-                score = 1
-            elif src_wild and dst_wild:
-                score = 0
-            else:
-                continue
+            for dst in ids:
+                best_idx = -1
+                best_score = -1
 
-            if score > best_score:
-                best_score = score
-                best_idx = i
-                best_rule = rule
+                for i, src_score, dst_ids in candidates:
+                    if dst in dst_ids:
+                        score = src_score + 1
+                    elif -1 in dst_ids:
+                        score = src_score
+                    else:
+                        continue
 
-        return (best_idx, best_rule)
+                    if score > best_score:
+                        best_score = score
+                        best_idx = i
+
+                if best_idx >= 0:
+                    best[src, dst] = (best_idx, rules[best_idx])
+
+        return best
 
     def _make_cell_theme(self, color: tuple) -> int:
         if color in self._theme_cache:
@@ -372,12 +377,14 @@ class add_transition_matrix(DpgItem):
                 init_width_or_weight=cell_size,
             )
 
+        best_rules = self._find_best_rules(self.rules, children)
+
         for src in children:
             with dpg.table_row():
                 dpg.add_text(self._id_label(src) + " ")
 
                 for dst in children:
-                    rule_idx, rule = self._find_best_rule(self.rules, src, dst)
+                    rule_idx, rule = best_rules.get((src, dst), (-1, None))
 
                     if rule:
                         total_time = (

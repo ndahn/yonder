@@ -149,6 +149,36 @@ def test_transition_dialog_remove_id(dpg_ctx):
     assert rule.destination_ids == [12]
 
 
+def test_transition_matrix_picks_most_specific_rules():
+    from yonder.gui.widgets.transition_matrix import add_transition_matrix
+    from yonder.types.base_types import MusicTransitionRule
+
+    def rule(src: list[int], dst: list[int]) -> MusicTransitionRule:
+        r = MusicTransitionRule()
+        r.source_ids, r.destination_ids = src, dst
+        return r
+
+    rules = [
+        rule([-1], [-1]),
+        rule([5], [-1]),
+        rule([-1], [7]),
+        rule([5], [7]),
+        rule([5], [7]),
+        rule([8], [8]),
+    ]
+    best = add_transition_matrix._find_best_rules(rules, [-1, 5, 7, 9])
+
+    assert best[5, 7] == (3, rules[3])
+    assert best[5, 9][0] == 1
+    assert best[9, 7][0] == 2
+    assert best[9, 9][0] == 0
+    # The wildcard row and column count as exact matches of rules with wildcards
+    assert best[-1, 7][0] == 2
+
+    best = add_transition_matrix._find_best_rules(rules[5:], [7, 8])
+    assert list(best) == [(8, 8)]
+
+
 def test_transition_matrix_add_and_edit_rule(dpg_ctx):
     from yonder.gui.widgets.transition_matrix import add_transition_matrix
     from yonder.types.base_types import MusicTransitionRule
