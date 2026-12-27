@@ -1292,13 +1292,17 @@ class add_track_arranger(DpgItem):
 
     def _playback_loop(self) -> tuple[float, float] | None:
         """The loop clamped to the timeline, or None if it cannot be played."""
-        if self._loop_points is None:
+        if not self.loop_preview_enabled:
             return None
-
-        duration = self.duration
-        start, end = self._loop_abs_bounds()
-        start = min(max(0.0, start), duration)
-        end = min(max(start, end), duration)
+        
+        if self._loop_points:
+            duration = self.duration
+            start, end = self._loop_abs_bounds()
+            start = min(max(0.0, start), duration)
+            end = min(max(start, end), duration)
+        else:
+            start, end = 0.0, self.duration
+        
         # A loop with nothing in it would trap playback on one sample
         return (start, end) if end > start else None
 
@@ -1336,19 +1340,13 @@ class add_track_arranger(DpgItem):
         if not self._want_playing:
             return
 
-        if not self._player.playing:
-            # Ran out on its own
-            self.stop()
-            self._set_playhead(0.0)
-            return
-
         pos = self._player.pos
         loop = self._playback_loop()
         jumped = False
 
         if loop:
             start, end = loop
-            preview = self._LOOP_PREVIEW_LEN
+            preview = min(end - start, self._LOOP_PREVIEW_LEN)
 
             if self.loop_preview_enabled and not start <= pos < end:
                 jumped, pos = True, start
@@ -1359,7 +1357,7 @@ class add_track_arranger(DpgItem):
                 # The player wraps at the end of the mix, which is the end of
                 # the timeline rather than the end of the loop
                 jumped, pos = True, start
-        elif pos >= self.duration:
+        elif pos >= self.duration or not self._player.playing:
             self.stop()
             self._set_playhead(0.0)
             return

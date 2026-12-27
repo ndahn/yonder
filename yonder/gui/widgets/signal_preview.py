@@ -448,19 +448,13 @@ class add_signal_preview(DpgItem):
 
         start, end = self._region()
 
-        if not self._player.playing:
-            # Reached the end on its own
-            self.stop()
-            self.seek(start)
-            return
-
         pos = self._player.pos * 1000
         jump = None
         loop = self._playback_loop()
 
         if loop:
             loop_start, loop_end = loop
-            preview_len = self._LOOP_PREVIEW_LEN
+            preview_len = min(end - start, self._LOOP_PREVIEW_LEN)
 
             if self.loop_preview_enabled and (pos < loop_start or pos >= loop_end):
                 jump = loop_start
@@ -472,7 +466,8 @@ class add_signal_preview(DpgItem):
             elif pos >= loop_end or pos < self._last_pos:
                 # The player wraps around at the end of the signal
                 jump = loop_start
-        elif pos >= end:
+        elif pos >= end or not self._player.playing:
+            # Reached the end on its own
             self.stop()
             self.seek(start)
             return
@@ -483,6 +478,7 @@ class add_signal_preview(DpgItem):
         if jump is not None:
             pos = jump
             self._player.seek(pos / 1000)
+            self._player.play()
 
         self._last_pos = pos
         self._set_plot_pos(self._t("playback_pos"), pos)
@@ -612,11 +608,15 @@ class add_signal_preview(DpgItem):
 
     def _abs_loop(self) -> tuple[float, float]:
         """The ``(start, end)`` of the loop within the signal in ms, or None."""
-        if self._loop_points is None:
+        if not self.loop_preview_enabled:
             return None
-
+        
         offset = self._marker_offset
-        loop_start, loop_end = self._loop_points
+        if self._loop_points:
+            loop_start, loop_end = self._loop_points
+        else:
+            loop_start, loop_end = 0.0, self._duration
+
         loop_start += offset
         if loop_end <= 0.0:
             loop_end = self._duration + loop_end
