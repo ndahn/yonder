@@ -181,6 +181,23 @@ def write_test_wav(
     return path
 
 
+def pad_wav(path: Path, head: int, tail: int) -> Path:
+    """Add `head` and `tail` ms of digital silence to a wav file."""
+    import wave
+
+    with wave.open(str(path), "rb") as f:
+        params = f.getparams()
+        frames = f.readframes(params.nframes)
+
+    frame_size = params.nchannels * params.sampwidth
+    silence = bytes(frame_size * params.framerate // 1000)
+    with wave.open(str(path), "wb") as f:
+        f.setparams(params)
+        f.writeframes(silence * head + frames + silence * tail)
+
+    return path
+
+
 def write_fake_vgmstream(folder: Path) -> Path:
     """A stand-in for vgmstream-cli that "converts" wems which are actually wavs by
     copying them. Takes the same arguments as yonder passes to vgmstream."""

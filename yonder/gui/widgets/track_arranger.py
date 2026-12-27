@@ -12,9 +12,9 @@ from yonder.hash import calc_hash, lookup_name, Hash
 from yonder.types import Soundbank, MusicSegment, MusicTrack
 from yonder.enums import MarkerId, SourceType, PropID
 from yonder.util import logger, get_temp_dir
-from yonder.wem import wav2wem, wem2wav, find_silence
+from yonder.wem import wav2wem, wem2wav
 from yonder.audio.wavesignal import read_wav, minmax_envelope
-from yonder.audio.audiomath import mix
+from yonder.audio.audiomath import find_silence, mix
 from yonder.audio.simple_player import SimplePlayer
 from yonder.gui import style, get_config, Icons
 from yonder.gui.frame_tasks import call_in_frames
@@ -346,7 +346,7 @@ class add_track_arranger(DpgItem):
         ) -> None:
             idx, path = info
             if path.suffix != ".wem":
-                path = wav2wem(get_config().locate_wwise(), path, get_temp_dir())
+                path = wav2wem(get_config().locate_wwise(), path)
 
             mt = MusicTrack.new(bnk.new_id(), path, parent=segment.id)
 
@@ -668,7 +668,7 @@ class add_track_arranger(DpgItem):
 
         path = Path(track.path) if track.path else None
         if path.suffix == ".wem":
-            path = wem2wav(get_config().locate_vgmstream(), path, get_temp_dir())[0]
+            path = wem2wav(get_config().locate_vgmstream(), path)[0]
             track.path = path
 
         row = _Row(
@@ -1456,7 +1456,7 @@ class add_track_arranger(DpgItem):
         self._fire_trims_changed(row)
 
     def _trim_silence(self, sender: str, app_data: Any, row: _Row) -> None:
-        head, tail = find_silence(row.path)
+        head, tail = find_silence(*read_wav(row.path))
         self._clamp_trims(row, head / 1000, -tail / 1000)
         self._update_row_geometry(row)
         self._refresh_timeline()

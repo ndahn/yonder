@@ -111,6 +111,17 @@ class add_transition_matrix(DpgItem):
         self._color_cache: dict[int, tuple] = {}
         self._theme_cache: dict[tuple, str] = {}
 
+        # Large matrices have many thousands of cells, so they share one handler
+        # registry and a single tooltip that moves to the hovered cell
+        self._cells: dict[int, tuple[int, int, int, MusicTransitionRule]] = {}
+        self._hovered_cell: int = 0
+        self._tooltip: int = 0
+        with dpg.item_handler_registry(tag=self._t("cell_handlers")):
+            dpg.add_item_clicked_handler(
+                dpg.mvMouseButton_Right, callback=self._on_cell_right_clicked
+            )
+            dpg.add_item_hover_handler(callback=self._on_cell_hovered)
+
         # TODO consider using a heatmap for better performance instead
         if label:
             dpg.add_text(label, parent=parent, tag=self._t("transition_matrix/title"))
@@ -139,6 +150,9 @@ class add_transition_matrix(DpgItem):
 
         self.regenerate()
 
+    def destroy(self) -> None:
+        self._delete_item(self._t("cell_handlers"))
+
     # === Helpers =======================================================
 
     @staticmethod
@@ -155,42 +169,47 @@ class add_transition_matrix(DpgItem):
         return self._color_cache[rule_idx]
 
     @staticmethod
-    def _find_best_rule(
-        rules: list[MusicTransitionRule],
-        src_id: int,
-        dst_id: int,
-    ) -> tuple[int, MusicTransitionRule]:
-        """Return ``(index, rule)`` of the most specific matching rule.
+    def _find_best_rules(
+        rules: list[MusicTransitionRule], ids: list[int]
+    ) -> dict[tuple[int, int], tuple[int, MusicTransitionRule]]:
+        """Return ``(index, rule)`` of the most specific matching rule for every
+        ``(source, destination)`` pair of ids. Pairs without a matching rule are
+        left out.
 
         Specificity: exact+exact > exact+wildcard > wildcard+exact > wildcard+wildcard. First encountered wins among equal scores.
         """
-        best_idx = -1
-        best_rule = None
-        best_score = -1
+        # Sets, since rules of large containers can list hundreds of ids
+        rule_ids = [(set(r.source_ids), set(r.destination_ids)) for r in rules]
+        best = {}
 
-        for i, rule in enumerate(rules):
-            src_match = src_id in rule.source_ids
-            dst_match = dst_id in rule.destination_ids
-            src_wild = -1 in rule.source_ids
-            dst_wild = -1 in rule.destination_ids
+        for src in ids:
+            # An exact source counts for more than any destination
+            candidates = [
+                (i, 2 if src in src_ids else 0, dst_ids)
+                for i, (src_ids, dst_ids) in enumerate(rule_ids)
+                if src in src_ids or -1 in src_ids
+            ]
 
-            if src_match and dst_match:
-                score = 3
-            elif src_match and dst_wild:
-                score = 2
-            elif src_wild and dst_match:
-                score = 1
-            elif src_wild and dst_wild:
-                score = 0
-            else:
-                continue
+            for dst in ids:
+                best_idx = -1
+                best_score = -1
 
-            if score > best_score:
-                best_score = score
-                best_idx = i
-                best_rule = rule
+                for i, src_score, dst_ids in candidates:
+                    if dst in dst_ids:
+                        score = src_score + 1
+                    elif -1 in dst_ids:
+                        score = src_score
+                    else:
+                        continue
 
-        return (best_idx, best_rule)
+                    if score > best_score:
+                        best_score = score
+                        best_idx = i
+
+                if best_idx >= 0:
+                    best[src, dst] = (best_idx, rules[best_idx])
+
+        return best
 
     def _make_cell_theme(self, color: tuple) -> int:
         if color in self._theme_cache:
@@ -223,21 +242,56 @@ class add_transition_matrix(DpgItem):
         self._theme_cache[color] = theme_tag
         return theme_tag
 
-    def _register_context_menu(self, btn: str, cell_info: tuple[int, int, int]) -> None:
-        registry = f"{btn}_handlers"
+    def _show_cell_info(self, cell: int) -> None:
+        src, dst, rule_idx, rule = self._cells[cell]
+        if self._tooltip and dpg.does_item_exist(self._tooltip):
+            dpg.delete_item(self._tooltip)
 
-        if not dpg.does_item_exist(registry):
-            dpg.add_item_handler_registry(tag=registry)
+        if not rule:
+            return
 
-        dpg.add_item_clicked_handler(
-            dpg.mvMouseButton_Right,
-            callback=self._open_context_menu,
-            user_data=cell_info,
-            parent=registry,
+        source_label = (
+            self._id_label(rule.source_ids[0])
+            if len(rule.source_ids) == 1
+            else f"[{len(rule.source_ids)}]"
         )
-        dpg.bind_item_handler_registry(btn, registry)
+        dest_label = (
+            self._id_label(rule.destination_ids[0])
+            if len(rule.destination_ids) == 1
+            else f"({len(rule.destination_ids)})"
+        )
+        total_time = (
+            rule.source_transition_rule.transition_time
+            + rule.destination_transition_rule.transition_time
+        )
+        lines = [
+            µ("Rule #{rule_idx}").format(rule_idx=rule_idx),
+            f"{source_label} -> {dest_label}",
+            µ("Total transition time: {time}ms").format(time=total_time),
+            µ("Sync type: {sync_type}").format(
+                sync_type=rule.source_transition_rule.sync_type.name
+            ),
+        ]
+
+        # dpg loses tooltips when moving them, so a new one is created instead
+        with dpg.tooltip(cell) as self._tooltip:
+            for line in lines:
+                dpg.add_text(line)
 
     # === DPG callbacks =================================================
+
+    def _on_cell_hovered(self, sender: str, cell: int) -> None:
+        # Called every frame while a cell is hovered
+        if cell == self._hovered_cell or cell not in self._cells:
+            return
+
+        self._hovered_cell = cell
+        self._show_cell_info(cell)
+
+    def _on_cell_right_clicked(self, sender: str, app_data: tuple[int, int]) -> None:
+        cell = app_data[1]
+        if cell in self._cells:
+            self._open_context_menu(sender, None, self._cells[cell][:3])
 
     def _add_rule_for_cell(
         self, sender: str, app_data: Any, cell_info: tuple[int, int, int]
@@ -351,6 +405,8 @@ class add_transition_matrix(DpgItem):
         """Rebuild the full matrix from the node's current transition rules."""
         dpg.delete_item(self.tag, children_only=True, slot=0)
         dpg.delete_item(self.tag, children_only=True, slot=1)
+        self._cells.clear()
+        self._hovered_cell = 0
         dpg.push_container_stack(self.tag)
 
         children = [-1] + list(self.targets)
@@ -372,24 +428,21 @@ class add_transition_matrix(DpgItem):
                 init_width_or_weight=cell_size,
             )
 
+        best_rules = self._find_best_rules(self.rules, children)
+
         for src in children:
             with dpg.table_row():
                 dpg.add_text(self._id_label(src) + " ")
 
                 for dst in children:
-                    rule_idx, rule = self._find_best_rule(self.rules, src, dst)
+                    rule_idx, rule = best_rules.get((src, dst), (-1, None))
 
                     if rule:
-                        total_time = (
-                            rule.source_transition_rule.transition_time
-                            + rule.destination_transition_rule.transition_time
-                        )
                         color = self._get_rule_color(rule_idx)
                         cell_label = self._get_cell_label(rule)
                     else:
                         color = (60, 60, 60, 200)
                         cell_label = ""
-                        total_time = 0
 
                     btn = dpg.add_button(
                         label=cell_label,
@@ -398,36 +451,8 @@ class add_transition_matrix(DpgItem):
                         callback=self._open_edit_transition_dialog,
                         user_data=rule,
                     )
-                    self._register_context_menu(btn, (src, dst, rule_idx))
                     dpg.bind_item_theme(btn, self._make_cell_theme(color))
-
-                    if rule:
-                        source_label = (
-                            self._id_label(rule.source_ids[0])
-                            if len(rule.source_ids) == 1
-                            else f"[{len(rule.source_ids)}]"
-                        )
-                        dest_label = (
-                            self._id_label(rule.destination_ids[0])
-                            if len(rule.destination_ids) == 1
-                            else f"({len(rule.destination_ids)})"
-                        )
-                        with dpg.tooltip(btn):
-                            dpg.add_text(
-                                µ("Rule #{rule_idx}").format(
-                                    rule_idx=rule_idx,
-                                )
-                            )
-                            dpg.add_text(f"{source_label} -> {dest_label}")
-                            dpg.add_text(
-                                µ("Total transition time: {time}ms").format(
-                                    time=total_time,
-                                )
-                            )
-                            dpg.add_text(
-                                µ("Sync type: {sync_type}").format(
-                                    sync_type=rule.source_transition_rule.sync_type.name,
-                                )
-                            )
+                    dpg.bind_item_handler_registry(btn, self._t("cell_handlers"))
+                    self._cells[btn] = (src, dst, rule_idx, rule)
 
         dpg.pop_container_stack()

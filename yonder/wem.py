@@ -3,16 +3,13 @@ from typing import Literal, TYPE_CHECKING
 from pathlib import Path
 import shutil
 import subprocess
-import warnings
+import tempfile
+import wave
 
 from yonder.hash import calc_hash
-from yonder.util import logger
-
-# suppress pydub warning about ffmpeg/avconv, we don't need the encoder
-warnings.filterwarnings("ignore", message="^.*find ffmpeg or avconv.*$")
-
-# NOTE need to manually install audioop-lts
-from pydub import AudioSegment, silence  # noqa: E402
+from yonder.util import logger, get_temp_dir
+from yonder.audio.audiomath import db_to_amp, find_silence
+from yonder.audio.wavesignal import read_wav, write_wav
 
 if TYPE_CHECKING:
     from yonder import Soundbank
@@ -175,9 +172,13 @@ def get_wem_metadata(wem: Path) -> dict:
 
 
 def set_volume(wav: Path, volume: float, *, out_file: Path = None) -> Path:
-    audio: AudioSegment = AudioSegment.from_file(wav)
-    audio = audio.apply_gain(volume)
-    audio.export(str(out_file or wav), format="wav")
+    """Change the volume of a wav file by `volume` dB, keeping its sample format."""
+    with wave.open(str(wav), "rb") as wf:
+        sampwidth = wf.getsampwidth()
+
+    signal, framerate = read_wav(wav, fit_output=False)
+    out_file = Path(out_file or wav)
+    write_wav(out_file, signal * db_to_amp(volume), framerate, sampwidth)
     return out_file
 
 
@@ -198,72 +199,39 @@ def create_prefetch_wem(wem: Path, length: float = 200, *, out_file: Path) -> Pa
     return out_file
 
 
-def find_silence(
-    audio: AudioSegment | Path,
-    threshold: float = -50.0,
-    *,
-    min_silence_length: float = 500,
-    start_end_tolerance: float = 500,
-) -> tuple[int, int]:
-    """Measure the silent head and tail of a sound.
-
-    Parameters
-    ----------
-    audio : AudioSegment or Path
-        The sound or an audio file.
-    threshold : float
-        Everything quieter than this counts as silence, in dBFS (0 is the loudest
-        possible level).
-    min_silence_length : float
-        Shorter quiet sections in ms are ignored.
-    start_end_tolerance : float
-        How close in ms to the start or end a quiet section has to begin or end.
-
-    Returns
-    -------
-    tuple of (int, int)
-        The lengths of the silent head and tail in ms.
-    """
-    if not isinstance(audio, AudioSegment):
-        audio = AudioSegment.from_file(str(audio))
-
-    quiets = silence.detect_silence(
-        audio,
-        min_silence_len=min_silence_length,
-        silence_thresh=threshold,
-    )
-    head = tail = 0
-
-    # A quiet section close to the beginning
-    if quiets and quiets[0][0] <= start_end_tolerance:
-        head = quiets[0][1]
-
-    # A quiet section close to the end
-    if quiets and quiets[-1][1] >= len(audio) - start_end_tolerance:
-        tail = len(audio) - max(quiets[-1][0], head)
-
-    return head, tail
-
-
 def trim_silence(
     wav: Path,
     threshold: float = -50.0,
     *,
-    min_silence_length: float = 500,
-    start_end_tolerance: float = 500,
+    min_silence_length: int = 500,
+    start_end_tolerance: int = 500,
     out_file: Path = None,
 ) -> Path:
-    audio: AudioSegment = AudioSegment.from_file(str(wav))
+    """Cut the silent head and tail from a wav file, see `find_silence`."""
+    signal, framerate = read_wav(wav, fit_output=False)
     head, tail = find_silence(
-        audio,
+        signal,
+        framerate,
         threshold,
         min_silence_length=min_silence_length,
         start_end_tolerance=start_end_tolerance,
     )
 
-    audio = audio[head : len(audio) - tail]
-    audio.export(str(out_file or wav), format="wav")
-    return Path(out_file or wav)
+    with wave.open(str(wav), "rb") as wf:
+        params = wf.getparams()
+        raw = wf.readframes(params.nframes)
+
+    # Slice the raw frames so the samples stay untouched
+    frame_size = params.nchannels * params.sampwidth
+    start = head * framerate // 1000
+    end = max(start, params.nframes - tail * framerate // 1000)
+
+    out_file = Path(out_file or wav)
+    with wave.open(str(out_file), "wb") as wf:
+        wf.setparams(params)
+        wf.writeframes(raw[start * frame_size : end * frame_size])
+
+    return out_file
 
 
 def wav2wem(
@@ -271,14 +239,17 @@ def wav2wem(
     waves: list[Path] | Path,
     out_dir: Path = None,
     conversion: Literal["PCM", "Vorbis Quality High"] = "Vorbis Quality High",
-    keep_proj_dir: bool = False,
 ) -> list[Path]:
+    """Convert wave files to wem using Wwise.
+
+    The wems are written to `out_dir`, or to the temp dir if not given. Nothing is
+    written next to the wave files.
+    """
     if isinstance(waves, Path):
         waves = [waves]
 
-    wav_dir = waves[0].parent
     if not out_dir:
-        out_dir = wav_dir
+        out_dir = get_temp_dir()
 
     logger.info(f"Converting {len(waves)} wave files to wem")
 
@@ -292,22 +263,23 @@ def wav2wem(
             f'<Source Path="{wav.absolute()}" Conversion="{conversion}"/>'
         )
 
-    # Create a list of files to convert
-    # Thanks to https://github.com/EternalLeo/sound2wem for the template!
-    wsources_path = wav_dir / "list.wsources"
-    wsources_path.write_text(
-        f"""\
+    # The list of sources and the wwise project live in a folder of their own
+    work_dir = Path(tempfile.mkdtemp(prefix="wav2wem_", dir=get_temp_dir()))
+    try:
+        # Create a list of files to convert
+        # Thanks to https://github.com/EternalLeo/sound2wem for the template!
+        wsources_path = work_dir / "list.wsources"
+        wsources_path.write_text(
+            f"""\
 <?xml version="1.0" encoding="UTF-8"?>
-<ExternalSourcesList SchemaVersion="1" Root="{wav_dir}">
+<ExternalSourcesList SchemaVersion="1" Root="{waves[0].parent}">
 	{"\n".join(source_lines)}
 </ExternalSourcesList>
 """
-    )
+        )
 
-    # Create a wwise project if it doesn't exist yet
-    # NOTE parent folder and project file MUST have the same name!
-    wproj_path = wav_dir / "yonder_wav2wem/yonder_wav2wem.wproj"
-    if not wproj_path.is_file():
+        # NOTE parent folder and project file MUST have the same name!
+        wproj_path = work_dir / "yonder_wav2wem/yonder_wav2wem.wproj"
         try:
             subprocess.check_call(
                 [str(wwise_exe), "create-new-project", str(wproj_path), "--quiet"]
@@ -316,35 +288,30 @@ def wav2wem(
             logger.error(f"Creating wwise project failed: {e.output}")
             raise
 
-    # Convert the wav files by passing the wsources list to wwise
-    try:
-        subprocess.check_call(
-            [
-                str(wwise_exe),
-                "convert-external-source",
-                str(wproj_path),
-                "--source-file",
-                str(wsources_path),
-                "--output",
-                str(out_dir),
-                "--quiet",
-            ]
-        )
-    except subprocess.CalledProcessError as e:
-        logger.error(f"Conversion failed: {e.output}")
-        raise
+        # Convert the wav files by passing the wsources list to wwise
+        try:
+            subprocess.check_call(
+                [
+                    str(wwise_exe),
+                    "convert-external-source",
+                    str(wproj_path),
+                    "--source-file",
+                    str(wsources_path),
+                    "--output",
+                    str(work_dir),
+                    "--quiet",
+                ]
+            )
+        except subprocess.CalledProcessError as e:
+            logger.error(f"Conversion failed: {e.output}")
+            raise
 
-    # Generated files will be stored in a Windows folder (on Windows)
-    wwise_out_dir = out_dir / "Windows"
-    for file in wwise_out_dir.glob("*"):
-        (out_dir / file.name).unlink(missing_ok=True)
-        shutil.move(file, out_dir)
-
-    # Cleanup
-    wsources_path.unlink()
-    shutil.rmtree(wwise_out_dir)
-    if not keep_proj_dir:
-        shutil.rmtree(wproj_path.parent)
+        # Generated files will be stored in a Windows folder (on Windows)
+        for file in (work_dir / "Windows").glob("*"):
+            (out_dir / file.name).unlink(missing_ok=True)
+            shutil.move(file, out_dir)
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
 
     return [out_dir / f"{f.stem}.wem" for f in waves]
 
@@ -358,7 +325,7 @@ def wem2wav(
         wems = [wems]
 
     if not out_dir:
-        out_dir = wems[0].parent
+        out_dir = get_temp_dir()
 
     out_files = []
 

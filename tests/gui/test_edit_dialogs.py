@@ -82,17 +82,18 @@ def test_decision_tree_add_branch(demo: Soundbank, dpg_ctx):
 
 
 def right_click(item: int | str) -> None:
-    """Run the right click handlers bound to an item."""
+    """Run the click handlers bound to an item, like dpg does for a right click."""
     from dpg_helpers import call_dpg_callback
 
-    registry = f"{item}_handlers"
+    registry = dpg.get_item_info(item)["handlers"]
     for handler in dpg.get_item_children(registry, slot=1):
-        call_dpg_callback(
-            dpg.get_item_callback(handler),
-            handler,
-            None,
-            dpg.get_item_user_data(handler),
-        )
+        if dpg.get_item_type(handler).endswith("mvClickedHandler"):
+            call_dpg_callback(
+                dpg.get_item_callback(handler),
+                handler,
+                (dpg.mvMouseButton_Right, item),
+                dpg.get_item_user_data(handler),
+            )
 
 
 def cell_buttons(matrix) -> list[list[int | str]]:
@@ -149,6 +150,36 @@ def test_transition_dialog_remove_id(dpg_ctx):
     assert rule.destination_ids == [12]
 
 
+def test_transition_matrix_picks_most_specific_rules():
+    from yonder.gui.widgets.transition_matrix import add_transition_matrix
+    from yonder.types.base_types import MusicTransitionRule
+
+    def rule(src: list[int], dst: list[int]) -> MusicTransitionRule:
+        r = MusicTransitionRule()
+        r.source_ids, r.destination_ids = src, dst
+        return r
+
+    rules = [
+        rule([-1], [-1]),
+        rule([5], [-1]),
+        rule([-1], [7]),
+        rule([5], [7]),
+        rule([5], [7]),
+        rule([8], [8]),
+    ]
+    best = add_transition_matrix._find_best_rules(rules, [-1, 5, 7, 9])
+
+    assert best[5, 7] == (3, rules[3])
+    assert best[5, 9][0] == 1
+    assert best[9, 7][0] == 2
+    assert best[9, 9][0] == 0
+    # The wildcard row and column count as exact matches of rules with wildcards
+    assert best[-1, 7][0] == 2
+
+    best = add_transition_matrix._find_best_rules(rules[5:], [7, 8])
+    assert list(best) == [(8, 8)]
+
+
 def test_transition_matrix_add_and_edit_rule(dpg_ctx):
     from yonder.gui.widgets.transition_matrix import add_transition_matrix
     from yonder.types.base_types import MusicTransitionRule
@@ -189,6 +220,7 @@ def test_transition_matrix_add_and_edit_rule(dpg_ctx):
     assert new_rule.destination_transition_rule.transition_time == 700
 
     # The any -> any rule cannot be deleted
+    cells = cell_buttons(matrix)
     right_click(cells[0][0])
     trigger(
         find_item_by_label(matrix._t("context_menu"), "Delete rule"), set_value=False
@@ -200,6 +232,44 @@ def test_transition_matrix_add_and_edit_rule(dpg_ctx):
         find_item_by_label(matrix._t("context_menu"), "Delete rule"), set_value=False
     )
     assert matrix.rules == [any_rule]
+
+
+def test_transition_matrix_shares_one_tooltip(dpg_ctx):
+    from dpg_helpers import find_items
+    from yonder.gui.widgets.transition_matrix import add_transition_matrix
+    from yonder.types.base_types import MusicTransitionRule
+
+    rule = MusicTransitionRule()
+    rule.source_ids = [11]
+    rule.destination_ids = [12]
+    with dpg.window():
+        matrix = add_transition_matrix([MusicTransitionRule(), rule], [11, 12])
+
+    def tooltip_lines() -> list[str]:
+        texts = dpg.get_item_children(matrix._tooltip, slot=1)
+        return [dpg.get_value(t) for t in texts]
+
+    def tooltip_target() -> int:
+        # Tooltips show for the item right before them
+        row = dpg.get_item_children(dpg.get_item_parent(matrix._tooltip), slot=1)
+        return row[row.index(matrix._tooltip) - 1]
+
+    # The tooltip moves to the hovered cell and describes its rule
+    cells = cell_buttons(matrix)
+    matrix._on_cell_hovered(None, cells[1][2])
+    assert tooltip_target() == cells[1][2]
+    assert tooltip_lines()[:2] == ["Rule #1", "11 -> 12"]
+
+    matrix._on_cell_hovered(None, cells[2][1])
+    assert tooltip_target() == cells[2][1]
+    assert tooltip_lines()[:2] == ["Rule #0", "any -> any"]
+    assert len(find_items(matrix.tag, type="mvTooltip")) == 1
+
+    # Regenerating removes it along with the cells, the next hover brings it back
+    matrix.regenerate()
+    cells = cell_buttons(matrix)
+    matrix._on_cell_hovered(None, cells[1][2])
+    assert tooltip_target() == cells[1][2]
 
 
 def find_item_by_label(root: int | str, label: str) -> int | str:

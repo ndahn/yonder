@@ -4,7 +4,9 @@ import wave
 import sounddevice
 
 
-def read_wav(path: Path, mono: bool = False) -> tuple[np.ndarray, int]:
+def read_wav(
+    path: Path, mono: bool = False, fit_output: bool = True
+) -> tuple[np.ndarray, int]:
     """Read a wav file into normalized float samples.
 
     Parameters
@@ -13,6 +15,9 @@ def read_wav(path: Path, mono: bool = False) -> tuple[np.ndarray, int]:
         File to read.
     mono : bool
         If True the returned audio data will be mono.
+    fit_output : bool
+        Downmix if the sound card has fewer output channels than the file. Turn
+        this off to process the file rather than play it.
 
     Returns
     -------
@@ -47,8 +52,9 @@ def read_wav(path: Path, mono: bool = False) -> tuple[np.ndarray, int]:
 
     # The audio backend is limited by the soundcard's channel count. This is usually
     # not an issue, but cutscene audio may sometimes have 8 channels.
-    max_channels = sounddevice.query_devices(kind="output")["max_output_channels"]
-    if max_channels < n_channels:
+    if fit_output:
+        max_channels = sounddevice.query_devices(kind="output")["max_output_channels"]
+    if fit_output and max_channels < n_channels:
         data = data.mean(axis=1, keepdims=True)
         data = np.tile(data, (1, max_channels))
 
@@ -73,23 +79,31 @@ def write_wav(
     framerate : int
         Sample rate to tag the file with.
     sampwidth : int
-        Bytes per sample: 1, 2 or 4. Writing 24 bit is not supported.
+        Bytes per sample: 1, 2, 3 or 4.
     """
     if signal.ndim == 1:
         signal = signal[:, np.newaxis]
 
-    signal = np.clip(signal, -1.0, 1.0)
-
-    # Scale by the positive peak, not 2**(bits-1): the signed range is
-    # asymmetric, so +1.0 would wrap to the most negative value instead.
-    if sampwidth == 1:
-        data = (signal * 127.0 + 128.0).round().astype(np.uint8)
-    elif sampwidth == 2:
-        data = (signal * (2.0**15 - 1)).round().astype("<i2")
-    elif sampwidth == 4:
-        data = (signal * (2.0**31 - 1)).round().astype("<i4")
-    else:
+    if sampwidth not in (1, 2, 3, 4):
         raise ValueError(f"Unsupported sample width: {sampwidth * 8} bit")
+
+    # Scale the same way read_wav does so that unchanged samples survive a round
+    # trip. The signed range is asymmetric, so +1.0 has to be clipped.
+    peak = 2.0 ** (sampwidth * 8 - 1)
+    # float64 because float32 can't represent the 32 bit maximum
+    scaled = (signal.astype(np.float64) * peak).round()
+    ints = np.clip(scaled, -peak, peak - 1).astype("<i4")
+
+    if sampwidth == 1:
+        # 8 bit wav is unsigned
+        data = (ints + 128).astype(np.uint8)
+    elif sampwidth == 2:
+        data = ints.astype("<i2")
+    elif sampwidth == 3:
+        # 24 bit has no numpy dtype, keep the low 3 bytes of each little endian int
+        data = ints.view(np.uint8).reshape(*ints.shape, 4)[..., :3]
+    else:
+        data = ints
 
     with wave.open(str(path), "wb") as wf:
         wf.setnchannels(signal.shape[1])

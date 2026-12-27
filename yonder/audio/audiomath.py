@@ -365,3 +365,73 @@ def mix(
             out /= peak
 
     return out, target_framerate
+
+
+def find_silence(
+    signal: np.ndarray,
+    framerate: int,
+    threshold: float = -50.0,
+    *,
+    min_silence_length: int = 500,
+    start_end_tolerance: int = 500,
+) -> tuple[int, int]:
+    """Measure the silent head and tail of a sound.
+
+    Parameters
+    ----------
+    signal : numpy.ndarray
+        Samples shaped ``(n_frames,)`` or ``(n_frames, n_channels)`` in ``[-1, 1]``.
+    framerate : int
+        Sample rate of the signal.
+    threshold : float
+        Everything quieter than this counts as silence, in dBFS (0 is the loudest
+        possible level).
+    min_silence_length : int
+        Shorter quiet sections in ms are ignored.
+    start_end_tolerance : int
+        How close in ms to the start or end a quiet section has to begin or end.
+
+    Returns
+    -------
+    tuple of (int, int)
+        The lengths of the silent head and tail in ms.
+    """
+    # A window of min_silence_length is quiet if its RMS over all channels stays
+    # below the threshold. Windows are tried at every ms.
+    length = round(len(signal) * 1000 / framerate)
+    window = int(min_silence_length)
+    if window <= 0 or length < window:
+        return 0, 0
+
+    # Window energies from a running sum of squares, sampled at ms boundaries
+    power = np.square(signal, dtype=np.float64)
+    channels = 1
+    if signal.ndim > 1:
+        channels = signal.shape[1]
+        power = power.sum(axis=1)
+
+    cumsum = np.concatenate([[0.0], np.cumsum(power)])
+    bounds = np.minimum(np.arange(length + 1) * framerate // 1000, len(signal))
+    begin, end = bounds[: length - window + 1], bounds[window:]
+    energy = cumsum[end] - cumsum[begin]
+    n_samples = np.maximum(end - begin, 1) * channels
+    # The subtraction can dip slightly below zero for digital silence
+    rms = np.sqrt(np.maximum(energy, 0.0) / n_samples)
+
+    starts = np.flatnonzero(rms <= db_to_amp(threshold))
+    if not len(starts):
+        return 0, 0
+
+    # Overlapping quiet windows form one quiet section
+    breaks = np.flatnonzero(np.diff(starts) > window)
+    first_end = (starts[breaks[0]] if len(breaks) else starts[-1]) + window
+    last_start = starts[breaks[-1] + 1] if len(breaks) else starts[0]
+    head = tail = 0
+
+    if starts[0] <= start_end_tolerance:
+        head = int(first_end)
+
+    if starts[-1] + window >= length - start_end_tolerance:
+        tail = length - max(int(last_start), head)
+
+    return head, tail

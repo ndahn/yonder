@@ -23,7 +23,7 @@ class DpgItem:
     width : int
         Pixel width of the widget.
     """
-    
+
     __instance_store: dict[str | int, DpgItem] = {}
 
     @classmethod
@@ -38,18 +38,34 @@ class DpgItem:
         # v2) return list of items to explicitly cleanup -> messy
         # v3) traverse the dpg tree and close DpgItems explicitly -> yay
 
-        def delve(tag: str) -> None:
-            if dpg.does_item_exist(tag):
-                for children in dpg.get_item_children(tag).values():
-                    for child in children:
-                        delve(child)
-
-            item = DpgItem.get_instance(tag)
+        if not dpg.does_item_exist(dpg_root):
+            item = cls.__instance_store.pop(dpg_root, None)
             if item:
                 item.destroy()
-                DpgItem.__instance_store.pop(item.tag, None)
+            return
 
-        delve(dpg_root)
+        # Large containers can hold many thousands of items, but only a few of them
+        # are DpgItems. Walking up from those is much faster than walking down.
+        root = dpg.get_alias_id(dpg_root) if isinstance(dpg_root, str) else dpg_root
+        found: list[tuple[int, DpgItem]] = []
+
+        for tag, item in list(cls.__instance_store.items()):
+            if not dpg.does_item_exist(tag):
+                continue
+
+            depth = 0
+            current = dpg.get_alias_id(tag) if isinstance(tag, str) else tag
+            while current and current != root:
+                current = dpg.get_item_parent(current)
+                depth += 1
+
+            if current == root:
+                found.append((depth, item))
+
+        # Children first, like a walk down would
+        for _, item in sorted(found, key=lambda x: -x[0]):
+            item.destroy()
+            cls.__instance_store.pop(item.tag, None)
 
     def __init__(self, tag: str = 0, ctx: str = None) -> None:
         if not tag:
@@ -83,7 +99,7 @@ class DpgItem:
                 dpg.remove_alias(tag)
             except SystemError:
                 pass
-            
+
             return True
 
         return False

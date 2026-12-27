@@ -29,15 +29,14 @@ class PlayContext:
         return self.bank.get(nid)
 
     def get_wav_for_source(self, source_id: int) -> Path:
-        tmp = get_temp_dir()
-        wav = tmp / f"{source_id}.wav"
+        wav = get_temp_dir() / f"{source_id}.wav"
 
         if not wav.is_file():
             wem = self.bank.get_wem_path(source_id, search_paths=self.wem_search_paths)
             if not wem:
                 raise ValueError(f"Could not locate wem for {source_id}")
 
-            wav = wem2wav(self.vgmstream_exe, wem, tmp)[0]
+            wav = wem2wav(self.vgmstream_exe, wem)[0]
 
         return wav
 
