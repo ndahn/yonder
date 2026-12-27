@@ -1662,6 +1662,9 @@ class BanksOfYonder(DpgItem):
         if item != self._selected_root:
             # Don't regenerate when the node is already selected
             self._on_node_selected(item, app_data, node)
+        
+        # Make sure the selectable is highlighted (i.e. on a direct right click)
+        dpg.set_value(item, True)
 
         # Hide or show context menu items depending on what is selected
         has_attach = hasattr(self._selected_node, "attach")
