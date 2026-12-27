@@ -123,7 +123,7 @@ class replace_music_dialog(DpgItem):
 
         if not wav.is_file():
             vgmstream_exe = cfg.locate_vgmstream()
-            wav = wem2wav(vgmstream_exe, audio, get_temp_dir())[0]
+            wav = wem2wav(vgmstream_exe, audio)[0]
 
         return wav
 
@@ -339,7 +339,7 @@ class replace_music_dialog(DpgItem):
                     if not wwise_exe:
                         wwise_exe = cfg.locate_wwise()
 
-                    path = wav2wem(wwise_exe, path, get_temp_dir())[0]
+                    path = wav2wem(wwise_exe, path)[0]
 
                 wem_id = get_wem_id(path)
                 # The original may be missing from the bank's folders

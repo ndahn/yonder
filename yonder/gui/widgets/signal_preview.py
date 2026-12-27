@@ -216,7 +216,7 @@ class add_signal_preview(DpgItem):
 
             if path.suffix == ".wem":
                 vgmstream = get_config().locate_vgmstream()
-                path = wem2wav(vgmstream, path, get_temp_dir())[0]
+                path = wem2wav(vgmstream, path)[0]
 
             if not path or not path.is_file():
                 raise FileNotFoundError(path)

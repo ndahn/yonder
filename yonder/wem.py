@@ -325,7 +325,7 @@ def wem2wav(
         wems = [wems]
 
     if not out_dir:
-        out_dir = wems[0].parent
+        out_dir = get_temp_dir()
 
     out_files = []
 

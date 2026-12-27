@@ -103,7 +103,7 @@ def get_audio_duration(path: Path) -> float:
 def add_audio(bnk: Soundbank, path: Path, source_type: SourceType) -> Path:
     """Add a wav or wem file to the bank, returns where the wem ended up."""
     if path.suffix == ".wav":
-        path = wav2wem(get_config().locate_wwise(), path, get_temp_dir())[0]
+        path = wav2wem(get_config().locate_wwise(), path)[0]
 
     # Wems are renamed to their source ID when added
     return bnk.add_wem(path, source_type)

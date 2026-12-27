@@ -346,7 +346,7 @@ class add_track_arranger(DpgItem):
         ) -> None:
             idx, path = info
             if path.suffix != ".wem":
-                path = wav2wem(get_config().locate_wwise(), path, get_temp_dir())
+                path = wav2wem(get_config().locate_wwise(), path)
 
             mt = MusicTrack.new(bnk.new_id(), path, parent=segment.id)
 
@@ -668,7 +668,7 @@ class add_track_arranger(DpgItem):
 
         path = Path(track.path) if track.path else None
         if path.suffix == ".wem":
-            path = wem2wav(get_config().locate_vgmstream(), path, get_temp_dir())[0]
+            path = wem2wav(get_config().locate_vgmstream(), path)[0]
             track.path = path
 
         row = _Row(
