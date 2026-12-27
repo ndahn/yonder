@@ -542,6 +542,35 @@ def test_destroy_container_destroys_wrapped_widgets(window):
     assert DpgItem.get_instance("other_widget") is widgets[2]
 
 
+def test_signal_preview_loop_test(window):
+    import numpy as np
+    from helpers import FakePlayer
+    from yonder.gui.widgets.signal_preview import add_signal_preview
+
+    with dpg.group(parent=window):
+        preview = add_signal_preview(np.zeros(4 * 8000), 8000)
+
+    # Without loop points only the loop test loops, and over the whole signal
+    assert preview._playback_loop() is None
+    preview.loop_preview_enabled = True
+    assert preview._playback_loop() == (0.0, 4000.0)
+
+    # The player stops at the end when it doesn't loop, the loop test restarts it
+    player = FakePlayer(pos=4.0, playing=False)
+    preview._player = player
+    preview._want_playing = True
+    preview._update_playback_pos()
+    assert player.playing
+    assert player.pos == 0.0
+
+    # Loop points loop with or without the loop test
+    preview.loop_preview_enabled = False
+    preview.loop_points = (1000.0, 3000.0)
+    assert preview._playback_loop() == (1000.0, 3000.0)
+    assert preview._get_plot_pos(preview._t("loop_start")) == pytest.approx(1000.0)
+    assert preview.playback_duration == pytest.approx(2000.0)
+
+
 # === Paragraphs ===
 
 

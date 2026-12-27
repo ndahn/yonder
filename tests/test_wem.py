@@ -13,9 +13,16 @@ from yonder.wem import (
     set_volume,
     trim_silence,
     wav2wem,
+    wem2wav,
 )
 
-from helpers import pad_wav, wave_open, write_test_wav, write_test_wem
+from helpers import (
+    pad_wav,
+    wave_open,
+    write_fake_vgmstream,
+    write_test_wav,
+    write_test_wem,
+)
 
 
 def test_trim_silence(tmp_path: Path):
@@ -101,6 +108,17 @@ def test_wav2wem_leaves_the_wave_folder_alone(fake_wwise: Path, tmp_path: Path):
     assert list(wav.parent.iterdir()) == [wav]
     # The wwise project and source list are gone
     assert list((tmp_path / "temp").iterdir()) == [wem]
+
+
+def test_wem2wav_converts_to_the_temp_dir(tmp_path: Path, monkeypatch):
+    vgmstream = write_fake_vgmstream(tmp_path / "vgmstream")
+    monkeypatch.setattr(util, "_tmp_dir", tmp_path / "temp")
+    (tmp_path / "temp").mkdir()
+    wem = write_test_wem(tmp_path / "wems" / "123.wem")
+
+    assert wem2wav(vgmstream, wem) == [tmp_path / "temp" / "123.wav"]
+    assert (tmp_path / "temp" / "123.wav").is_file()
+    assert list(wem.parent.iterdir()) == [wem]
 
 
 def test_wav2wem_to_output_dir(fake_wwise: Path, tmp_path: Path):

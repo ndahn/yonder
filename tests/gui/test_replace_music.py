@@ -130,10 +130,12 @@ def test_replace_with_wav(
 ):
     from yonder.gui.config import get_config
     from yonder.gui.dialogs import replace_music_dialog as module
+    from yonder.util import get_temp_dir
 
     def fake_wav2wem(wwise, waves, out_dir=None):
         if isinstance(waves, Path):
             waves = [waves]
+        out_dir = out_dir or get_temp_dir()
         return [write_test_wem(out_dir / f"{w.stem}.wem", 0.5) for w in waves]
 
     monkeypatch.setattr(module, "wav2wem", fake_wav2wem)

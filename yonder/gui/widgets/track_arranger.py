@@ -11,7 +11,7 @@ from dearpygui import dearpygui as dpg
 from yonder.hash import calc_hash, lookup_name, Hash
 from yonder.types import Soundbank, MusicSegment, MusicTrack
 from yonder.enums import MarkerId, SourceType, PropID
-from yonder.util import logger, get_temp_dir
+from yonder.util import logger
 from yonder.wem import wav2wem, wem2wav
 from yonder.audio.wavesignal import read_wav, minmax_envelope
 from yonder.audio.audiomath import find_silence, mix
@@ -346,7 +346,7 @@ class add_track_arranger(DpgItem):
         ) -> None:
             idx, path = info
             if path.suffix != ".wem":
-                path = wav2wem(get_config().locate_wwise(), path)
+                path = wav2wem(get_config().locate_wwise(), path)[0]
 
             mt = MusicTrack.new(bnk.new_id(), path, parent=segment.id)
 
@@ -1291,18 +1291,18 @@ class add_track_arranger(DpgItem):
         self._set_playhead(self._into(pos))
 
     def _playback_loop(self) -> tuple[float, float] | None:
-        """The loop clamped to the timeline, or None if it cannot be played."""
-        if not self.loop_preview_enabled:
-            return None
-        
-        if self._loop_points:
-            duration = self.duration
+        """The loop clamped to the timeline, or None if it cannot be played.
+        Without loop points the loop test loops the whole timeline."""
+        duration = self.duration
+        if self._loop_points is not None:
             start, end = self._loop_abs_bounds()
             start = min(max(0.0, start), duration)
             end = min(max(start, end), duration)
+        elif self.loop_preview_enabled:
+            start, end = 0.0, duration
         else:
-            start, end = 0.0, self.duration
-        
+            return None
+
         # A loop with nothing in it would trap playback on one sample
         return (start, end) if end > start else None
 
@@ -1353,9 +1353,10 @@ class add_track_arranger(DpgItem):
             elif self.loop_preview_enabled and start + preview <= pos < end - preview:
                 # Heard the run-in, skip ahead to the run-out
                 jumped, pos = True, end - preview
-            elif pos >= end or pos < self._playhead:
+            elif pos >= end or pos < self._playhead or not self._player.playing:
                 # The player wraps at the end of the mix, which is the end of
-                # the timeline rather than the end of the loop
+                # the timeline rather than the end of the loop. It stops there
+                # instead if the loop test was enabled during playback.
                 jumped, pos = True, start
         elif pos >= self.duration or not self._player.playing:
             self.stop()
@@ -1363,6 +1364,9 @@ class add_track_arranger(DpgItem):
             return
 
         self._set_playhead(pos, seek=jumped)
+        if jumped:
+            self._player.play()
+
         call_in_frames(self._update_playback_pos)
 
     @staticmethod

@@ -356,6 +356,26 @@ def test_delete_event_with_related(loaded, choice: str, deleted: bool, caplog):
     assert (stop_evt.id not in app.event_map) == deleted
 
 
+def test_right_click_selects_the_row(loaded):
+    from yonder.gui.widgets.table_tree_nodes import get_foldable_row_descriptor
+
+    app = loaded
+    first, second = list(app.bnk.query(node_type=Event))[:2]
+
+    def selectable(node) -> int:
+        return get_foldable_row_descriptor(app._get_node_row(node.id)).selectable
+
+    # A left click highlights the selectable before the callback runs
+    dpg.set_value(selectable(first), True)
+    app.select_node(first)
+
+    # Right clicking another row selects and highlights it instead
+    app._open_context_menu(None, None, (selectable(second), second))
+    assert app._selected_node is second
+    assert dpg.get_value(selectable(second))
+    assert not dpg.get_value(selectable(first))
+
+
 def test_open_in_graph_designer(loaded):
     from yonder.gui.widgets import DpgItem
 

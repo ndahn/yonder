@@ -586,7 +586,7 @@ class add_graph_widget(DpgItem):
 
             xs = [gnode.pos[0] for gnode in self._layout.nodes.values()]
             ys = [gnode.pos[1] for gnode in self._layout.nodes.values()]
-            ex, ey = max(r, 70), max (r, 10)
+            ex, ey = max(r, 70), max(r, 10)
             dpg.set_value(
                 self._t("bounds"),
                 [[min(xs) - ex, max(xs) + ex], [min(ys) - ey, max(ys) + ey]],

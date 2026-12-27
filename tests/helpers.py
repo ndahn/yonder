@@ -198,6 +198,28 @@ def pad_wav(path: Path, head: int, tail: int) -> Path:
     return path
 
 
+class FakePlayer:
+    """Stands in for a SimplePlayer in widgets that follow playback. Positions are
+    in seconds, like the real one."""
+
+    def __init__(self, pos: float = 0.0, playing: bool = True):
+        self.pos = pos
+        self.playing = playing
+        self.loop = False
+
+    def seek(self, pos: float, relative: bool = False) -> None:
+        self.pos = pos
+
+    def play(self) -> None:
+        self.playing = True
+
+    def pause(self) -> None:
+        self.playing = False
+
+    def close(self) -> None:
+        self.playing = False
+
+
 def write_fake_vgmstream(folder: Path) -> Path:
     """A stand-in for vgmstream-cli that "converts" wems which are actually wavs by
     copying them. Takes the same arguments as yonder passes to vgmstream."""

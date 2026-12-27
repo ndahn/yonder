@@ -13,7 +13,7 @@ Node types the designer doesn't support yet are greyed out in the palette.
 
 ## Editing an Existing Hierarchy
 
-Right click a node in the soundbank tree and select *Open in Graph Designer* to load the node and everything below it. For events, their actions and the actions' targets are loaded as well. Parents outside of the loaded hierarchy (e.g. the *ActorMixer* of a sound) are shown as stand-ins.
+Right click a node in the soundbank tree and select *Edit Graph* to load the node and everything below it. For events, their actions and the actions' targets are loaded as well. Parents outside of the loaded hierarchy (e.g. the *ActorMixer* of a sound) are shown as stand-ins.
 
 Pressing *Apply* edits the loaded nodes in place. Only what the designer shows is changed, everything else (e.g. fade times or transition rules) is kept. New nodes on the canvas are added to the soundbank as usual. A node that is also played by events outside of the canvas is marked, since your changes affect those as well. To create a variation instead, copy and paste the hierarchy first (*Copy > Hierarchy*) and open the copy.
 

@@ -6,7 +6,7 @@ import numpy as np
 from dearpygui import dearpygui as dpg
 
 from yonder.hash import calc_hash, lookup_name, Hash
-from yonder.util import logger, get_temp_dir
+from yonder.util import logger
 from yonder.wem import wem2wav
 from yonder.audio.wavesignal import minmax_envelope, to_channels, read_wav
 from yonder.audio.simple_player import SimplePlayer
@@ -463,8 +463,9 @@ class add_signal_preview(DpgItem):
                 and loop_start + preview_len <= pos < loop_end - preview_len
             ):
                 jump = loop_end - preview_len
-            elif pos >= loop_end or pos < self._last_pos:
-                # The player wraps around at the end of the signal
+            elif pos >= loop_end or pos < self._last_pos or not self._player.playing:
+                # The player wraps around at the end of the signal, or stops
+                # there when it doesn't loop
                 jump = loop_start
         elif pos >= end or not self._player.playing:
             # Reached the end on its own
@@ -608,15 +609,11 @@ class add_signal_preview(DpgItem):
 
     def _abs_loop(self) -> tuple[float, float]:
         """The ``(start, end)`` of the loop within the signal in ms, or None."""
-        if not self.loop_preview_enabled:
+        if self._loop_points is None:
             return None
-        
-        offset = self._marker_offset
-        if self._loop_points:
-            loop_start, loop_end = self._loop_points
-        else:
-            loop_start, loop_end = 0.0, self._duration
 
+        offset = self._marker_offset
+        loop_start, loop_end = self._loop_points
         loop_start += offset
         if loop_end <= 0.0:
             loop_end = self._duration + loop_end
@@ -627,12 +624,13 @@ class add_signal_preview(DpgItem):
         return start, min(max(start, loop_end), self._duration)
 
     def _playback_loop(self) -> tuple[float, float]:
-        """The loop in ms, limited to the trimmed signal, or None."""
+        """The loop in ms, limited to the trimmed signal, or None. Without loop
+        points the loop test loops the whole trimmed signal."""
+        region_start, region_end = self._region()
         loop = self._abs_loop()
         if loop is None:
-            return None
+            return (region_start, region_end) if self.loop_preview_enabled else None
 
-        region_start, region_end = self._region()
         start = min(max(region_start, loop[0]), region_end)
         end = min(max(start, loop[1]), region_end)
 

@@ -2629,7 +2629,7 @@ msgstr ""
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
-msgid "Open in Graph Designer"
+msgid "Edit Graph"
 msgstr ""
 
 #: ../../yonder/gui/yonder.py

@@ -87,7 +87,7 @@ class replace_music_dialog(DpgItem):
     ) -> None:
         self._stop_player()
         prev = self._replacements.pop(info, None)
-        
+
         if prev is not None:
             dpg.configure_item(sender, tint_color=style.white)
             self.regenerate()

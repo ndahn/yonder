@@ -113,6 +113,31 @@ def test_arranger_trim_silence(arranger, tmp_path: Path):
     assert arranger.rec.last("trims") == (0, (begin, end))
 
 
+def test_arranger_loop_test(dpg_ctx, wavs: list[Path]):
+    from helpers import FakePlayer
+
+    with dpg.window():
+        arranger = add_track_arranger([AudioTrack(wavs[0])])
+
+    # Without loop points only the loop test loops, and over the whole timeline
+    assert arranger._playback_loop() is None
+    arranger.loop_preview_enabled = True
+    assert arranger._playback_loop() == (0.0, pytest.approx(2.0))
+
+    # Enabled during playback the player doesn't loop, so it is restarted
+    player = FakePlayer(pos=2.0, playing=False)
+    arranger._player = player
+    arranger._want_playing = True
+    arranger._update_playback_pos()
+    assert player.playing
+    assert player.pos == 0.0
+
+
+def test_arranger_loop_points_loop_without_loop_test(arranger):
+    assert not arranger.loop_preview_enabled
+    assert arranger._playback_loop() == (pytest.approx(0.1), pytest.approx(2.0))
+
+
 def test_arranger_toggle_track(arranger):
     row = arranger._rows[0]
     toggle = find_item(row_menu(arranger, 0), label="Enabled")
@@ -326,3 +351,28 @@ def test_segment_arranger_user_markers(segment_arranger):
     click_remove(table._t("table"), 2)
     assert segment.get_marker_pos(marker_id, None) is None
     assert len(segment.markers) == num_markers
+
+
+def test_segment_arranger_adds_wav_tracks(
+    segment_arranger, file_dialogs, tmp_path: Path, monkeypatch
+):
+    from helpers import write_test_wem
+    from yonder.gui.config import get_config
+    from yonder.gui.widgets import track_arranger as module
+
+    def fake_wav2wem(wwise, waves, out_dir=None):
+        (tmp_path / "out").mkdir(exist_ok=True)
+        return [write_test_wem(tmp_path / "out" / "555000333.wem", 0.5)]
+
+    monkeypatch.setattr(module, "wav2wem", fake_wav2wem)
+    monkeypatch.setattr(get_config(), "locate_wwise", lambda: "WwiseConsole")
+
+    arranger = segment_arranger
+    file_dialogs.answer(str(write_test_wav(tmp_path / "c.wav", duration=0.5)))
+    trigger(find_item(row_menu(arranger, 0), label="Add track"), set_value=False)
+
+    # The converted wem becomes a new track in front of the old one
+    children = list(arranger.segment.children)
+    assert len(children) == 2 and children[1] == 2013
+    assert arranger.bnk[children[0]].source_ids == [555000333]
+    assert arranger.bnk.get_wem_path(555000333)

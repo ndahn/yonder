@@ -21,7 +21,6 @@ from yonder.types import (
 from yonder.enums import PropID, SourceType
 from yonder.types.mixins import PropertyMixin
 from yonder.wem import get_wem_metadata, wav2wem
-from yonder.util import get_temp_dir
 from yonder.gui import style, Icons, µ, get_config
 from yonder.gui.widgets import DpgItem, add_properties_table
 
