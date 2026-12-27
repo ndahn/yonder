@@ -748,7 +748,7 @@ class BanksOfYonder(DpgItem):
                 )
 
             dpg.add_menu_item(
-                label=µ("Open in Graph Designer", "menu"),
+                label=µ("Edit Graph", "menu"),
                 callback=self.node_open_in_designer,
                 tag=self._t("context/designer"),
             )

@@ -2651,8 +2651,8 @@ msgstr "作为右侧"
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
-msgid "Open in Graph Designer"
-msgstr "在图形设计器中打开"
+msgid "Edit Graph"
+msgstr "编辑图形"
 
 #: ../../yonder/gui/yonder.py
 msgctxt "menu"
